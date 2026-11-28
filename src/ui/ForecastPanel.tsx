@@ -3,6 +3,7 @@
 // The plan is docs/adult-a1-plan.md, section 3b.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { faceSprite } from "../art/face";
+import { colourKey, legacyColour } from "../art/recolour";
 import { getForm } from "../data/forms";
 import { specialId } from "../data/special";
 import { tuning } from "../data/tuning";
@@ -31,12 +32,13 @@ function Pips({ filled, total }: { filled: number; total: number }) {
 function Lead({ f, c }: { f: Forecast; c: Creature }) {
   const shown = f.leader ?? c.formId;
   const form = getForm(shown);
-  const sprite = faceSprite(form, "open");
+  const rc = legacyColour(c); // the creature keeps its gift into the next stage
+  const sprite = faceSprite(form, "open", 0, null, rc);
   const kicker = f.stage === "adult" ? "Final form" : f.stage === "special" ? "Special form" : "Grows into, if the time were up now";
   const sub = f.tier ? `${stageWord(shown)} · tier ${f.tier} of 4` : stageWord(shown);
   return (
     <section class="fc-lead" aria-label="Leading form">
-      <Pic sprite={sprite} id={`forecast:${shown}`} px={Math.min(96, Math.round(sprite.rows.length * 3))} />
+      <Pic sprite={sprite} id={`forecast:${shown}${colourKey(rc)}`} px={Math.min(96, Math.round(sprite.rows.length * 3))} />
       <div>
         <p class="fc-kicker">{kicker}</p>
         <p class="fc-name">{form.name}</p>

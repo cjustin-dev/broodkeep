@@ -77,7 +77,7 @@ const kindNames: Record<GiftKind, string> = { tint: "its colour", stat: "its str
 
 export const legacyText = {
   heading: (name: string) => `A gift from ${name}`,
-  intro: (name: string) => `${name} is in your Book as a completed life. Pass one gift from its life on to your new creature.`,
+  intro: (name: string) => `Pass one gift from ${name}'s life on to your new creature.`,
   title: { tint: "Its colour", stat: "Its strength", toy: "Its favourite toy" } as Record<GiftKind, string>,
   effect: {
     tint: (name: string) => `Your creature wears ${name}'s colour for its whole life. Looks only.`,
@@ -100,7 +100,7 @@ export const legacyText = {
   passButton: "Pass on a gift",
   passed: (kind: GiftKind, name: string, stat?: CombatStat): string => {
     if (kind === "stat" && stat) return `${name}'s gift: +${tuning.legacy.statBonus} ${statNames[stat]}`;
-    if (kind === "toy") return `${name}'s gift: Bond starts at level ${tuning.legacy.toyStartLevel}`;
+    if (kind === "toy") return `${name}'s gift: Bond level ${tuning.legacy.toyStartLevel}`; // (short: the note sits over the room, under the Decorate button)
     return `${name}'s gift: its colour`;
   },
   logPassed: (kind: GiftKind, name: string): string => `${name} passed on ${kindNames[kind]}`,

@@ -5,11 +5,13 @@
 // raised as a perfect run wears a star (game/perfect.ts). Kid Mode keeps the markup it always had. The plan is docs/adult-a4-plan.md, section 14.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { faceSprite } from "../art/face";
+import { colourKey, legacyColour } from "../art/recolour";
 import { silhouette } from "../art/silhouette";
 import { bookIds, bookPages, bookTotal, hintFor } from "../data/book";
 import { getForm } from "../data/forms";
 import { retireCreature } from "../game/actions";
 import { isAdultMode } from "../game/hud";
+import { legacyOf, legacyText, waitingLife } from "../game/legacy";
 import { perfectText } from "../game/perfect";
 import { cardText, cellLabel, nextText, nextToFind, recipeOf } from "../game/recipes";
 import { formName, formOf, lifeDates, retireStatus, retireText } from "../game/retire";
@@ -108,17 +110,47 @@ function NextLine({ found }: { found: ReadonlySet<string> }) {
 
 // A creature's face in its slot, beside the creature's name or what is said about it. A form this version does not know leaves the slot
 // empty, so the text beside it keeps its place.
-function Face({ formId }: { formId: string }) {
+function Face({ formId, colour = null }: { formId: string; colour?: string | null }) {
   const form = formOf(formId);
-  const sprite = form ? faceSprite(form, "open") : null;
+  const sprite = form ? faceSprite(form, "open", 0, null, colour) : null;
   return (
-    <span class="book-life-face">{sprite && <Pic sprite={sprite} id={`book:face:${formId}`} px={Math.round(sprite.rows.length * 1.5)} />}</span>
+    <span class="book-life-face">{sprite && <Pic sprite={sprite} id={`book:face:${formId}${colourKey(colour)}`} px={Math.round(sprite.rows.length * 1.5)} />}</span>
+  );
+}
+
+// Adult Mode, in "This creature": what the creature was given, or (while a gift waits) the button that brings the card back, also after "Decide later". The Book closes first, so the card shows over the room.
+function GiftLine({ game, onClose }: { game: Game; onClose: () => void }) {
+  const c = game.save.creature;
+  if (c?.legacy) {
+    return (
+      <p class="hint gift-worn">
+        <Icon name="gift" px={20} />
+        <span>{legacyText.wears(c.legacy)}</span>
+      </p>
+    );
+  }
+  const life = waitingLife(game.save);
+  if (!game.giftDue() || !life) return null;
+  return (
+    <>
+      <p class="hint">{legacyText.waiting(formName(life.formId))}</p>
+      <button
+        class="btn small retire-btn gift-pass"
+        onClick={() => {
+          game.askForGift();
+          onClose();
+        }}
+      >
+        <Icon name="gift" px={20} />
+        <span>{legacyText.passButton}</span>
+      </button>
+    </>
   );
 }
 
 // "This creature": says whether it can retire, and asks once before it does. Panel-local state only: the card and the line that follows
 // it are not saved (what is kept is `save.retired`, written by the action).
-function RetireSection({ game }: { game: Game }) {
+function RetireSection({ game, onClose }: { game: Game; onClose: () => void }) {
   const [card, setCard] = useState(false);
   const [done, setDone] = useState<string | null>(null); // the retired creature's name, once the action says it worked
   const openRef = useRef<HTMLButtonElement>(null);
@@ -127,6 +159,9 @@ function RetireSection({ game }: { game: Game }) {
   const status = retireStatus(game.save, game.fighting);
   const asking = card && status.kind === "ready";
   const formId = game.save.creature?.formId ?? null; // for the creature's face beside what is said about it
+  const colour = legacyColour(game.save.creature); // (it wears its gift's colour in the Book too)
+  const adult = isAdultMode(game.save);
+  const older = adult ? waitingLife(game.save) : null; // a gift nobody has claimed yet: this retire would leave it behind
 
   useEffect(() => {
     if (card && status.kind !== "ready") setCard(false); // the creature went away, started a fight or is gone: the question no longer stands
@@ -154,10 +189,11 @@ function RetireSection({ game }: { game: Game }) {
   return (
     <section class="book-page retire">
       <h3>{retireText.thisHeading}</h3>
+      {adult && <GiftLine game={game} onClose={onClose} />}
       {status.kind === "teaser" && <p class="hint">{retireText.teaser}</p>}
       {(status.kind === "away" || status.kind === "fighting" || status.kind === "ready") && (
         <div class="retire-who">
-          {formId && <Face formId={formId} />}
+          {formId && <Face formId={formId} colour={colour} />}
           <p class="hint">
             {status.kind === "away" ? retireText.away(status.name, status.spot) : status.kind === "fighting" ? retireText.fighting(status.name) : retireText.ready(status.name)}
           </p>
@@ -171,10 +207,12 @@ function RetireSection({ game }: { game: Game }) {
           {asking && (
             <div class="retire-card" role="group" aria-label={retireText.cardTitle(status.name)}>
               <div class="retire-head">
-                {formId && <Face formId={formId} />}
+                {formId && <Face formId={formId} colour={colour} />}
                 <h4>{retireText.cardTitle(status.name)}</h4>
               </div>
               <p class="hint">{retireText.cardBody(status.name)}</p>
+              {adult && <p class="hint retire-gift">{legacyText.retireGift(status.name)}</p>}
+              {older && <p class="hint retire-older">{legacyText.retireOlder(formName(older.formId), status.name)}</p>}
               <div class="retire-actions">
                 <button class="btn small retire-btn primary" onClick={confirm}>
                   {retireText.confirm}
@@ -210,6 +248,12 @@ function LivesSection({ game, adult }: { game: Game; adult: boolean }) {
             <span class="book-life-text">
               <span class="book-life-name">{formName(life.formId)}</span>
               <span class="book-life-dates">{lifeDates(life)}</span>
+              {adult && life.passed && (
+                <span class="book-life-gave">
+                  {life.passed === "tint" && <span class="gift-swatch small" style={{ background: legacyColour({ legacy: legacyOf(life, "tint") }) ?? undefined }} aria-hidden="true" />}
+                  {legacyText.gave(life.passed)}
+                </span>
+              )}
             </span>
             {adult && life.perfect === true && (
               <span class="book-life-star" role="img" aria-label={perfectText.star}>
@@ -257,7 +301,7 @@ export function BookPanel({ game, onClose }: { game: Game; onClose: () => void }
           {adult && stars > 0 && perfectText.count(stars)}
         </p>
         {adult && <NextLine found={found} />}
-        <RetireSection game={game} />
+        <RetireSection game={game} onClose={onClose} />
         {bookPages().map((page) => (
           <section class="book-page">
             <h3>{page.title}</h3>

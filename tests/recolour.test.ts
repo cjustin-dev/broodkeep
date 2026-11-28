@@ -1,5 +1,7 @@
 // The colour gift's picture side (art/recolour.ts, faceSprite's recolour argument in art/face.ts): the palette swap, "its colour", and the picture caches. Expected colours are literals
 // worked out with Python's colorsys, not by this code. The screen side (the room, the card) is checked in a browser.
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { forms } from "../src/data/forms";
 import { tuning } from "../src/data/tuning";
@@ -77,9 +79,18 @@ describe("recolourPalette", () => {
 
 describe("formColour: its colour", () => {
   it("is the most common colour inside the first drawing, the outline and the face letters left out (three forms, worked out from the drawings on 2026-11-28)", () => {
-    expect(formColour("pebblin")).toBe("#d9bb92"); // its brown outline has more pixels than its tan body, and does not count
+    expect(formColour("pebblin")).toBe("#d9bb92");
     expect(formColour("honeyfuzz")).toBe("#f0b838");
     expect(formColour("murkfang")).toBe("#2f5f78");
+  });
+
+  // Counted from `form.idle` on 2026-11-28 with the rule, and again with each wrong rule: only these forms come out different (the three above come out the same under every wrong rule, so they pin nothing about them).
+  it("each of the three rules is pinned by a form that a wrong rule would colour differently (outline, face letters, second drawing)", () => {
+    expect(formColour("drizzle")).toBe("#8fd6dc"); // counting the outline gives #2f6a7c
+    expect(formColour("cinderling")).toBe("#a99bd0"); // counting the outline gives #3a2c58
+    expect(formColour("gravelhorn")).toBe("#7d6652"); // counting the face letters gives #1a1018 (the outline K)
+    expect(formColour("scorchlet")).toBe("#7a6e98"); // counting the face letters gives #140f1c
+    expect(formColour("sootsnarl")).toBe("#7a3434"); // reading the second drawing gives #5a4c58
   });
 
   it("every form has one, and it is a hex colour of its own palette", () => {
@@ -164,6 +175,73 @@ describe("faceSprite with a recolour", () => {
       const hatLetters = Object.keys(plainWorn.palette).filter((l) => plainWorn.palette[l] !== form.palette[l]);
       expect(hatLetters.length, `frame ${frame}`).toBeGreaterThan(0);
       for (const letter of hatLetters) expect(worn.palette[letter], `${frame} ${letter}`).toBe(plainWorn.palette[letter]);
+    }
+  });
+});
+
+// Every picture of the living creature must carry its gift's colour. A call that forgets it draws a plain creature in one place and a coloured one in another, and nothing else fails.
+describe("every drawing of the creature passes the colour (a grep over src)", () => {
+  const files = (dir: string): string[] =>
+    readdirSync(dir).flatMap((name) => {
+      const path = join(dir, name);
+      return statSync(path).isDirectory() ? files(path) : /\.tsx?$/.test(name) ? [path] : [];
+    });
+
+  // The arguments of each `faceSprite(` call in a file (the text between its parentheses, split at the commas outside any bracket).
+  const callsIn = (text: string): string[][] => {
+    const calls: string[][] = [];
+    for (let at = text.indexOf("faceSprite("); at !== -1; at = text.indexOf("faceSprite(", at + 1)) {
+      if (/function\s+$/.test(text.slice(0, at)) || /export\s+const\s+$/.test(text.slice(0, at))) continue; // the definition
+      const args: string[] = [];
+      let depth = 0;
+      let current = "";
+      for (let i = at + "faceSprite(".length; i < text.length; i++) {
+        const ch = text.charAt(i);
+        if (ch === ")" && depth === 0) break;
+        if ("([{".includes(ch)) depth++;
+        if (")]}".includes(ch)) depth--;
+        if (ch === "," && depth === 0) {
+          args.push(current.trim());
+          current = "";
+        } else current += ch;
+      }
+      args.push(current.trim());
+      calls.push(args);
+    }
+    return calls;
+  };
+
+  const all = files("src")
+    .filter((path) => !path.endsWith(join("art", "face.ts"))) // (face.ts calls itself: its two recursive calls are held by the hat test above)
+    .map((path) => ({ path, calls: callsIn(readFileSync(path, "utf8")) }))
+    .filter((file) => file.calls.length > 0);
+
+  it("finds the calls it is meant to read (a grep that finds nothing proves nothing)", () => {
+    const count = all.reduce((n, file) => n + file.calls.length, 0);
+    expect(count).toBe(15); // (counted with `grep -rn "faceSprite(" src`, face.ts left out: arena 2, habitat 1, moment 2, scene 2, BookPanel 4, Forecast 1, Picker 1, Shop 1, TrainGame 1)
+    expect(all.map((file) => file.path).sort()).toEqual(
+      ["src/art/arena.ts", "src/art/habitat.ts", "src/art/moment.ts", "src/art/scene.ts", "src/ui/BookPanel.tsx", "src/ui/ForecastPanel.tsx", "src/ui/Picker.tsx", "src/ui/ShopPanel.tsx", "src/ui/TrainGame.tsx"].sort(),
+    );
+  });
+
+  it("each call passes all five arguments, except the four that draw something other than the living creature", () => {
+    const plain: string[] = [];
+    for (const file of all) for (const args of file.calls) if (args.length < 5) plain.push(`${file.path}: faceSprite(${args.join(", ")})`);
+    expect(plain.sort()).toEqual(
+      [
+        'src/art/scene.ts: faceSprite(form, kind, frame)', // the blanket is fitted to the rows only
+        'src/ui/BookPanel.tsx: faceSprite(form, "open")', // the Book's pictures of forms (three)
+        'src/ui/BookPanel.tsx: faceSprite(form, "open")',
+        'src/ui/BookPanel.tsx: faceSprite(form, "open")',
+      ].sort(),
+    );
+  });
+
+  it("a file that passes a colour builds its picture keys with colourKey", () => {
+    for (const file of all) {
+      const text = readFileSync(file.path, "utf8");
+      const passes = file.calls.some((args) => args.length >= 5);
+      if (passes) expect(text, file.path).toContain("colourKey(");
     }
   });
 });

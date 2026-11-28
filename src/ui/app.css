@@ -2717,3 +2717,173 @@ body:has(.panel) {
   margin-left: 6px;
 }
 
+
+/* ---------- a gift from a completed life (Adult Mode, docs/adult-a4-plan.md section 18) ---------- */
+
+/* A full-window card like the welcome-back one (.haul), but taller: it scrolls inside itself when the window is short (a phone on its side), and the page behind never moves:
+   the dim part takes no touch (touch-action: none), the card pans up and down only, and the body is locked while it is up, as for a panel. */
+.gift {
+  --retire-edge: #8d7bc6; /* the retire buttons' light edge (see .retire) */
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  background: rgba(18, 12, 32, 0.78);
+  overscroll-behavior: contain;
+  touch-action: none;
+  animation: fade 0.2s ease-out both;
+}
+
+body:has(.gift) {
+  overflow: hidden;
+}
+
+.gift-card {
+  width: min(420px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 16px;
+  background: var(--panel);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--lift), inset 0 0 0 2px var(--accent);
+  animation: rise 0.25s var(--ease) both;
+}
+
+.gift-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.gift-dates {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.gift-star {
+  display: flex;
+}
+
+.gift-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A gift to pick, and (dimmed, with its edge only) one the life did not earn: the same row either way. */
+.btn.gift-pick,
+.gift-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 14px;
+  text-align: left;
+  border-radius: 16px;
+}
+
+.gift-off {
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.gift-off .gift-swatch,
+.gift-off .gift-pic {
+  opacity: 0.45;
+}
+
+.gift-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gift-name {
+  font-weight: 700;
+}
+
+.gift-effect {
+  font-size: 0.88rem;
+  font-weight: 400;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.gift-swatch {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--panel-hi);
+  box-shadow:
+    inset 0 0 0 2px rgba(0, 0, 0, 0.35),
+    0 0 0 2px rgba(255, 255, 255, 0.25);
+}
+
+.gift-swatch.small {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  display: inline-block;
+  vertical-align: -2px;
+  margin-right: 6px;
+}
+
+.gift-pic {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gift-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gift-actions .btn.retire-btn {
+  min-height: 48px;
+}
+
+/* In the Book: what the creature wears, the button that brings the card back, and what each completed life passed on. */
+.gift-worn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn.gift-pass {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.book-life-gave {
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}

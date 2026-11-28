@@ -16,6 +16,7 @@ import { addEffect, triggerPose } from "./idle";
 import type { View } from "./idle";
 import { ROOM, walkMaxX } from "./layout";
 import { drawSprite, spriteCanvas } from "./pixel";
+import { colourKey } from "./recolour";
 import { spotsOf } from "./spots";
 import { eggSprite } from "./sprites";
 
@@ -113,7 +114,8 @@ export function flashAlpha(moment: Moment): number {
 
 // The creature (or egg) while the scene is replacing it. Returns false once the normal picture
 // should be drawn again (the baby after the pop, the new form once it has faded in).
-export function drawMomentUnder(ctx: CanvasRenderingContext2D, view: View, newFormId: string): boolean {
+// `recolour` is the creature's gift colour (an evolution keeps it; an egg has none).
+export function drawMomentUnder(ctx: CanvasRenderingContext2D, view: View, newFormId: string, recolour: string | null = null): boolean {
   const moment = view.moment;
   if (!moment) return false;
   const t = moment.time;
@@ -142,7 +144,7 @@ export function drawMomentUnder(ctx: CanvasRenderingContext2D, view: View, newFo
     const kind = "open" as const;
     const tint = white ? { color: "#ffffff", amount: 1 } : undefined;
     const size = form.idle.length;
-    drawSprite(ctx, spriteCanvas(faceSprite(form, kind), `form:${form.id}:${kind}:0`, tint), middle - size / 2, view.y - size, { flipX: view.facing === -1 });
+    drawSprite(ctx, spriteCanvas(faceSprite(form, kind, 0, null, recolour), `form:${form.id}:${kind}:0${colourKey(recolour)}`, tint), middle - size / 2, view.y - size, { flipX: view.facing === -1 });
     return true;
   }
   if (t < EVOLVE.swap + EVOLVE.fade) {
@@ -151,7 +153,7 @@ export function drawMomentUnder(ctx: CanvasRenderingContext2D, view: View, newFo
     const form = getForm(newFormId);
     const kind = "open" as const;
     const tint = { color: "#ffffff", amount: steps };
-    drawSprite(ctx, spriteCanvas(faceSprite(form, kind), `form:${form.id}:${kind}:0`, tint), middle - view.size / 2, view.y - view.size, { flipX: view.facing === -1 });
+    drawSprite(ctx, spriteCanvas(faceSprite(form, kind, 0, null, recolour), `form:${form.id}:${kind}:0${colourKey(recolour)}`, tint), middle - view.size / 2, view.y - view.size, { flipX: view.facing === -1 });
     return true;
   }
   return false;

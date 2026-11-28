@@ -17,8 +17,8 @@ import type { TapKind } from "../data/tappables";
 import { isWallId } from "../data/shop";
 import { trainGameIds } from "../data/training";
 import type { TrainGameId, TrainStage } from "../data/training";
-import { endFight, feed, startFight } from "../game/actions";
-import type { FeedResult, StartFightResult } from "../game/actions";
+import { chooseGift, endFight, feed, startFight } from "../game/actions";
+import type { FeedResult, GiftResult, StartFightResult } from "../game/actions";
 import { playRound } from "../game/combat/battle";
 import type { Battle, BattleAction } from "../game/combat/battle";
 import type { FightResult } from "../game/combat/fight";
@@ -29,11 +29,13 @@ import type { DishId } from "../game/dishes";
 import { isAdultMode } from "../game/hud";
 import { countToss, isMoot, isOver, newInitiative, nextDelay, payBond, payGift } from "../game/initiatives";
 import type { Initiative } from "../game/initiatives";
+import { legacyText, waitingLife } from "../game/legacy";
+import { formName } from "../game/retire";
 import { paidNote } from "../game/requests";
 import { makeRng } from "../game/rng";
 import type { Rng } from "../game/rng";
 import { simulateTo } from "../game/sim";
-import type { Creature, Save } from "../game/state";
+import type { Creature, GiftKind, Save } from "../game/state";
 import { gameNow } from "../game/time";
 import { nextWait, payPickup, payRustle, paySparkle, pickKind, place, possibleKinds } from "../game/tappables";
 import type { Tappable, Visit } from "../game/tappables";
@@ -94,7 +96,8 @@ export class Game {
   note: string | null = null; // Adult Mode: why a button did nothing, shown over the room for a few seconds (not saved)
   initiative: Initiative | null = null; // Adult Mode: what the creature is asking for now, drawn as a bubble over it (docs/adult-a3-plan.md section 14; not saved, never logged)
   tappables: Tappable[] = []; // Adult Mode: what is on the ground in the field now (docs/adult-a3-plan.md section 17; not saved, never logged)
-  menuOpen = false; // an App panel (settings, book, shop...) is open: the App writes this, because the panel is App state that the game cannot see
+  menuOpen = false; // an App panel (settings, book, shop...) is open: the App writes this (setMenuOpen), because the panel is App state that the game cannot see
+  giftLaterFor: number | null = null; // Adult Mode: the creature (its bornAt) whose gift card "Decide later" put away (not saved: a reload, or another creature hatching, brings the card back)
   rand: () => number = Math.random; // the draws of initiatives (a test sets it to force one); never the save's own generator
   tapRand: () => number = Math.random; // the seed of each field visit (a test sets it to force one); never the save's own generator
   tapRng: (seed: number) => Rng = makeRng; // makes a visit's generator from its seed (a test gives a scripted one that returns chosen values)
@@ -395,7 +398,7 @@ export class Game {
     if (!isAdultMode(this.save) || this.save.phase !== "alive" || !c) return true;
     if (c.job || c.sleep || c.call !== null) return true;
     if (this.screen !== "room" || this.arena || this.training || this.decor || this.view.moment !== null) return true;
-    return this.save.hauls.length > 0 || this.menuOpen || this.view.snack !== null;
+    return this.save.hauls.length > 0 || this.menuOpen || this.view.snack !== null || this.giftShowing();
   }
 
   // The bubble's picture for the initiative on show (null for none), written to the view that the scene draws.
@@ -478,7 +481,58 @@ export class Game {
   // What holds a visit's clocks and hides its tappables (the visit goes on): another screen than the room, an arena, a training session, Decorate mode, a hatch or evolve scene, a waiting haul
   // card, an open menu, a meal on the plate. A call is not one.
   private tapBlocked(): boolean {
+    return this.cardBlocked() || this.giftShowing();
+  }
+
+  // What the gift card waits behind (and, with the card itself, what holds a visit's clocks): another screen than the room, an arena, a training session, Decorate mode, a hatch or evolve scene, a
+  // waiting haul card, an open menu, a meal on the plate. The card is not one of them, so it cannot block its own show rule.
+  private cardBlocked(): boolean {
     return this.screen !== "room" || this.arena !== null || this.training !== null || this.decor !== null || this.view.moment !== null || this.save.hauls.length > 0 || this.menuOpen || this.view.snack !== null;
+  }
+
+  // ---- the gift card (docs/adult-a4-plan.md section 18) ----
+
+  // Whether a gift waits for the living creature (the data only; the creature may be asleep or away): Adult Mode, alive, a life with its gift waiting, and no gift worn yet.
+  giftDue(): boolean {
+    const c = this.save.creature;
+    return isAdultMode(this.save) && this.save.phase === "alive" && !!c && !c.legacy && waitingLife(this.save) !== null;
+  }
+
+  // Whether the card is on the screen now: a gift is due, "Decide later" has not put it away for this creature, and nothing holds it back.
+  giftShowing(): boolean {
+    return this.giftDue() && this.save.creature?.bornAt !== this.giftLaterFor && !this.cardBlocked();
+  }
+
+  // "Decide later": put the card away until the page is reloaded or another creature hatches. View state: never saved, nothing the player did to the game.
+  putGiftOff(): void {
+    this.giftLaterFor = this.save.creature?.bornAt ?? null;
+    this.listeners.forEach((listener) => listener());
+  }
+
+  // The Book's "Pass on a gift": bring the card back after "Decide later" (the Book then closes and the card shows).
+  askForGift(): void {
+    this.giftLaterFor = null;
+    this.listeners.forEach((listener) => listener());
+  }
+
+  // The App tells the game when a panel opens or closes, and the screens are woken when that changes what shows (the gift card comes back as the Book closes).
+  setMenuOpen(open: boolean): void {
+    if (this.menuOpen === open) return;
+    this.menuOpen = open;
+    this.listeners.forEach((listener) => listener());
+  }
+
+  // The player picked a gift on the card. It is passed on at once; an awake creature at home does a happy hop, and a note over the room says what it was given (the picture also changes for a colour).
+  passGift(kind: GiftKind): GiftResult {
+    const result = this.act((save, now) => chooseGift(save, kind, now));
+    const c = this.save.creature;
+    if (result !== "passed" || !c?.legacy) return result;
+    if (!c.sleep && !c.job) {
+      triggerPose(this.view, "happy");
+      addHeart(this.view);
+    }
+    this.say(legacyText.passed(kind, formName(c.legacy.from), c.legacy.stat));
+    return result;
   }
 
   // End the visit and take everything on the ground away, without waking the screens (the callers do that). Says whether there was a visit.

@@ -312,6 +312,17 @@ describe("what is refused (the save is left as it was)", () => {
     expect(declineGift(save, T)).toBe("not-adult");
   });
 
+  it("catches the game up first: a creature that died in the time since the last step is not given the gift, and \"No gift\" says the same", () => {
+    const later = T + 30 * 24 * HOUR; // (a month of nobody looking after a baby)
+    for (const act of [(save: Save) => chooseGift(save, "tint", later), (save: Save) => declineGift(save, later)]) {
+      const save = afterRetire();
+      expect(act(save)).toBe("unavailable");
+      expect(save.phase).toBe("dead");
+      expect(waitingLife(save)).not.toBeNull(); // (the gift still waits for the next creature)
+      expect(save.creature!.legacy).toBeUndefined();
+    }
+  });
+
   it("`giftRefusal` gives the same answers, with no kind for \"No gift\"", () => {
     const save = afterRetire();
     expect(giftRefusal(save, null)).toBeNull();
@@ -411,9 +422,10 @@ describe("the loader (migrateSave)", () => {
 
   it("`passed` is one of the three kinds; a bad one is dropped alone; a gift that was given is not still waiting", () => {
     expect(load((s) => (s.retired = [life({ passed: "stat" })])).retired[0]?.passed).toBe("stat");
-    const loaded = load((s) => (s.retired = [life({ passed: "tint", waiting: true }), life({ passed: "luck", waiting: true })]));
-    expect(loaded.retired[0]).toEqual({ formId: "hollowbloom", bornAt: 1, retiredAt: 2, passed: "tint" });
-    expect(loaded.retired[1]).toEqual({ formId: "hollowbloom", bornAt: 1, retiredAt: 2, waiting: true }); // (the bad `passed` goes, the rest stays)
+    // (the record that was given is the LAST one here: only the last record that waits keeps the flag, so it is the one a loader that let `waiting` stand beside `passed` would show)
+    const loaded = load((s) => (s.retired = [life({ passed: "luck", waiting: true }), life({ passed: "tint", waiting: true })]));
+    expect(loaded.retired[0]).toEqual({ formId: "hollowbloom", bornAt: 1, retiredAt: 2, waiting: true }); // (the bad `passed` goes, the rest stays)
+    expect(loaded.retired[1]).toEqual({ formId: "hollowbloom", bornAt: 1, retiredAt: 2, passed: "tint" });
   });
 
   it("`waiting` goes when the living creature already wears a gift", () => {
@@ -536,6 +548,9 @@ describe("the words", () => {
     expect(legacyText.unearned("stat", life)).toBe("Needs 5 trained points in one stat; this life trained Strength 3");
     expect(legacyText.unearned("toy", { formId: "pebblin", bornAt: T, retiredAt: T })).toBe("Needs Bond level 3");
     expect(legacyText.passed("stat", "Pebblin", "spd")).toBe("Pebblin's gift: +3 Speed");
+    expect(legacyText.passed("toy", "Pebblin")).toBe("Pebblin's gift: Bond level 2");
+    expect(legacyText.passed("tint", "Pebblin")).toBe("Pebblin's gift: its colour");
+    expect(legacyText.intro("Pebblin")).toBe("Pass one gift from Pebblin's life on to your new creature.");
     expect(legacyText.wears({ kind: "toy", from: "pebblin" })).toBe("Gift from Pebblin: its favourite toy, Bond started at level 2");
     expect(legacyText.retireGift("Hollowbloom")).toBe("When the new egg hatches, you can pass one gift from Hollowbloom's life on to it.");
   });

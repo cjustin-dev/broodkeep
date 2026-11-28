@@ -4,6 +4,7 @@
 // makes the app redraw 60 times a second.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { faceSprite } from "../art/face";
+import { colourKey, legacyColour } from "../art/recolour";
 import { goldenBug, icons } from "../art/sprites";
 import type { IconName } from "../art/sprites";
 import { getForm } from "../data/forms";
@@ -288,7 +289,8 @@ function RhythmRun({ game, run }: { game: Game; run: RhythmState }) {
     place();
   };
 
-  const face = c ? faceSprite(getForm(c.formId), "open") : null;
+  const rc = legacyColour(c);
+  const face = c ? faceSprite(getForm(c.formId), "open", 0, null, rc) : null;
 
   return (
     <div class="train-play">
@@ -338,7 +340,7 @@ function RhythmRun({ game, run }: { game: Game; run: RhythmState }) {
         <p class="rhythm-said" ref={saidEl} style={{ top: `${LINE * 100 - 14}%` }} />
         {face && (
           <span class="rhythm-face" key={hops} data-hop={hops > 0 ? "yes" : undefined} aria-hidden="true">
-            <Pic sprite={face} id={`face:open:${c!.formId}`} px={Math.round(face.rows.length * 1.5)} />
+            <Pic sprite={face} id={`face:open:${c!.formId}${colourKey(rc)}`} px={Math.round(face.rows.length * 1.5)} />
           </span>
         )}
         <button

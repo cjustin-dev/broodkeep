@@ -20,6 +20,7 @@ import { hatOf } from "./hat";
 import { drawTappables } from "./tappables";
 import { isBehind } from "./home";
 import { drawMomentOver, drawMomentUnder, fillScreen } from "./moment";
+import { colourKey, legacyColour } from "./recolour";
 import { drawHomeBack, drawHomePieces, drawRoom, lookOf } from "./room";
 import { spotsOf } from "./spots";
 
@@ -121,8 +122,9 @@ export function drawScene(ctx: CanvasRenderingContext2D, save: Save, view: View,
     const form = getForm(c.formId);
     const asleep = c.sleep !== null;
     const dead = save.phase === "dead";
+    const rc = legacyColour(c); // the gift's colour, when it wears one (a tint below goes on top of it)
     // A hatch or evolve scene replaces the picture (and the usual extras) while it plays.
-    if (!dead && drawMomentUnder(ctx, view, form.id)) {
+    if (!dead && drawMomentUnder(ctx, view, form.id, rc)) {
       // drawn by the scene
     } else {
       const tint = dead
@@ -140,8 +142,8 @@ export function drawScene(ctx: CanvasRenderingContext2D, save: Save, view: View,
       // Only a standing creature has two drawings to swap between (the slumped and lying ones come from the first).
       const frame = isWide(kind) ? 0 : frameOf(view);
       const hat = dead ? null : hatOf(save); // (a dead creature is drawn without it)
-      const picture = faceSprite(form, kind, frame, hat);
-      const sprite = spriteCanvas(picture, `form:${form.id}:${kind}:${frame}${hat ? `:${hat}` : ""}`, tint);
+      const picture = faceSprite(form, kind, frame, hat, rc);
+      const sprite = spriteCanvas(picture, `form:${form.id}:${kind}:${frame}${hat ? `:${hat}` : ""}${colourKey(rc)}`, tint);
       const onBed = inBed && !dead;
       const bed = spots.bed(size);
       const grave = spots.dead(size);

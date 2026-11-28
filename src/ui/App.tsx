@@ -13,6 +13,7 @@ import { ArenaBar } from "./ArenaBar";
 import { DecorateBar } from "./DecorateBar";
 import { DevPanel } from "./DevPanel";
 import type { Game } from "./game";
+import { GiftCard } from "./GiftCard";
 import { HabitatBar } from "./HabitatBar";
 import { ForecastPanel } from "./ForecastPanel";
 import { HaulCard } from "./HaulCard";
@@ -86,7 +87,7 @@ export function App({ game, cloud, roster, onSwitch }: { game: Game; cloud: Clou
 
   // `Game` cannot see which panel is open, and an initiative's bubble must not wait behind one (docs/adult-a3-plan.md section 14, decision 4): tell it.
   useEffect(() => {
-    game.menuOpen = panel !== null;
+    game.setMenuOpen(panel !== null);
   }, [game, panel]);
 
   // Keep time moving, and save when the page is hidden or closed.
@@ -146,6 +147,7 @@ export function App({ game, cloud, roster, onSwitch }: { game: Game; cloud: Clou
         )}
       </div>
       <HaulCard game={game} />
+      {panel === null && <GiftCard game={game} />}
       {panel === "settings" && <SettingsPanel game={game} cloud={cloud} update={update} roster={roster} onClose={() => setPanel(null)} onDev={() => setPanel("dev")} />}
       {panel === "dev" && <DevPanel game={game} onClose={() => setPanel(null)} />}
       {panel === "book" && <BookPanel game={game} onClose={() => setPanel(null)} />}
