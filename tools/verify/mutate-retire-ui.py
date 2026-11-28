@@ -94,9 +94,8 @@ MUTANTS = [
          edits=[(RET, 'formOf(formId)?.name ?? "A creature"', 'formOf(formId)?.name ?? ""')]),
     dict(id="kid-mode-hides-section", expect=["sec-ready"], kid_only=True,
          what="the section is hidden in Kid Mode",
-         edits=[(BOOK, 'import { Pic } from "./Icon";', 'import { Pic } from "./Icon";\nimport { isAdultMode } from "../game/hud";'),
-                (BOOK, "function RetireSection({ game }: { game: Game }) {",
-                 "function RetireSection({ game }: { game: Game }) {\n  if (!isAdultMode(game.save)) return null;")]),
+         edits=[(BOOK, "function RetireSection({ game }: { game: Game }) {",
+                 "function RetireSection({ game }: { game: Game }) {\n  if (!isAdultMode(game.save)) return null;")]), # (BookPanel imports isAdultMode itself since A4.4)
     # Caught by stale-confirm, not double-tap: both synthetic taps of double-tap share one closure (the same name), so a refused second tap
     # writes the same text. A refused tap on a creature that is gone (stale-confirm) is the one that shows a status line that is not true.
     dict(id="second-tap-replaces-status", expect=["stale-confirm"], kid_only=False,
@@ -130,10 +129,10 @@ MUTANTS = [
          edits=[(CSS, ".btn.retire-btn.primary {\n  color: var(--bg); /* dark on yellow: 11.5:1 */", ".btn.retire-btn.primary {\n  color: var(--accent);")]),
     dict(id="face-slot-narrow", expect=["face-slot"], kid_only=False,
          what="the face slot is 48 px again, so a grown-up's 72 px face spills out of it",
-         edits=[(CSS, "  width: 72px;\n  display: flex;\n  justify-content: center;", "  width: 48px;\n  display: flex;\n  justify-content: center;")]),
+         edits=[(CSS, ".book-life-face {\n  flex: none;\n  width: 72px;\n  display: flex;", ".book-life-face {\n  flex: none;\n  width: 48px;\n  display: flex;")]),
     dict(id="record-retired-at-born-at", expect=["confirm-record"], kid_only=False,
          what="the saved record's retire time is the hatch time",
-         edits=[(ACT, "retiredAt: Math.max(nowMs, c.bornAt) });", "retiredAt: c.bornAt });")]),
+         edits=[(ACT, "retiredAt: Math.max(nowMs, c.bornAt),", "retiredAt: c.bornAt,")]),
     # The second tap of a double tap reaches the action before the screen redraws, so the action itself must refuse it. Two edits make it
     # accept: the creature stays after the first retire, and the phase is no longer asked.
     dict(id="second-tap-records-again", expect=["double-tap"], kid_only=False,
@@ -149,7 +148,7 @@ MUTANTS = [
          edits=[(RET, 'if (formOf(c.formId)?.stage !== "adult") return "not-adult";', "// (no stage check)")]),
     dict(id="card-remembered-across-close", expect=["card-reset"], kid_only=False,
          what="the card's open state survives closing the Book (kept in a module variable)",
-         edits=[(BOOK, 'import { Pic } from "./Icon";', 'import { Pic } from "./Icon";\nlet rememberedCard = false;'),
+         edits=[(BOOK, 'import { Icon, Pic } from "./Icon";', 'import { Icon, Pic } from "./Icon";\nlet rememberedCard = false;'),
                 (BOOK, "  const [card, setCard] = useState(false);",
                  "  const [card, setCardRaw] = useState(rememberedCard);\n  const setCard = (v: boolean) => {\n    rememberedCard = v;\n    setCardRaw(v);\n  };")]),
     dict(id="card-title-clipped", expect=["fit-clip"], kid_only=False,

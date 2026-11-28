@@ -971,6 +971,24 @@ const checks = {
     cards += 1;
     lines += eggCard.lines;
     if (env.h >= 600 && inView === 0) throw new Error("the baby's card did not open wholly in view, so the panel's rest was never measured");
+    // a card that does NOT fit under its row in the window needs the app's own scroll: in the Kid save's Book (a long Next line and a "This creature" part) the baby's card ends below the panel's end
+    // at 360 x 640 unless the panel scrolls (layout-cards reads the same case). The two cells at the end of the panel below did not need it in the shake-outs (measured, not argued: the mutant that removes the
+    // app's scroll survived a version of this check that had only them).
+    let needed = 0; // cards that were not wholly in view before they opened (by the rects after the tap and the measured scroll), and are wholly in the window after it
+    const grown = await open("kid");
+    await touchWindow(grown.page);
+    await counted(grown.page, "the Book button in the kid game", () => openBook(grown.page, "tap"));
+    fingers += 1;
+    const needDelta = await counted(grown.page, "the baby's cell in the kid game", () => tapCellMeasured(grown.page, "Baby", 0, "tap"));
+    fingers += 1;
+    cellTaps += 1;
+    const needCard = await grown.page.evaluate(cardFit);
+    if (needCard.problems.length > 0) throw new Error(`the baby's card in the kid game, by a finger: ${needCard.problems.join("; ")}`);
+    if (overscrolled(needCard, needDelta)) throw new Error(`the baby's card in the kid game, by a finger, was wholly in view, and the panel scrolled ${Math.round(needDelta)} px anyway`);
+    if (needCard.top + needDelta < needCard.panelTop - 0.5 || needCard.bottom + needDelta > needCard.panelBottom + 0.5) needed += 1;
+    cards += 1;
+    lines += needCard.lines;
+    if (env.h <= 640 && needed === 0) throw new Error("the baby's card in the kid game was wholly in view before it opened, so the app's own scroll was never needed (measured at 320x568, 360x640, 740x360 and 844x390: it is needed in each)");
     // the rows at the very end of the panel: the panel is scrolled there by a finger, and the card must be brought into the window
     const { page } = await open("bottom");
     await touchWindow(page);
@@ -1017,7 +1035,7 @@ const checks = {
       lines += last.lines;
     }
     if (endDrags === 0) throw new Error("the control drag already took the panel to its end, so no finger drag was needed to get there");
-    return `a finger drag moved the panel ${Math.round(moved)} px (control); ${fingers} finger steps each sent exactly one touchstart; ${cards} cards opened by ${cellTaps} real cell taps, ${inView} wholly in view without moving the panel, ${end} at the end of the panel (${endDrags} finger drags took it there) brought into the window, ${lines} lines measured`;
+    return `a finger drag moved the panel ${Math.round(moved)} px (control); ${fingers} finger steps each sent exactly one touchstart; ${cards} cards opened by ${cellTaps} real cell taps; of the cards measured for it, ${inView} were wholly in view before the tap and did not move the panel and ${needed} were not wholly in view before it and are in the window after it (the window needs at least one of them when it is 640 px high or less); ${end} at the end of the panel (${endDrags} finger drags took it there) brought into the window, ${lines} lines measured`;
   },
 
   "layout-forecast": async (open) => {

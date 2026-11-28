@@ -570,3 +570,17 @@ All 14 were right and are fixed in v2. One cite in finding 10 was off (the A1.1 
 17. Low, `lifeMistakes` was not fully specified: FIXED (decision 5, edge 8).
 18. Low, the tier 1 step did not say how a cell is earned: FIXED (the words).
 19. Low, `canBecomeSpecial` is keyed on the form id and the stage: FIXED (14.1).
+
+## 17. What was built differently from plan v3 of section 14 (2026-11-28)
+
+Differences found by comparing the build with decisions 1 to 10 and the edge cases of section 14 (each grepped from the code, the tests or a run, not recalled):
+
+- **The star strip is 16 px, not 14.** `.book-star-strip { height: 16px }`, with the 16 px star icon. There was no separate mock of the Adult cell (14.5 asked for one first): the strip was measured on the real page at 320, 360 and 390, and `layout-cells` pins the 16 px.
+- **The special's recipe does not say "at home", and the care sentence is longer.** The step reads "Leave a baby or a kid with no care for 4 awake hours. Sleep and time away on a job do not count." and the care words (in the step and in every card's note) are "A meal it eats, a clean-up when there is something to clean, medicine while it is sick, or a pet or a tickle while it is awake counts as care." (`careWords` in `recipes.ts`), after the code review found that a meal that is refused, a clean-up with nothing to clean and medicine for a creature that is not sick are not care.
+- **"Next to find" is the first unraised form in Book order, with no parent test.** Decision 3 said "once its parent is raised"; Book order lists every form after its parent, so the test was dead code, and a mutant that removed it could not fail (a review found it equivalent). The code, the mutant and the test title were removed together.
+- **The "still possible" Forecast line has no star icon** and only the "kept" line (a perfect adult) has one; the star beside the tier sits in the `.fc-sub` line, not beside the name, because at 320 it wrapped to a line of its own.
+- **A dev `forceEvolve` always removes `pastMistakes` and `perfect`,** and it returns when there is no creature. Decision 5 said it keeps the record when the new form is a baby; a baby's own counters are known, so nothing was lost by removing it, and one rule is simpler to test.
+- **A cell's and a card's DOM ids hold the form id** (`book-cell-<form>`, `book-card-<form>`), which is the creature's lowercase name; it is never in the page's text or in an `aria-label` (known-issues.md). `card-toggle` pins the id scheme.
+- **Two checks that the plan did not list were added after the script reviews:** `card-touch` (opening a card in a touch window: a control finger drag, real taps counted by `touchstart` events, the end of the panel reached by finger drags, and a card that needs the app's scroll; it was incomplete in its first version and a screen mutant survived it) and the literal face baseline at 320 wide in `layout-cells` (a face overhangs its cell by 2.25 px on `main` too).
+- **The numbers the plan left open:** 18 browser check ids (134 check runs), 64 unit mutants with 2 argued equivalents, 72 screen mutants with 1, and the test total went from 2,565 to 2,635 in 2 new files (progress.md has the runs).
+- **Not built, as decision 6 and 14.6 said:** a record of how each creature was raised, a star in Kid Mode, perfect as a requirement of anything, a Forecast what-if, any new tuning number, a merge of the star lists in cloud saves, the inheritance (A4.5).
