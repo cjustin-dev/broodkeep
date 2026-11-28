@@ -17,6 +17,7 @@ import type { Face, Form, Stage } from "../game/types";
 import { MEAL, YAWN, blinking, eyesClosed } from "./idle";
 import type { View } from "./idle";
 import { wideWidth } from "./layout";
+import { colourKey, recolourPalette } from "./recolour";
 import type { HatId } from "../data/shop";
 import { withHat } from "./hat";
 import type { Sprite } from "./pixel";
@@ -211,13 +212,13 @@ export function lieDown(sprite: Sprite, keepRows: number[], keepCols: number[], 
 // is never squashed or doubled.
 const made = new Map<string, Sprite>();
 
-export function faceSprite(form: Form, kind: FaceKind, frame: 0 | 1 = 0, hat: HatId | null = null): Sprite {
+export function faceSprite(form: Form, kind: FaceKind, frame: 0 | 1 = 0, hat: HatId | null = null, recolour: string | null = null): Sprite {
   const rows = frame === 1 && !isWide(kind) ? form.idle2 : form.idle;
-  const key = `${form.id}:${kind}:${rows === form.idle ? 0 : 1}`;
+  const key = `${form.id}:${kind}:${rows === form.idle ? 0 : 1}${colourKey(recolour)}`; // (a recoloured picture has its own entry: art/recolour.ts)
   if (hat !== null) {
     const hatKey = `${key}:${hat}`; // (the hatless picture below stays as it is: a hat is made from a copy)
     const second = frame === 1 && !isWide(kind);
-    const worn = made.get(hatKey) ?? withHat(faceSprite(form, kind, frame), hat, form.stage, second ? faceSprite(form, kind, 0) : undefined);
+    const worn = made.get(hatKey) ?? withHat(faceSprite(form, kind, frame, null, recolour), hat, form.stage, second ? faceSprite(form, kind, 0, null, recolour) : undefined);
     made.set(hatKey, worn);
     return worn;
   }
@@ -225,7 +226,7 @@ export function faceSprite(form: Form, kind: FaceKind, frame: 0 | 1 = 0, hat: Ha
   if (hit) return hit;
 
   const stamped = stampFace(rows, form.stage, form.face, lookOf[kind]);
-  const base: Sprite = { rows: stamped.rows, palette: form.palette };
+  const base: Sprite = { rows: stamped.rows, palette: recolour ? recolourPalette(form.palette, recolour) : form.palette };
   let sprite: Sprite;
   if (kind.startsWith("lie")) sprite = lieDown(base, stamped.faceRows, stamped.faceCols, kind === "lie1" ? 1 : 0);
   else if (kind.startsWith("droop")) sprite = lieDown(base, stamped.faceRows, stamped.faceCols, 0, DROOP_SQUISH);

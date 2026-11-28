@@ -2,12 +2,19 @@
 
 import { combatTuning } from "../../data/combat";
 import { getForm } from "../../data/forms";
+import { tuning } from "../../data/tuning";
 import type { Creature } from "../state";
 import type { CombatStat } from "../types";
 
-// What a creature's stat is right now: its form's base plus what it trained.
+// What the gift of strength adds to a stat: tuning.legacy.statBonus on the one stat it names, for the whole life (it is not trained points, so evolving does not halve it and
+// the training cap does not limit it).
+export function legacyBonus(c: Creature, stat: CombatStat): number {
+  return c.legacy?.kind === "stat" && c.legacy.stat === stat ? tuning.legacy.statBonus : 0;
+}
+
+// What a creature's stat is right now: its form's base plus what it trained, plus the gift of strength.
 export function statTotal(c: Creature, stat: CombatStat): number {
-  return getForm(c.formId).baseStats[stat] + (c.trained?.[stat] ?? 0);
+  return getForm(c.formId).baseStats[stat] + (c.trained?.[stat] ?? 0) + legacyBonus(c, stat);
 }
 
 export function maxHp(c: Creature): number {

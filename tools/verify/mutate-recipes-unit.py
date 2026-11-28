@@ -132,7 +132,7 @@ MUTANTS = [
     mut("count-word-changed", F_PERFECT, "count: (n: number) => `, ${n} with a Perfect star`,", "count: (n: number) => ` and ${n} with a Perfect star`,", P_WORDS),
     mut("kept-line-changed", F_PERFECT, "the Book keeps its star.", "the Book keeps it.", P_WORDS),
     # what retiring and the dev panel keep
-    mut("retire-drops-the-flag", F_ACT, ", ...(c.perfect === true ? { perfect: true as const } : {})", "", P_RETIRE),
+    mut("retire-drops-the-flag", F_ACT, "    ...(c.perfect === true ? { perfect: true as const } : {}),\n", "", P_RETIRE),
     mut("retire-flags-every-life", F_ACT, "...(c.perfect === true ? { perfect: true as const } : {})", "perfect: true as const", P_PLAIN),
     mut("forced-evolve-keeps-the-record", F_DEV, "  delete save.creature.pastMistakes;\n", "", P_FORCED),
     mut("forced-evolve-keeps-the-flag", F_DEV, "  delete save.creature.perfect;", "", P_FLAG),
@@ -142,7 +142,7 @@ MUTANTS = [
     mut("loader-keeps-repeats", F_STATE, "[...new Set(value.perfect.filter(", "[...(value.perfect.filter(", P_KEEPS),
     mut("loader-trusts-a-bad-list", F_STATE, "value.perfect = Array.isArray(value.perfect) ?", "value.perfect = value.perfect ?", P_NOTLIST),
     mut("loader-leaves-an-old-save-without-a-list", F_STATE, ")))] : [];", ")))] : undefined as unknown as string[];", P_OLDLIST),
-    mut("loader-keeps-any-life-flag", F_STATE, "...(perfect === true ? { perfect: true as const } : {})", "...(perfect ? { perfect: true as const } : {})", P_LIFESTAR),
+    mut("loader-keeps-any-life-flag", F_STATE, "if (v.perfect === true) life.perfect = true;", "if (v.perfect) life.perfect = true;", P_LIFESTAR),
     mut("loader-keeps-any-creature-flag", F_STATE, "if ((value.creature as { perfect?: unknown }).perfect !== true) delete", "if (!(value.creature as { perfect?: unknown }).perfect) delete", P_CRSTAR),
     mut("fresh-save-has-no-list", F_STATE, "    perfect: [],\n", "", P_FRESH),
     # the recipes' words and rules

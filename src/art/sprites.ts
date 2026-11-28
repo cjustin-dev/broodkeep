@@ -74,7 +74,8 @@ export type IconName =
   | "bug"
   | "ball"
   | "note"
-  | "stack";
+  | "stack"
+  | "gift";
 
 export const icons: Record<IconName, Sprite> = {
   hunger: icon([
@@ -604,6 +605,17 @@ export const icons: Record<IconName, Sprite> = {
     "KKKKKKKK",
     "KRRRRRRK",
     "KKKKKKKK",
+  ]),
+  // A blue box with a gold ribbon and bow: the gift a completed life passes on (the gift card and the Book).
+  gift: icon([
+    "..YYYY..",
+    ".Y.YY.Y.",
+    "KKKYYKKK",
+    "KBBYYBBK",
+    "KYYYYYYK",
+    "KBBYYBBK",
+    "KBBYYBBK",
+    ".KKKKKK.",
   ]),
   // A blue ball with a pale shine: the creature wants to play (an initiative bubble).
   ball: icon([

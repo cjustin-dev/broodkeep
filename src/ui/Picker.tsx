@@ -2,6 +2,7 @@
 // the profile has not been opened here yet). Shown at the start of a session when the account has 2 or more profiles.
 import { useEffect, useState } from "preact/hooks";
 import { faceSprite } from "../art/face";
+import { colourKey, legacyColour } from "../art/recolour";
 import { eggSprite } from "../art/sprites";
 import { getForm } from "../data/forms";
 import type { Save } from "../game/state";
@@ -14,8 +15,9 @@ function Tile({ profile, firstId, onPick }: { profile: Profile; firstId: number;
   const [save, setSave] = useState<Save | null>(null);
   useEffect(() => void loadSave(keysFor(profile.id, firstId).save).then(setSave), [profile.id, firstId]);
   const creature = save?.phase === "alive" || save?.phase === "dead" ? save.creature : null;
-  const sprite = creature ? faceSprite(getForm(creature.formId), "open") : eggSprite(save?.egg?.pattern ?? "speckled");
-  const id = creature ? `who:${creature.formId}` : `who:egg:${save?.egg?.pattern ?? "speckled"}`;
+  const rc = legacyColour(creature);
+  const sprite = creature ? faceSprite(getForm(creature.formId), "open", 0, null, rc) : eggSprite(save?.egg?.pattern ?? "speckled");
+  const id = creature ? `who:${creature.formId}${colourKey(rc)}` : `who:egg:${save?.egg?.pattern ?? "speckled"}`;
   return (
     <li>
       <button class="btn who-tile" onClick={() => onPick(profile)}>

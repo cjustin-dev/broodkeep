@@ -14,6 +14,7 @@ import { frameOf, poseOffsets } from "./idle";
 import type { View } from "./idle";
 import { ROOM } from "./layout";
 import { drawSprite, spriteCanvas } from "./pixel";
+import { colourKey, legacyColour } from "./recolour";
 import { sky } from "./room";
 import { drawBubble } from "./scene";
 import { icons, placeIcon } from "./sprites";
@@ -120,9 +121,10 @@ function drawCreature(ctx: CanvasRenderingContext2D, c: Creature, view: View, ce
   const size = form.idle.length;
   const kind = pickFace(view, false, false);
   const frame = isWide(kind) ? 0 : frameOf(view);
-  const picture = faceSprite(form, kind, frame, hat);
+  const rc = legacyColour(c);
+  const picture = faceSprite(form, kind, frame, hat, rc);
   const tint = c.sick ? { color: "#7bdc6a", amount: 0.4 } : undefined;
-  const sprite = spriteCanvas(picture, `form:${form.id}:${kind}:${frame}${hat ? `:${hat}` : ""}`, tint);
+  const sprite = spriteCanvas(picture, `form:${form.id}:${kind}:${frame}${hat ? `:${hat}` : ""}${colourKey(rc)}`, tint);
   const off = poseOffsets(view);
   // A working creature hops in place, a little at a time.
   const bob = working && Math.floor(view.clock * 6) % 2 === 1 ? -1 : 0;

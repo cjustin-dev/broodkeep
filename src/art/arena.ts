@@ -12,6 +12,7 @@ import { faceSprite, isWide } from "./face";
 import type { FaceKind } from "./face";
 import { ROOM } from "./layout";
 import { drawSprite, spriteCanvas } from "./pixel";
+import { colourKey, legacyColour } from "./recolour";
 import { sky } from "./room";
 import { drawBubble } from "./scene";
 import { icons } from "./sprites";
@@ -165,7 +166,8 @@ function faceOf(show: ArenaShow, side: Side, clock: number): FaceKind {
   return (clock + (side === "me" ? 0 : 1.7)) % 3.4 < 0.16 ? "closed" : "open";
 }
 
-function drawFighter(ctx: CanvasRenderingContext2D, show: ArenaShow, side: Side, clock: number): void {
+// `colour` is the creature's gift colour (null for the opponent and for a creature with no gift).
+function drawFighter(ctx: CanvasRenderingContext2D, show: ArenaShow, side: Side, clock: number, colour: string | null): void {
   const { battle: b, play, t } = show;
   const form = getForm(b[side].formId);
   const size = form.idle.length;
@@ -180,7 +182,7 @@ function drawFighter(ctx: CanvasRenderingContext2D, show: ArenaShow, side: Side,
       : side === "foe" && b.boss
         ? { color: "#e0455b", amount: 0.22 }
         : undefined;
-  const sprite = spriteCanvas(faceSprite(form, kind, frame), `form:${form.id}:${kind}:${frame}`, tint);
+  const sprite = spriteCanvas(faceSprite(form, kind, frame, null, colour), `form:${form.id}:${kind}:${frame}${colourKey(colour)}`, tint);
   const place = fighterPlace(side, size, play, t);
   const bob = kind === "open" && Math.floor((clock + (side === "me" ? 0 : 0.3)) * 3) % 2 === 1 ? 1 : 0;
   const x = place.x - (sprite.width - size) / 2; // a wider (slumped) picture stays on the same middle
@@ -236,8 +238,8 @@ export function drawArena(ctx: CanvasRenderingContext2D, save: Save, gameNowMs: 
 
   if (show) {
     const { battle: b, play, t } = show;
-    drawFighter(ctx, show, "foe", clock);
-    drawFighter(ctx, show, "me", clock);
+    drawFighter(ctx, show, "foe", clock, null);
+    drawFighter(ctx, show, "me", clock, legacyColour(save.creature));
     drawStrikes(ctx, show);
     bar(ctx, 6, 5, 52, shownHp(b, play, t, "me"), b.me.maxHp, "#5cb85c");
     meterPips(ctx, 6, 14, b.me.meter);
@@ -258,7 +260,8 @@ export function drawArena(ctx: CanvasRenderingContext2D, save: Save, gameNowMs: 
     const frame = Math.floor(clock * 2) % 2 === 1 ? 1 : 0;
     const blink = clock % 3.4 < 0.16;
     const kind: FaceKind = blink ? "closed" : "open";
-    const sprite = spriteCanvas(faceSprite(form, kind, blink ? 0 : (frame as 0 | 1)), `form:${form.id}:${kind}:${blink ? 0 : frame}`);
+    const rc = legacyColour(c);
+    const sprite = spriteCanvas(faceSprite(form, kind, blink ? 0 : (frame as 0 | 1), null, rc), `form:${form.id}:${kind}:${blink ? 0 : frame}${colourKey(rc)}`);
     drawSprite(ctx, sprite, ARENA.meX - size / 2, ARENA.feetY - size + (Math.floor(clock * 3) % 2 === 1 ? 1 : 0));
     drawBubble(ctx, "swords", ARENA.foeX - 6, 78);
   }

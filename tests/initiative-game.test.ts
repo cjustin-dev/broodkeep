@@ -276,6 +276,10 @@ describe("what blocks an initiative", () => {
       on: (g) => g.save.hauls.push({ spot: "meadow", at: T0, coins: 3, material: "fiber", amount: 1 }),
       off: (g) => (g.save.hauls = []),
     },
+    "a gift card waiting": {
+      on: (g) => g.save.retired.push({ formId: "pebblin", bornAt: T0, retiredAt: T0, waiting: true }),
+      off: (g) => (g.save.retired = []),
+    },
     "an open panel": { on: (g) => (g.menuOpen = true), off: (g) => (g.menuOpen = false) },
     "a meal in progress": { on: (g) => (g.view.snack = { food: "pellet", x: 0, y: 0 }), off: (g) => (g.view.snack = null) },
   };
