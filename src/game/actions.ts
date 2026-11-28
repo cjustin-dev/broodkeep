@@ -17,17 +17,19 @@ import type { CleanRefusal, FeedRefusal, GoRefusal, LightsRefusal, MedicineRefus
 import { dishMeal } from "./dishes";
 import type { DishId } from "./dishes";
 import { countCareCells, countServing, noteCare } from "./growth";
-import { earnBond, isAdultSave, taper } from "./bond";
+import { bondOf, earnBond, isAdultSave, taper } from "./bond";
 import { beginJob, endJobEarly, jobRefusal } from "./habitat/jobs";
 import { hungerGrace } from "./perks";
 import type { JobRefusal } from "./habitat/jobs";
 import { noteRequest } from "./requests";
-import { retireRefusal } from "./retire";
+import { earnedBy, giftRefusal, legacyOf, legacyText, toyXp, waitingLife } from "./legacy";
+import type { GiftRefusal } from "./legacy";
+import { formName, retireRefusal } from "./retire";
 import type { RetireRefusal } from "./retire";
 import { hatchIfReady, simulateTo } from "./sim";
 import { makeRng } from "./rng";
 import { clamp, logEvent, newEgg } from "./state";
-import type { Creature, Save } from "./state";
+import type { Creature, GiftKind, RetiredLife, Save } from "./state";
 import { MINUTE } from "./time";
 import type { FoodId, Place } from "./types";
 import { eggPatterns } from "../data/eggs";
@@ -245,11 +247,58 @@ export function retireCreature(save: Save, nowMs: number): RetireResult {
   const refusal = retireRefusal(save);
   if (refusal) return refusal;
   const c = save.creature!; // retireRefusal found it
-  // After a clock set back, game time can be earlier than the hatch time: the record never runs backwards.
-  save.retired.push({ formId: c.formId, bornAt: c.bornAt, retiredAt: Math.max(nowMs, c.bornAt), ...(c.perfect === true ? { perfect: true as const } : {}) });
+  // A gift nobody claimed is not passed on: at most one gift waits, and it is the newest life's (game/legacy.ts).
+  for (const older of save.retired) {
+    if (older.waiting !== true) continue;
+    delete older.waiting;
+    logEvent(save, nowMs, legacyText.logNotPassed(formName(older.formId)));
+  }
+  // What the life earned is written in both modes; only an Adult Mode retire leaves a gift waiting (Kid Mode has no card). After a clock set back, game time can be earlier
+  // than the hatch time: the record never runs backwards.
+  const earned = earnedBy(c);
+  save.retired.push({
+    formId: c.formId,
+    bornAt: c.bornAt,
+    retiredAt: Math.max(nowMs, c.bornAt),
+    ...(c.perfect === true ? { perfect: true as const } : {}),
+    ...(earned.best ? { best: earned.best } : {}),
+    bond: earned.bond,
+    ...(isAdultSave(save) ? { waiting: true as const } : {}),
+  });
   logEvent(save, nowMs, `${getForm(c.formId).name} retired`);
   putInNewEgg(save, nowMs);
   return "retired";
+}
+
+export type GiftResult = "passed" | GiftRefusal;
+
+// The waiting gift is passed on to the living creature, awake or asleep, at home or away (it changes only the creature's own fields). One gift per creature: the life gets its receipt
+// (`passed`) and stops waiting. The rule is game/legacy.ts.
+export function chooseGift(save: Save, kind: GiftKind, nowMs: number): GiftResult {
+  aliveOrAway(save, nowMs); // catches up (it hides an away creature from `alive`, and this gift does not need it at home)
+  const refusal = giftRefusal(save, kind);
+  if (refusal) return refusal;
+  const c = save.creature as Creature; // giftRefusal found it
+  const life = waitingLife(save) as RetiredLife; // and the life
+  c.legacy = legacyOf(life, kind);
+  if (kind === "toy") c.bond = { ...bondOf(c), xp: toyXp(c) };
+  life.passed = kind;
+  delete life.waiting;
+  logEvent(save, nowMs, legacyText.logPassed(kind, formName(life.formId)));
+  return "passed";
+}
+
+export type DeclineResult = "set-aside" | GiftRefusal;
+
+// "No gift": the waiting gift is set aside for good. The creature is raised as it is, and nothing else changes.
+export function declineGift(save: Save, nowMs: number): DeclineResult {
+  aliveOrAway(save, nowMs);
+  const refusal = giftRefusal(save, null);
+  if (refusal) return refusal;
+  const life = waitingLife(save) as RetiredLife;
+  delete life.waiting;
+  logEvent(save, nowMs, legacyText.logNone(formName(life.formId)));
+  return "set-aside";
 }
 
 export type StartJobResult = "started" | JobRefusal | "unavailable";

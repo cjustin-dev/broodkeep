@@ -5,6 +5,7 @@ import { lineageOf } from "../data/book";
 import { eggPatterns } from "../data/eggs";
 import type { MaterialId, SpotId } from "../data/habitat";
 import { forms } from "../data/forms";
+import { STATS } from "../data/forms/stats";
 import { coerceHome, ownedWalls } from "../data/home";
 import type { HomeSave } from "../data/home";
 import { isHatId, isItemId, isWallId } from "../data/shop";
@@ -66,6 +67,15 @@ export interface Bond {
   at: number;
 }
 
+// What a completed life gave the creature that came after it (game/legacy.ts): its colour, its strength or its favourite toy.
+export type GiftKind = "tint" | "stat" | "toy";
+export interface Legacy {
+  kind: GiftKind;
+  from: string; // the form id of the creature it came from
+  stat?: CombatStat; // the strength gift: the stat that has +tuning.legacy.statBonus
+  perfect?: true; // the life it came from was a perfect run (the colour is gold)
+}
+
 export interface Creature {
   formId: string;
   eggPattern: EggPattern; // the egg it hatched from: it names the field a baby grows toward if never taken to one
@@ -85,6 +95,7 @@ export interface Creature {
   bond?: Bond; // Adult Mode's Bond (game/bond.ts); missing means level 1 with nothing earned (optional so older saves still load)
   pastMistakes?: number; // the care mistakes of the stages already finished (game/perfect.ts); missing means unknown, and an unknown life can never earn the Perfect star
   perfect?: true; // it grew up as a perfect run: a tier 1 adult that made no care mistake in any stage (game/perfect.ts)
+  legacy?: Legacy; // the one gift it was given by a completed life (game/legacy.ts); missing means none
   counters: Counters;
   job?: Job | null; // set while the creature is away working (optional so older saves still load)
   hp?: number; // battle HP right now; missing means full (it recovers by resting, see game/combat/recovery.ts)
@@ -110,6 +121,10 @@ export interface RetiredLife {
   bornAt: number;
   retiredAt: number;
   perfect?: true; // the creature had grown up as a perfect run (game/perfect.ts)
+  best?: { stat: CombatStat; points: number }; // the stat it trained most and its trained points; missing means it trained nothing (game/legacy.ts)
+  bond?: number; // the Bond level it reached, 1 to 10
+  waiting?: true; // this life's gift is waiting for the creature that hatches next: at most one record has it
+  passed?: GiftKind; // what this life gave
 }
 
 // The one purchase that can still be undone (game/shop.ts): what, when (game time), and the wall shown before it.
@@ -224,6 +239,34 @@ function isRetiredLife(value: unknown): value is RetiredLife {
   return typeof v.formId === "string" && typeof v.bornAt === "number" && Number.isFinite(v.bornAt) && typeof v.retiredAt === "number" && Number.isFinite(v.retiredAt);
 }
 
+const isGiftKind = (value: unknown): value is GiftKind => value === "tint" || value === "stat" || value === "toy";
+const isCombatStat = (value: unknown): value is CombatStat => typeof value === "string" && (STATS as string[]).includes(value);
+const isWhole = (value: unknown, min: number, max: number): value is number => typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
+
+// A completed life kept whole: the four fields every record has, and each later field only when it is well-formed (a bad one is dropped alone, the rest stays).
+// A record's end never runs backwards. `passed` wins over `waiting`: a gift that was given is not still waiting.
+function coerceLife(value: RetiredLife): RetiredLife {
+  const v = value as { [K in keyof RetiredLife]?: unknown };
+  const life: RetiredLife = { formId: value.formId, bornAt: value.bornAt, retiredAt: Math.max(value.retiredAt, value.bornAt) };
+  if (v.perfect === true) life.perfect = true;
+  const best = v.best as { stat?: unknown; points?: unknown } | null | undefined;
+  if (typeof best === "object" && best !== null && isCombatStat(best.stat) && isWhole(best.points, 1, Number.MAX_SAFE_INTEGER)) life.best = { stat: best.stat, points: best.points };
+  if (isWhole(v.bond, 1, tuning.bond.levelAt.length)) life.bond = v.bond;
+  if (isGiftKind(v.passed)) life.passed = v.passed;
+  else if (v.waiting === true) life.waiting = true;
+  return life;
+}
+
+// The gift a creature wears: a whole one or none. The colour keeps `perfect` (gold) only when it is `true`; the strength needs its stat.
+function coerceLegacy(raw: unknown): Legacy | undefined {
+  if (typeof raw !== "object" || raw === null) return undefined;
+  const v = raw as { kind?: unknown; from?: unknown; stat?: unknown; perfect?: unknown };
+  if (!isGiftKind(v.kind) || typeof v.from !== "string") return undefined;
+  if (v.kind === "stat") return isCombatStat(v.stat) ? { kind: "stat", from: v.from, stat: v.stat } : undefined;
+  if (v.kind === "tint") return { kind: "tint", from: v.from, ...(v.perfect === true ? { perfect: true as const } : {}) };
+  return { kind: "toy", from: v.from };
+}
+
 function isLastBuy(value: unknown): value is LastBuy {
   if (typeof value !== "object" || value === null) return false;
   const v = value as Partial<LastBuy>;
@@ -241,9 +284,7 @@ export function migrateSave(value: unknown): Save | null {
   // A save from before Retire has no `retired`. Only records of the right shape are kept (a bad one from storage or the cloud must not
   // break the Book), a record never runs backwards (its end is moved up to its start, as the action does when a clock was set back), and this
   // runs for every profile at the picker, so it must never throw.
-  value.retired = Array.isArray(value.retired)
-    ? value.retired.filter(isRetiredLife).map(({ formId, bornAt, retiredAt, perfect }) => ({ formId, bornAt, retiredAt: Math.max(retiredAt, bornAt), ...(perfect === true ? { perfect: true as const } : {}) }))
-    : [];
+  value.retired = Array.isArray(value.retired) ? value.retired.filter(isRetiredLife).map(coerceLife) : [];
   // A save from before the Perfect star has no `perfect`. Only ids of forms the game has are kept (a bad one from storage or the cloud is dropped), none twice, and this must never throw.
   value.perfect = Array.isArray(value.perfect) ? [...new Set(value.perfect.filter((id): id is string => typeof id === "string" && Object.prototype.hasOwnProperty.call(forms, id)))] : [];
   // A save from before the shop has none of the three. Only ids the shop sells are kept (a bad one from storage or the cloud, or an item a newer
@@ -279,6 +320,20 @@ export function migrateSave(value: unknown): Save | null {
     else delete value.creature.training;
     // The star on the creature is only ever `true`; the mistakes it made before this stage are read, and coerced, by game/perfect.ts, the one place that does.
     if ((value.creature as { perfect?: unknown }).perfect !== true) delete value.creature.perfect;
+    // The gift it wears: a whole one or none.
+    const legacy = coerceLegacy((value.creature as { legacy?: unknown }).legacy);
+    if (legacy) value.creature.legacy = legacy;
+    else delete value.creature.legacy;
+  }
+  // At most one gift waits (the newest life's), and none waits for a creature that already wears one. A record is told apart by its flag, never by its place in the list,
+  // so a record dropped above cannot move the gift to another life.
+  const wears = value.creature?.legacy !== undefined;
+  let kept = false;
+  for (let i = value.retired.length - 1; i >= 0; i--) {
+    const life = value.retired[i] as RetiredLife;
+    if (life.waiting !== true) continue;
+    if (kept || wears) delete life.waiting;
+    else kept = true;
   }
   return value;
 }

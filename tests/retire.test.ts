@@ -120,7 +120,7 @@ describe("what retiring writes", () => {
     const save = aliveSave("hollowbloom", born);
     const now = born + 2 * HOUR;
     expect(retireCreature(save, now)).toBe("retired");
-    expect(save.retired).toEqual([{ formId: "hollowbloom", bornAt: born, retiredAt: now }]);
+    expect(save.retired).toEqual([{ formId: "hollowbloom", bornAt: born, retiredAt: now, bond: 1 }]); // (bond: what the life earned, written in both modes: game/legacy.ts; a Kid Mode save leaves nothing waiting)
     const log = save.log.slice(-2);
     expect(log).toEqual([
       { at: now, text: "Hollowbloom retired" },
@@ -193,14 +193,14 @@ describe("what retiring writes", () => {
     expect(retireCreature(save, T)).toBe("retired");
     expect(save.retired.length).toBe(121);
     expect(save.retired.slice(0, 120)).toEqual(earlier);
-    expect(save.retired[120]).toEqual({ formId: "hollowbloom", bornAt: T, retiredAt: T });
+    expect(save.retired[120]).toEqual({ formId: "hollowbloom", bornAt: T, retiredAt: T, bond: 1 });
   });
 
   it("a clock set back never makes the record run backwards: retiredAt is not before bornAt", () => {
     const born = at(12);
     const save = aliveSave("hollowbloom", born);
     expect(retireCreature(save, born - 3 * HOUR)).toBe("retired");
-    expect(save.retired[0]).toEqual({ formId: "hollowbloom", bornAt: born, retiredAt: born });
+    expect(save.retired[0]).toEqual({ formId: "hollowbloom", bornAt: born, retiredAt: born, bond: 1 });
     expect(lifeDates(save.retired[0]!)).toBe("5 Jan to 5 Jan");
   });
 

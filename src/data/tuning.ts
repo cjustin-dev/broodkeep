@@ -128,6 +128,16 @@ export const tuning = {
     matHungerGrace: 5,
   },
 
+  // Legacy (adult track A4.5, docs/adult-a4-plan.md section 18): what a completed life can pass on to the next creature. Every number is `[tune]`.
+  legacy: {
+    statBonus: 3, // the strength gift: this much on one stat for the whole life (the spec's number)
+    statMinTrained: 5, // a life offers its strength when its most trained stat had at least this many trained points
+    toyLevel: 3, // a life offers its favourite toy when its Bond reached this level
+    toyStartLevel: 2, // the toy: the next creature's Bond starts at this level
+    recolour: 0.6, // the colour gift: how far a body colour's saturation moves toward the ancestor's (the hue becomes the ancestor's)
+    gold: "#f2c14e", // a Perfect life's colour
+  },
+
   // The dev log keeps this many lines.
   logMax: 300,
 };
