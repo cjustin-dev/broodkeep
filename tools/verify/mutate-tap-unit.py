@@ -125,7 +125,7 @@ G_NOGLOBAL = "never reads the global Math.random"
 G_NORAND = "never reads `game.rand`"
 G_160 = "makes the fourth tappable at exactly 160,000 ms"
 
-BLOCK = 'this.screen !== "room" || this.arena !== null || this.training !== null || this.decor !== null || this.view.moment !== null || this.save.hauls.length > 0 || this.menuOpen || this.view.snack !== null;'
+BLOCK = 'this.screen !== "room" || this.arena !== null || this.training !== null || this.decor !== null || this.sceneOn() || this.save.hauls.length > 0 || this.menuOpen || this.view.snack !== null;'
 
 
 # the lines of `startBurst` that `startTraining` does not share (it has `stage: trainStageOf(c)` inline, and a `tick()` first)
@@ -241,7 +241,7 @@ MUTANTS = [
     game("block-arena", F_GAME, BLOCK, without("this.arena !== null"), row("a fight")),
     game("block-training", F_GAME, BLOCK, without("this.training !== null"), row("a training session")),
     game("block-decor", F_GAME, BLOCK, without("this.decor !== null"), row("Decorate mode")),
-    game("block-moment", F_GAME, BLOCK, without("this.view.moment !== null"), row("a hatch or evolve scene")),
+    game("block-moment", F_GAME, BLOCK, without("this.sceneOn()"), row("a hatch or evolve scene")),
     game("block-hauls", F_GAME, BLOCK, without("this.save.hauls.length > 0"), row("a haul card waiting")),
     game("block-menu", F_GAME, BLOCK, without("this.menuOpen"), row("an open panel")),
     game("block-snack", F_GAME, BLOCK, without("this.view.snack !== null"), row("a meal in progress")),

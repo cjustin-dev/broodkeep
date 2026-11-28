@@ -122,7 +122,8 @@ MUTANTS = [
     m("trap-forgets-shift-tab", ["card-focus"], "Shift+Tab from the first gift walks out of the card", [(CARD, "} else if (e.shiftKey && here === first) {", "} else if (false && e.shiftKey && here === first) {")]),
     m("trap-ignores-a-focus-left-on-the-page", ["card-focus"], "after a click on the dim part Tab walks on into the page behind the card", [(CARD, "if (!here || !card.current?.contains(here)) {", "if (false) {")]),
     m("card-covers-the-hatch-scene", ["flow"], "the card is not held back by a hatch scene", [(GAME, "this.decor !== null || this.sceneOn() || this.save.hauls.length > 0", "this.decor !== null || this.save.hauls.length > 0")]),
-    m("scene-end-wakes-nobody", ["flow"], "the screens are not woken when a scene ends, so the card waits for the next tick", [(GAME, "    this.sceneWas = on;\n    this.listeners.forEach((listener) => listener());", "    this.sceneWas = on;")]),
+    m("card-returns-in-the-scene-tail", ["flow"], "the card is let back at 1.8 s of the 2.6 s hatch scene, over the shells and the hop", [(GAME, "return this.view.moment !== null || sceneDue(this.view, this.save);", "return (this.view.moment !== null && this.view.moment.time < 1.8) || sceneDue(this.view, this.save);")]),
+    m("scene-end-wakes-nobody", ["flow"], "the screens are not woken when a scene ends, so the card does not come back (after the clock jump that hatches the egg no tick moves time: simulateTo returns 0, so changed() is not called, and this flow has no initiative or field visit to wake them)", [(GAME, "    this.sceneWas = on;\n    this.listeners.forEach((listener) => listener());", "    this.sceneWas = on;\n    if (on) this.listeners.forEach((listener) => listener());")]),
     # choosing
     m("colour-button-passes-the-strength", ["choose-colour"], "every gift on the card passes the strength", [(CARD, PICK_CLICK, 'onClick={() => game.passGift("stat")}')]),
     m("toy-button-passes-the-colour", ["choose-others"], "the toy passes the colour", [(CARD, PICK_CLICK, 'onClick={() => game.passGift(offer.kind === "toy" ? "tint" : offer.kind)}')]),
@@ -156,13 +157,13 @@ MUTANTS = [
     m("room-key-ignores-the-colour", ["choose-colour", "screens"], "the room's picture is cached without the colour in its key", [(SCENE, SCENE_KEY, '${hat ? `:${hat}` : ""}`, tint);')]),
     m("habitat-picture-is-plain", ["screens"], "the habitat draws the plain picture", [(HAB, "const picture = faceSprite(form, kind, frame, hat, rc);", "const picture = faceSprite(form, kind, frame, hat);")]),
     m("habitat-key-ignores-the-colour", ["screens"], "the habitat's picture is cached without the colour in its key", [(HAB, HAB_KEY, '${hat ? `:${hat}` : ""}`, tint);')]),
-    m("arena-picture-is-plain", ["screens"], "the arena draws the plain picture", [(ARENA, ARENA_IDLE, "faceSprite(form, kind, blink ? 0 : (frame as 0 | 1), null), `form:${form.id}:${kind}:${blink ? 0 : frame}${colourKey(rc)}`);")]),
+    m("arena-picture-is-plain", ["screens"], "the arena draws the plain picture (the fifth argument of faceSprite, the colour, is null; its key still names the colour)", [(ARENA, ARENA_IDLE, "faceSprite(form, kind, blink ? 0 : (frame as 0 | 1), null), `form:${form.id}:${kind}:${blink ? 0 : frame}${colourKey(rc)}`);")]),
     m("arena-key-ignores-the-colour", ["screens"], "the arena's picture is cached without the colour in its key", [(ARENA, ARENA_IDLE, "faceSprite(form, kind, blink ? 0 : (frame as 0 | 1), null, rc), `form:${form.id}:${kind}:${blink ? 0 : frame}`);")]),
     m("hat-is-put-on-the-plain-body", ["screens-sick-hat"], "a hat is drawn on the plain body, not the coloured one", [(FACE, "withHat(faceSprite(form, kind, frame, null, recolour), hat,", "withHat(faceSprite(form, kind, frame, null), hat,")]),
     m("hat-pictures-share-one-name", ["screens-sick-hat"], "the plain and the coloured picture with a hat share one cache name", [(FACE, "const hatKey = `${key}:${hat}`;", "const hatKey = `${form.id}:${kind}:${rows === form.idle ? 0 : 1}:${hat}`;")]),
     m("sick-green-is-dropped-under-a-colour", ["screens-sick-hat"], "a sick creature that wears a colour is not tinted", [(SCENE, '        : c.sick\n          ? { color: "#7bdc6a", amount: 0.4 }', '        : c.sick && !rc\n          ? { color: "#7bdc6a", amount: 0.4 }')]),
     # the layout of the card
-    m("card-is-420-wide", ["fit-card"], "the card is at least 420 px wide, whatever the window (a plain `width: 420px` is equivalent: the flex item shrinks to the window)", [(CSS, ".gift-card {\n  width: min(420px, 100%);", ".gift-card {\n  min-width: 420px;\n  width: min(420px, 100%);")], size=SMALL),
+    m("card-is-420-wide", ["fit-card"], "the card is at least 420 px wide, whatever the window (a plain `width: 420px` is card-is-420-wide-plain in --equivalents: it must pass, because the flex item shrinks to the window)", [(CSS, ".gift-card {\n  width: min(420px, 100%);", ".gift-card {\n  min-width: 420px;\n  width: min(420px, 100%);")], size=SMALL),
     m("gift-button-is-short", ["fit-card"], "the gifts' buttons are 30 px high", [(CSS, LIFE_BUTTON_CSS, LIFE_BUTTON_CSS.replace("min-height: 64px;", "min-height: 20px;\n  height: 30px;\n  overflow: hidden;"))]),
     m("card-is-taller-than-the-window", ["fit-card"], "the card has no maximum height", [(CSS, CARD_CSS, CARD_CSS.replace("  max-height: 100%;\n", ""))], size=SIDE),
     m("card-does-not-scroll", ["fit-card"], "the card does not scroll when the window is short", [(CSS, CARD_CSS, CARD_CSS.replace("overflow-y: auto;", "overflow-y: visible;"))], size=SIDE),
@@ -176,11 +177,13 @@ MUTANTS = [
 # Equivalent (not in the counted list: each is argued from the code and `--equivalents` applies each one, exiting 0 only when every check still passes, which is the proof that the argument holds):
 #  - the body lock removed ALONE: the dim part still takes no touch (touch-action: none) and the card's overscroll-behavior stops a scroll chaining out of it, so a finger cannot move the page.
 #  - the dim part's touch-action: none removed ALONE: the body is locked (overflow: hidden), so the page has nothing to scroll.
+#  - the card's width as a plain 420px instead of min(420px, 100%): a flex item shrinks to the window (card-is-420-wide-plain; the counted mutant is min-width: 420px).
 #  - overscroll-behavior: contain removed from the card ALONE and from the dim part ALONE: the body lock and touch-action: none each already keep the page still.
 EQUIVALENT = [
     m("body-lock-removed-alone", ["gift-touch"], "the body is not locked while the card is up (the dim part and the card still guard)", [(CSS, BODY_LOCK_CSS, BODY_LOCK_CSS.replace("overflow: hidden;", "overflow: auto;"))], size=SMALL),
     m("dim-part-takes-touch-alone", ["gift-touch"], "the dim part takes touch (the body is still locked)", [(CSS, GIFT_TOUCH_CSS, GIFT_TOUCH_CSS.replace("touch-action: none;", "touch-action: auto;"))], size=SMALL),
     m("card-chains-alone", ["gift-touch"], "the card lets a scroll chain out of it (the dim part and the body still guard)", [(CSS, CARD_CSS, CARD_CSS.replace("  overscroll-behavior: contain;\n", ""))], size=SIDE),
+    m("card-is-420-wide-plain", ["fit-card"], "the card is 420 px wide with no min() (a flex item shrinks to the window, so nothing changes at 320 px)", [(CSS, ".gift-card {\n  width: min(420px, 100%);", ".gift-card {\n  width: 420px;")], size=SMALL),
     m("dim-part-chains-alone", ["gift-touch"], "the dim part lets a scroll chain (the body is still locked)", [(CSS, GIFT_TOUCH_CSS, GIFT_TOUCH_CSS.replace("  overscroll-behavior: contain;\n", ""))], size=SMALL),
 ]
 

@@ -116,6 +116,7 @@ G_LATER = "puts the card away for this creature, wakes the screens, and is not a
 G_LATER_BORN = "stays away through ticks, and comes back for another creature (another bornAt) or when the Book asks for it"
 G_MENU = "a panel that opens and closes wakes the screens once each way"
 G_SCENE = "the card waits for a hatch the screen has not seen yet, and for its scene, and shows when the scene is over (the screens are woken then)"
+G_SCENE_SLEEP = "a creature that evolves in its sleep has no scene: the card is held back until the Stage has seen the new form, and the screens are woken then"
 G_PASS_COLOUR = "the colour: the creature wears it, the card goes, the creature hops, and a note says what it was given"
 G_PASS_STAT = "the strength: its stat and +3 in the note"
 G_PASS_TOY = "the toy: Bond level 2 in the note"
@@ -219,7 +220,8 @@ MUTANTS = [
     mut("ask-keeps-later", F_GAME, "    this.giftLaterFor = null;\n    this.listeners.forEach((listener) => listener());", "    this.listeners.forEach((listener) => listener());", G_LATER_BORN, T_GAME),
     mut("scene-due-ignored", F_GAME, "return this.view.moment !== null || sceneDue(this.view, this.save);", "return this.view.moment !== null;", G_SCENE, T_GAME),
     mut("scene-gate-removed", F_GAME, "this.decor !== null || this.sceneOn() || this.save.hauls.length > 0", "this.decor !== null || this.save.hauls.length > 0", G_SCENE, T_GAME),
-    mut("scene-end-wakes-nobody", F_GAME, "    this.sceneWas = on;\n    this.listeners.forEach((listener) => listener());", "    this.sceneWas = on;", G_SCENE, T_GAME),
+    mut("scene-end-wakes-nobody", F_GAME, "    this.sceneWas = on;\n    this.listeners.forEach((listener) => listener());", "    this.sceneWas = on;\n    if (on) this.listeners.forEach((listener) => listener());", G_SCENE, T_GAME),
+    mut("changed-forgets-the-scene", F_GAME, "    this.sceneWas = this.sceneOn(); //", "    //", G_SCENE_SLEEP, T_GAME),
     mut("menu-always-wakes", F_GAME, "    if (this.menuOpen === open) return;\n", "", G_MENU, T_GAME),
     mut("pass-no-note", F_GAME, "    this.say(legacyText.passed(kind, formName(c.legacy.from), c.legacy.stat));\n", "", G_PASS_COLOUR, T_GAME),
     mut("pass-no-hop", F_GAME, '      triggerPose(this.view, "happy");\n', "", G_PASS_COLOUR, T_GAME),

@@ -121,7 +121,7 @@ MUTANTS = [
     mut("cache-key-without-the-hat", F_FACE, "const hatKey = `${key}:${hat}`;", "const hatKey = key;", NOCHANGE),
     mut("cache-key-shared-by-hats", F_FACE, "const hatKey = `${key}:${hat}`;", "const hatKey = `${key}:hat`;", EVERY),
     mut("hat-size-of-the-wrong-stage", F_FACE, "form.stage, second ?", '"adult", second ?', EVOLVE),
-    mut("second-drawing-not-held", F_FACE, "second ? faceSprite(form, kind, 0) : undefined", "undefined", HOP),
+    mut("second-drawing-not-held", F_FACE, "second ? faceSprite(form, kind, 0, null, recolour) : undefined", "undefined", HOP),
     mut("a-form-uses-a-hat-letter", F_SKY, 'role: "quick",\n    palette: { I: "#2b2255", W:', 'role: "quick",\n    palette: { "2": "#ff0000", I: "#2b2255", W:', EVERY),
     # the catalogue
     mut("hat-price-changed", F_DATA, 'effect: "A brown acorn cap. For looks only.",\n    price: { coins: 12, materials: { wood: 2 } },', 'effect: "A brown acorn cap. For looks only.",\n    price: { coins: 13, materials: { wood: 2 } },', PRICES),

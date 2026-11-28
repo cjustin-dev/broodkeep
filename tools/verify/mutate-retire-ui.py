@@ -94,8 +94,8 @@ MUTANTS = [
          edits=[(RET, 'formOf(formId)?.name ?? "A creature"', 'formOf(formId)?.name ?? ""')]),
     dict(id="kid-mode-hides-section", expect=["sec-ready"], kid_only=True,
          what="the section is hidden in Kid Mode",
-         edits=[(BOOK, "function RetireSection({ game }: { game: Game }) {",
-                 "function RetireSection({ game }: { game: Game }) {\n  if (!isAdultMode(game.save)) return null;")]), # (BookPanel imports isAdultMode itself since A4.4)
+         edits=[(BOOK, "function RetireSection({ game, onClose }: { game: Game; onClose: () => void }) {",
+                 "function RetireSection({ game, onClose }: { game: Game; onClose: () => void }) {\n  if (!isAdultMode(game.save)) return null;")]), # (BookPanel imports isAdultMode itself since A4.4)
     # Caught by stale-confirm, not double-tap: both synthetic taps of double-tap share one closure (the same name), so a refused second tap
     # writes the same text. A refused tap on a creature that is gone (stale-confirm) is the one that shows a status line that is not true.
     dict(id="second-tap-replaces-status", expect=["stale-confirm"], kid_only=False,

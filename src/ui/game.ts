@@ -741,6 +741,7 @@ export class Game {
     if (this.training && (this.save.phase !== "alive" || !c || c.bornAt !== this.training.bornAt)) this.training = null; // the creature is gone or another one hatched (an evolution goes on: it pays with the new stage's cap)
     if (this.initiative && (this.save.phase !== "alive" || !c || c.bornAt !== this.initiative.bornAt || !isAdultMode(this.save))) this.clearInitiative(); // not on every call: a toss, a pet or a meal goes through here too
     this.dropVisitIfGone(); // the creature left the field, died, or another hatched: its tappables go with it
+    this.sceneWas = this.sceneOn(); // what the screens are about to see: a scene due now that the Stage never starts (asleep, or from no creature) must still end in a wake (noteScene)
     this.listeners.forEach((listener) => listener());
     this.scheduleSave();
   }

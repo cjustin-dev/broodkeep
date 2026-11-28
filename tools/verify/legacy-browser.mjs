@@ -528,6 +528,10 @@ const checks = {
     if (after[C.blipBody] !== 0) throw new Error(`after choosing the colour ${after[C.blipBody]} pixels are still Blip's plain body colour (a plain picture served from the cache?)`);
     if (after[C.blipYellow] < before[C.blipBody] * 0.5) throw new Error(`after choosing the colour only ${after[C.blipYellow]} pixels are the swapped body colour (${before[C.blipBody]} plain ones before)`);
     if (after[C.blipEye] === 0) throw new Error("the eyes lost their colour: a face letter was swapped");
+    // 700 ms after the card the creature is still in its happy hop (0.8 s, idle.ts), a picture that was never drawn plain; once the hop is over it draws its idle picture again, which a cache keyed without the colour serves plain.
+    await page.waitForTimeout(1500);
+    const late = await colours(page, [C.blipBody, C.blipYellow]);
+    if (late[C.blipBody] !== 0 || late[C.blipYellow] < before[C.blipBody] * 0.5) throw new Error(`2.2 s after the card, after the hop: ${JSON.stringify(late)} (no plain body pixel and at least half of the ${before[C.blipBody]} plain ones swapped expected: a plain picture served from the cache?)`);
     const saved = await savedGame(page);
     expectEq(saved.creature.legacy, { kind: "tint", from: "honeyfuzz" }, "the creature's gift in the save");
     const life = saved.retired[saved.retired.length - 1];
@@ -739,8 +743,11 @@ const checks = {
     const flash = samples.filter((x) => x.white >= 5);
     if (flash.length === 0) throw new Error(`the hatch scene's flash was never seen (white shares ${samples.map((x) => x.white).join(" ")})`);
     const lastFlash = flash[flash.length - 1].ms;
-    const early = samples.find((x) => x.card && x.ms <= lastFlash);
-    if (early) throw new Error(`the card was up at ${early.ms} ms, while the hatch scene's flash played (it ran until ${lastFlash} ms)`);
+    // The scene runs 2.6 s and its white flash ends at 1.75 s (HATCH in src/art/moment.ts), so at least 0.85 s of shells and a hop follow the last white sample (a sample's stamp is taken before its reads, so
+    // that gap holds in the samples' own clock): the card must not be up for 700 ms after it either, which leaves 150 ms to that bound. Five clean runs and one hand run measured the card 1046 to 1056 ms
+    // after the last white sample (about 350 ms of margin past the limit), and one hand run of the mutant that lets it back at 1.8 s measured 315 ms (scratch-only numbers).
+    const early = samples.find((x) => x.card && x.ms <= lastFlash + 700);
+    if (early) throw new Error(`the card was up at ${early.ms} ms, while the hatch scene played (its flash ran until ${lastFlash} ms and its tail goes on for at least 850 ms after that)`);
     const firstCard = samples.find((x) => x.card);
     if (!firstCard) throw new Error("the card never showed after the egg hatched");
     if (firstCard.ms - lastFlash > 2500) throw new Error(`the card came ${firstCard.ms - lastFlash} ms after the flash ended (2500 ms at most: the scene's tail is under a second)`);
@@ -754,7 +761,7 @@ const checks = {
     await waitNoGift(page);
     const after = await savedGame(page);
     expectEq(after.creature.legacy, { kind: "tint", from: "hollowbloom" }, "the gift in the save");
-    return "the card stays away through the egg and through the hatch scene (its flash is seen first), shows once the scene is over, offers the colour only for a life that trained nothing, and the choice is saved";
+    return `the card stays away through the egg and through the hatch scene (its flash is seen first), shows after the scene's tail as well (${firstCard.ms - lastFlash} ms after the last white sample, ${flash.length} white samples), offers the colour only for a life that trained nothing, and the choice is saved`;
   },
 
   // 19: a welcome-back card is shown first.
@@ -798,6 +805,7 @@ const checks = {
       }
       await page.getByRole("button", { name: "Room", exact: true }).click();
       await page.waitForTimeout(500);
+      out.roomAgain = await colours(page, wanted); // (read last: by now the happy hop after a gift (0.8 s, idle.ts) is over, so this is the idle picture a stale cache entry would serve)
       return out;
     };
     // One page for both halves: the plain pictures are drawn (and cached) on every screen while the gift waits, then the gift is passed on from the Book and every screen must show the colour.
@@ -819,6 +827,20 @@ const checks = {
     for (const [screen, px] of Object.entries(passed)) {
       if (px[C.hollowYellow] < 20 || px[C.hollowBody] !== 0) throw new Error(`after passing the colour on, ${screen}: ${JSON.stringify(px)} (swapped body and no plain pixel expected)`);
     }
+    // The arena straight after the gift. For the 0.8 s of the happy hop the room draws only its "happy" pictures, so nobody has cached the coloured idle picture yet, and the arena has to draw it itself
+    // (after the hop the room's own idle picture hides a plain one in the arena: every screen shares one cache and one key).
+    const straight = await open("adult-waiting");
+    await waitGift(straight.page);
+    await later(straight.page);
+    await openBook(straight.page);
+    await dialog(straight.page).locator(".gift-pass").click();
+    await waitGift(straight.page);
+    await picks(straight.page).first().click();
+    await waitNoGift(straight.page);
+    await straight.page.getByRole("button", { name: "Arena", exact: true }).click();
+    await straight.page.waitForTimeout(250);
+    const arenaNow = await colours(straight.page, wanted);
+    if (arenaNow[C.hollowYellow] < 20 || arenaNow[C.hollowBody] !== 0) throw new Error(`the arena straight after passing the colour on: ${JSON.stringify(arenaNow)} (swapped body and no plain pixel expected)`);
     // A creature that wears the gift when the game starts.
     const worn = await open("worn-adult");
     await worn.page.waitForTimeout(400);
@@ -826,7 +848,7 @@ const checks = {
     for (const [screen, px] of Object.entries(dressed)) {
       if (px[C.hollowYellow] < 20 || px[C.hollowBody] !== 0) throw new Error(`with the colour gift from the start, ${screen}: ${JSON.stringify(px)} (swapped body and no plain pixel expected)`);
     }
-    return `room, habitat and arena: plain pictures while the gift waits (${Object.values(plain).map((px) => px[C.hollowBody]).join(", ")} plain pixels), the swapped body colour right after it is passed on (${Object.values(passed).map((px) => px[C.hollowYellow]).join(", ")} pixels, none plain) and from a game started with it (${Object.values(dressed).map((px) => px[C.hollowYellow]).join(", ")})`;
+    return `room, habitat, arena and the room again: plain pictures while the gift waits (${Object.values(plain).map((px) => px[C.hollowBody]).join(", ")} plain pixels), the swapped body colour right after it is passed on (${Object.values(passed).map((px) => px[C.hollowYellow]).join(", ")} pixels, none plain) the arena straight after it (${arenaNow[C.hollowYellow]} swapped pixels) and from a game started with it (${Object.values(dressed).map((px) => px[C.hollowYellow]).join(", ")})`;
   },
 
   // 22: a sick creature draws the sick green over the colour; a hat keeps its own colours on a coloured body.
@@ -854,6 +876,10 @@ const checks = {
       await page.waitForTimeout(700);
       const after = await colours(page, [C.blipBody, C.blipYellow, C.crownGem]);
       if (after[C.blipYellow] < 20 || after[C.blipBody] !== 0 || after[C.crownGem] === 0) throw new Error(`a baby with a crown, after the colour is passed on: ${JSON.stringify(after)} (swapped body, no plain one, the gem in its own blue expected)`);
+      // (the same after the happy hop, 0.8 s: the idle picture with the crown is the one that was cached plain)
+      await page.waitForTimeout(1500);
+      const late = await colours(page, [C.blipBody, C.blipYellow, C.crownGem]);
+      if (late[C.blipYellow] < 20 || late[C.blipBody] !== 0 || late[C.crownGem] === 0) throw new Error(`a baby with a crown, 2.2 s after the colour is passed on, after the hop: ${JSON.stringify(late)} (swapped body, no plain one, the gem in its own blue expected: the plain crowned picture served from the cache?)`);
     }
     return "sick over the colour: only the blended swapped body colour; a crown on a coloured body: the swapped body and the gem's own blue; a crown worn while the colour is passed on: the plain body before, the swapped body after, the gem kept";
   },
@@ -861,6 +887,7 @@ const checks = {
   // 20: the card's layout in every window: no sideways scroll, nothing past the window, text inside its boxes, buttons at least 44 px, every gift reachable by scrolling the card.
   "fit-card": async (open, env) => {
     let rows = 0;
+    const overs = []; // how far each card is taller than its window (docs/known-issues.md quotes these)
     for (const scenario of ["card-all", "card-gold"]) {
       const { page } = await open(scenario);
       await waitGift(page);
@@ -871,6 +898,7 @@ const checks = {
         const r = el.getBoundingClientRect();
         return { x: r.left + r.width / 2, y: r.top + r.height / 2, over: el.scrollHeight - el.clientHeight, overflowY: getComputedStyle(el).overflowY };
       });
+      overs.push(card.over > 1 ? `${scenario} ${Math.round(card.over)} px taller` : `${scenario} fits`);
       if (card.over > 1) {
         if (!["auto", "scroll"].includes(card.overflowY)) throw new Error(`${scenario}: the card is ${card.over} px taller than its window and overflow-y is ${card.overflowY}`);
         await page.mouse.move(card.x, card.y);
@@ -886,7 +914,7 @@ const checks = {
       }
       rows += 3;
     }
-    return `${rows} gifts in two cards fit a ${env.w}x${env.h} window at ratio ${env.dpr}: inside the window, text in its boxes, every button 44 px or more, the card scrolls to its end by the wheel when it is taller`;
+    return `${rows} gifts in two cards fit a ${env.w}x${env.h} window at ratio ${env.dpr}: inside the window, text in its boxes, every button 44 px or more, the card scrolls to its end by the wheel when it is taller (the card against its window: ${overs.join(", ")})`;
   },
 
   // 20, 21: the Book's section (with the line, the button, the retire card's extra lines) and the lives list in every window.
@@ -979,8 +1007,8 @@ const checks = {
     await reload(page);
     await touchWindow(); // (a reload starts the counter again)
     await waitGift(page);
-    await page.evaluate(() => window.scrollTo(0, 0)); // (a reload may bring back the scroll position the control left)
-    expectEq(await pageTop(), 0, "the page's scroll at the start of the card half");
+    await page.evaluate(() => window.scrollTo(0, 0)); // (a reload may bring back the scroll position the control left: the card half starts from the top, and the page is not asked what a reload does)
+    expectEq(await pageTop(), 0, "setup: the page is at the top before the card half (put there by scrollTo)");
     // the same finger path with the card up: it moves neither the page nor the card
     await drag("drag on the dim part", point[0], point[1], dy);
     expectEq([await pageTop(), await cardTop()], [0, 0], "page and card scroll after a drag on the dim part");

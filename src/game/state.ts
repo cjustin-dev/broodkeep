@@ -149,7 +149,7 @@ export interface Save {
   inventory: Partial<Record<MaterialId, number>>; // materials gathered so far
   hauls: Haul[]; // finished jobs the player has not looked at yet, oldest first
   book: string[]; // the Creature Book: ids of the forms the player has raised, in the order they were first met (game/book.ts)
-  retired: RetiredLife[]; // completed lives, oldest first (game/retire.ts); no cap, a record is 73 characters
+  retired: RetiredLife[]; // completed lives, oldest first (game/retire.ts); no cap, a record is 73 characters, up to 148 with every field filled in (an 11-letter form id, `best.points` at most the adult cap of 40 in play)
   perfect: string[]; // the forms raised as a perfect run, no duplicates, in the order earned: the Book's Perfect star (game/perfect.ts)
   owned: string[]; // what the player bought in the shop (data/shop.ts ids), in the order bought, no duplicates (game/shop.ts)
   wall: string | null; // the wallpaper shown in the room: an owned wallpaper, or null for the plain wall

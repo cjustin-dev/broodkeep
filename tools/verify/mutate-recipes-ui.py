@@ -163,7 +163,7 @@ MUTANTS = [
     # Kid Mode
     m("kid-cell-gets-a-button", ["kid-markup"], "a Kid cell holds a button", [(BOOK, '<li class="book-cell" data-found={found}>', '<li class="book-cell" data-found={found}><button class="book-cell-btn" aria-label="x" />')], kid_only=True),
     m("kid-hint-removed", ["kid-markup"], "a Kid cell's hint is never drawn", [(BOOK, '{!found && hint && <span class="book-hint">{hint}</span>}', '{false && <span class="book-hint">{hint}</span>}')], kid_only=True),
-    m("kid-mode-gets-the-adult-book", ["kid-markup", "count-line", "lives-star"], "every Book is the Adult one", [(BOOK, "const adult = isAdultMode(game.save);", "const adult = true;")], kid_only=True),
+    m("kid-mode-gets-the-adult-book", ["kid-markup", "count-line", "lives-star"], "every Book is the Adult one", [(BOOK, "  const raised = bookIds().filter((id) => found.has(id)).length;\n  const adult = isAdultMode(game.save);", "  const raised = bookIds().filter((id) => found.has(id)).length;\n  const adult = true;")], kid_only=True),
     # the completed lives
     m("life-star-in-kid-mode", ["lives-star"], "a Kid Mode completed life wears the star", [(BOOK, LIFE_STAR_IF, "{life.perfect === true && (")], kid_only=True),
     m("life-star-never", ["lives-star"], "no completed life wears the star", [(BOOK, LIFE_STAR_IF, "{false && (")]),
@@ -186,9 +186,9 @@ MUTANTS = [
     m("award-without-the-list", ["grow-star"], "the Book's star list is not written", [(PERF, "  if (!save.perfect.includes(c.formId)) save.perfect.push(c.formId);\n", "")]),
     m("award-without-the-log-line", ["grow-star"], "no log line says it grew up as a perfect run", [(PERF, "  logEvent(save, t, `${formOf(c.formId)?.name ?? \"A creature\"} grew up as a perfect run`);\n", "")]),
     m("award-without-the-creatures-flag", ["grow-star"], "the creature itself never carries the flag", [(PERF, "  c.perfect = true;\n", "")]),
-    m("retire-drops-the-flag", ["retire-star"], "the completed life does not carry the star", [(ACT, ", ...(c.perfect === true ? { perfect: true as const } : {})", "")]),
+    m("retire-drops-the-flag", ["retire-star"], "the completed life does not carry the star", [(ACT, "    ...(c.perfect === true ? { perfect: true as const } : {}),\n", "")]),
     m("retire-flags-every-life", ["retire-star"], "every completed life carries the star", [(ACT, "...(c.perfect === true ? { perfect: true as const } : {})", "perfect: true as const")]),
-    m("retire-empties-the-star-list", ["retire-star"], "retiring empties the Book's star list", [(ACT, "  save.retired.push({ formId: c.formId", "  save.perfect = [];\n  save.retired.push({ formId: c.formId")]),
+    m("retire-empties-the-star-list", ["retire-star"], "retiring empties the Book's star list", [(ACT, "  save.retired.push({\n    formId: c.formId,", "  save.perfect = [];\n  save.retired.push({\n    formId: c.formId,")]),
     m("loader-drops-the-star-list", ["reload-keeps"], "the loader empties the star list", [(STATE, "  value.perfect = Array.isArray(value.perfect) ?", "  value.perfect = false && Array.isArray(value.perfect) ?")]),
     m("loader-keeps-only-raised-forms", ["reload-keeps"], "the loader drops a star for a form that is not in the Book", [(STATE, 'typeof id === "string" && Object.prototype.hasOwnProperty.call(forms, id)', 'typeof id === "string" && Object.prototype.hasOwnProperty.call(forms, id) && (value.book as string[]).includes(id)')]),
     # the layout of the cells

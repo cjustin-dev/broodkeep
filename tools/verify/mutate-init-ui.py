@@ -74,7 +74,7 @@ CSS = "src/ui/app.css"
 MUTANTS = [
     # --- the gate: what stops an offer
     dict(id="menu-open-never-written", expect=["init-gate"], kid_only=False, size="360x640@2", what="an open panel does not tell the game (menuOpen stays false)",
-         edits=[(APP, "game.menuOpen = panel !== null;", "game.menuOpen = false;")]),
+         edits=[(APP, "game.setMenuOpen(panel !== null);", "game.setMenuOpen(false);")]),
     dict(id="open-tray-blocks", expect=["init-craving"], kid_only=False, size="360x640@2", what="an open feed tray stops the offers (the craving is gone while a player picks a food)",
          edits=[(ACTION, '  const [tray, setTray] = useState<"food" | "places" | null>(null); // which little list is open above the buttons',
                  '  const [tray, setTray] = useState<"food" | "places" | null>(null); // which little list is open above the buttons\n  game.menuOpen = tray !== null;')]),

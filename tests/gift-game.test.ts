@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HATCH, stepMoment } from "../src/art/moment";
 import { retireCreature } from "../src/game/actions";
-import { forceHatch } from "../src/game/dev";
+import { forceEvolve, forceHatch } from "../src/game/dev";
 import { waitingLife } from "../src/game/legacy";
 import type { CombatStat } from "../src/game/types";
 import { writeSave } from "../src/sync/local";
@@ -258,6 +258,21 @@ describe("the hatch scene", () => {
     expect(game.view.moment).toBeNull();
     expect(game.giftShowing()).toBe(true);
     expect(woken).toBeGreaterThan(wokenAtStart); // (the scene ending woke the screens: nothing else would have, for up to a minute)
+  });
+
+  it("a creature that evolves in its sleep has no scene: the card is held back until the Stage has seen the new form, and the screens are woken then", () => {
+    start();
+    frame(0.016); // the screen has looked at the baby
+    forceEvolve(game.save, "pebblin", T);
+    game.save.creature!.sleep = "night"; // (the catch-up evolved it in its bed)
+    game.changed(false); // what tick() does when the catch-up moved the save
+    expect(game.giftDue()).toBe(true);
+    expect(game.giftShowing()).toBe(false); // the save is ahead of the screen
+    woken = 0;
+    frame(0.016); // asleep: stepMoment starts no scene, it only takes the new form in
+    expect(game.view.moment).toBeNull();
+    expect(game.giftShowing()).toBe(true);
+    expect(woken).toBe(1); // (and nothing else would have woken the screens for up to a minute)
   });
 
   it("a game that loads with a creature already alive has no scene to wait for", () => {
