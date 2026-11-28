@@ -87,6 +87,13 @@ const scenarios: Record<string, (mode: Mode) => Save> = {
       save.retired = [{ formId: YELLOW, bornAt: T - 12 * DAY, retiredAt: T - 9 * DAY, waiting: true, best: { stat: "str", points: 14 }, bond: 3 }];
       discover(save, YELLOW, T - 9 * DAY);
     }),
+  // A gift waits for a baby that wears a crown: the plain picture with the hat is drawn first, then the colour is passed on.
+  "card-hat": (mode) => {
+    const save = afterRetire(YELLOW, () => undefined, mode);
+    save.owned = ["hat-knit", "hat-acorn", "hat-fisher", "hat-crown"];
+    save.hat = "hat-crown";
+    return save;
+  },
   // A gift waits and a welcome-back card waits too: the haul card shows first.
   "card-haul": (mode) => {
     const save = afterRetire(YELLOW, () => undefined, mode);
