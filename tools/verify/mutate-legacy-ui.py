@@ -14,6 +14,7 @@ Usage:
   python3 mutate-legacy-ui.py    --check-targets --equivalents   the same for the EQUIVALENT list (a displaced one is only found this way)
   python3 mutate-legacy-ui.py                      clean baseline, every mutant, final clean rebuild
   python3 mutate-legacy-ui.py    --equivalents     clean baseline, then the EQUIVALENT mutants: every check must still pass (SURVIVED) for the run to be OK
+  python3 mutate-legacy-ui.py    --only id1,id2    by hand: only these mutants (with --equivalents: from the EQUIVALENT list), the clean baseline only on the ids they name
 
 Exit codes: 0 every mutant CAUGHT (with --equivalents: every one SURVIVED) and the final checks pass; 1 some mutant not as expected, or a final check
 failed; 2 the run stopped (copy out of sync, clean build failed its own checks, build or serve broke).
@@ -115,10 +116,13 @@ MUTANTS = [
     m("kid-book-says-the-gift", ["card-kid"], "the Kid Mode Book has the gift line", [(BOOK, "{adult && <GiftLine game={game} onClose={onClose} />}", "<GiftLine game={game} onClose={onClose} />")], kid_only=True),
     m("kid-lives-say-what-they-gave", ["card-kid"], "the Kid Mode lives list says what each life passed on", [(BOOK, "{adult && life.passed && (", "{life.passed && (")], kid_only=True),
     # keys and focus
-    m("focus-not-given-to-the-card", ["card-focus"], "the first gift is not focused when the card shows", [(CARD, 'if (showing) card.current?.querySelector<HTMLButtonElement>("button.gift-pick")?.focus();', "if (showing) void card;")]),
+    m("focus-not-given-to-the-card", ["card-focus"], "the first gift is not focused when the card shows", [(CARD, '    card.current?.querySelector<HTMLButtonElement>("button.gift-pick")?.focus(); // the first gift the life earned (the colour, always)\n', "")]),
     m("focus-goes-to-decide-later", ["card-focus"], "Decide later is focused, not the first gift", [(CARD, 'querySelector<HTMLButtonElement>("button.gift-pick")?.focus()', 'querySelector<HTMLButtonElement>(".gift-actions button")?.focus()')]),
-    m("card-has-no-tab-trap", ["card-focus"], "Tab walks out of the card into the page behind it", [(CARD, " onKeyDown={trap}>", ">")]),
-    m("trap-forgets-shift-tab", ["card-focus"], "Shift+Tab from the first gift walks out of the card", [(CARD, "if (e.shiftKey && document.activeElement === first) {", "if (false && e.shiftKey && document.activeElement === first) {")]),
+    m("card-has-no-tab-trap", ["card-focus"], "Tab walks out of the card into the page behind it", [(CARD, '    document.addEventListener("keydown", trap);\n', "")]),
+    m("trap-forgets-shift-tab", ["card-focus"], "Shift+Tab from the first gift walks out of the card", [(CARD, "} else if (e.shiftKey && here === first) {", "} else if (false && e.shiftKey && here === first) {")]),
+    m("trap-ignores-a-focus-left-on-the-page", ["card-focus"], "after a click on the dim part Tab walks on into the page behind the card", [(CARD, "if (!here || !card.current?.contains(here)) {", "if (false) {")]),
+    m("card-covers-the-hatch-scene", ["flow"], "the card is not held back by a hatch scene", [(GAME, "this.decor !== null || this.sceneOn() || this.save.hauls.length > 0", "this.decor !== null || this.save.hauls.length > 0")]),
+    m("scene-end-wakes-nobody", ["flow"], "the screens are not woken when a scene ends, so the card waits for the next tick", [(GAME, "    this.sceneWas = on;\n    this.listeners.forEach((listener) => listener());", "    this.sceneWas = on;")]),
     # choosing
     m("colour-button-passes-the-strength", ["choose-colour"], "every gift on the card passes the strength", [(CARD, PICK_CLICK, 'onClick={() => game.passGift("stat")}')]),
     m("toy-button-passes-the-colour", ["choose-others"], "the toy passes the colour", [(CARD, PICK_CLICK, 'onClick={() => game.passGift(offer.kind === "toy" ? "tint" : offer.kind)}')]),
@@ -130,7 +134,7 @@ MUTANTS = [
     m("later-does-not-hide-the-card", ["later-none", "book-pass-on"], "Decide later leaves the card up", [(GAME, "this.giftLaterFor = this.save.creature?.bornAt ?? null;", "this.giftLaterFor = null;")]),
     m("book-cannot-bring-the-card-back", ["book-pass-on"], "the Book's button does not bring the card back after Decide later", [(GAME, "askForGift(): void {\n    this.giftLaterFor = null;", "askForGift(): void {\n    this.giftLaterFor = this.giftLaterFor;")]),
     m("book-button-leaves-the-book-open", ["book-pass-on"], "the Book's button does not close the Book", [(BOOK, "game.askForGift();\n          onClose();", "game.askForGift();")]),
-    m("card-waits-for-nothing", ["haul-first"], "the card shows over the welcome-back card", [(GAME, "this.decor !== null || this.view.moment !== null || this.save.hauls.length > 0 || this.menuOpen || this.view.snack !== null;\n  }\n\n  // ---- the gift card", "this.decor !== null || this.view.moment !== null || this.menuOpen || this.view.snack !== null;\n  }\n\n  // ---- the gift card")]),
+    m("card-waits-for-nothing", ["haul-first"], "the card shows over the welcome-back card", [(GAME, "this.decor !== null || this.sceneOn() || this.save.hauls.length > 0 || this.menuOpen || this.view.snack !== null;\n  }\n\n  // A hatch or evolve scene is playing", "this.decor !== null || this.sceneOn() || this.menuOpen || this.view.snack !== null;\n  }\n\n  // A hatch or evolve scene is playing")]),
     # the Book
     m("book-never-says-the-gift", ["book-lines"], "the Book does not say what the creature was given", [(BOOK, "  if (c?.legacy) {", "  if (false && c?.legacy) {")]),
     m("lives-swatch-missing", ["book-lines"], "a life that passed on its colour shows no swatch", [(BOOK, '{life.passed === "tint" && <span class="gift-swatch small"', '{false && <span class="gift-swatch small"')]),
@@ -158,7 +162,7 @@ MUTANTS = [
     m("hat-pictures-share-one-name", ["screens-sick-hat"], "the plain and the coloured picture with a hat share one cache name", [(FACE, "const hatKey = `${key}:${hat}`;", "const hatKey = `${form.id}:${kind}:${rows === form.idle ? 0 : 1}:${hat}`;")]),
     m("sick-green-is-dropped-under-a-colour", ["screens-sick-hat"], "a sick creature that wears a colour is not tinted", [(SCENE, '        : c.sick\n          ? { color: "#7bdc6a", amount: 0.4 }', '        : c.sick && !rc\n          ? { color: "#7bdc6a", amount: 0.4 }')]),
     # the layout of the card
-    m("card-is-420-wide", ["fit-card"], "the card is 420 px wide, whatever the window", [(CSS, ".gift-card {\n  width: min(420px, 100%);", ".gift-card {\n  width: 420px;")], size=SMALL),
+    m("card-is-420-wide", ["fit-card"], "the card is at least 420 px wide, whatever the window (a plain `width: 420px` is equivalent: the flex item shrinks to the window)", [(CSS, ".gift-card {\n  width: min(420px, 100%);", ".gift-card {\n  min-width: 420px;\n  width: min(420px, 100%);")], size=SMALL),
     m("gift-button-is-short", ["fit-card"], "the gifts' buttons are 30 px high", [(CSS, LIFE_BUTTON_CSS, LIFE_BUTTON_CSS.replace("min-height: 64px;", "min-height: 20px;\n  height: 30px;\n  overflow: hidden;"))]),
     m("card-is-taller-than-the-window", ["fit-card"], "the card has no maximum height", [(CSS, CARD_CSS, CARD_CSS.replace("  max-height: 100%;\n", ""))], size=SIDE),
     m("card-does-not-scroll", ["fit-card"], "the card does not scroll when the window is short", [(CSS, CARD_CSS, CARD_CSS.replace("overflow-y: auto;", "overflow-y: visible;"))], size=SIDE),
@@ -480,6 +484,14 @@ def run(args):
         raise Stop("coverage: " + "; ".join(gaps))
     if args.equivalents:
         MUTANTS[:] = EQUIVALENT  # (the coverage check above ran on the real list)
+    baseline_ids = ALL_IDS
+    if args.only:
+        wanted = args.only.split(",")
+        unknown = [i for i in wanted if i not in {m["id"] for m in MUTANTS}]
+        if unknown:
+            raise Stop(f"--only names mutants that are not in the list being run: {unknown}")
+        MUTANTS[:] = [m for m in MUTANTS if m["id"] in wanted]
+        baseline_ids = sorted({i for m in MUTANTS for i in m["expect"]})  # (a by-hand run: the clean build is checked only on the ids these mutants name)
     if not args.check_targets:
         gen = subprocess.run([os.path.join(HERE, "gen-saves-legacy.sh")], capture_output=True, text=True)
         if gen.returncode != 0:
@@ -502,7 +514,7 @@ def run(args):
         base = Server("baseline")
         base.start()
         verify_serving(base.base, dist)
-        rc, text = run_checker(base.base, ALL_IDS, None, BASELINE_TIMEOUT, base_log, SIZE)
+        rc, text = run_checker(base.base, baseline_ids, None, BASELINE_TIMEOUT, base_log, SIZE)
         # a mutant that names its own window gets a clean run in that window first: a clean build that fails there would make every mutant of that window read as caught
         own = {}
         for mu in MUTANTS:
@@ -567,6 +579,7 @@ def main():
     ap = argparse.ArgumentParser(description="Mutation runner for the Legacy screen checks (A4.5).")
     ap.add_argument("--check-targets", action="store_true",
                     help="only verify that each old text occurs exactly once in the copy, and print the table")
+    ap.add_argument("--only", help="run only these mutants (ids, comma separated), with the clean baseline on the check ids they name: for a by-hand look; not a counted run")
     ap.add_argument("--equivalents", action="store_true", help="run the EQUIVALENT mutants instead: each must leave every check passing (SURVIVED)")
     args = ap.parse_args()
     assert PORT in range(4180, 4190), "this runner may use only ports 4180-4189"

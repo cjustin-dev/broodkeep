@@ -35,29 +35,35 @@ export function GiftCard({ game }: { game: Game }) {
   const showing = game.giftShowing();
   const life = waitingLife(game.save);
   useEffect(() => {
-    if (showing) card.current?.querySelector<HTMLButtonElement>("button.gift-pick")?.focus(); // the first gift the life earned (the colour, always)
+    if (!showing) return;
+    card.current?.querySelector<HTMLButtonElement>("button.gift-pick")?.focus(); // the first gift the life earned (the colour, always)
+    // Tab stays on the card: it covers the screen, and the page under it must not be reachable. The listener is on the document, because a click on the dim part leaves the focus on the page.
+    const trap = (e: KeyboardEvent): void => {
+      if (e.key !== "Tab") return;
+      const buttons = Array.from(card.current?.querySelectorAll<HTMLButtonElement>("button") ?? []);
+      const first = buttons[0];
+      const last = buttons[buttons.length - 1];
+      if (!first || !last) return;
+      const here = document.activeElement;
+      if (!here || !card.current?.contains(here)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      } else if (e.shiftKey && here === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && here === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", trap);
+    return () => document.removeEventListener("keydown", trap);
   }, [showing]);
   if (!showing || !life) return null;
   const name = formName(life.formId);
 
-  // Tab stays inside the card: it covers the screen, and the page under it must not be reachable.
-  const trap = (e: KeyboardEvent): void => {
-    if (e.key !== "Tab") return;
-    const buttons = Array.from(card.current?.querySelectorAll<HTMLButtonElement>("button") ?? []);
-    const first = buttons[0];
-    const last = buttons[buttons.length - 1];
-    if (!first || !last) return;
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first.focus();
-    }
-  };
-
   return (
-    <section class="gift" role="dialog" aria-modal="true" aria-label={legacyText.heading(name)} onKeyDown={trap}>
+    <section class="gift" role="dialog" aria-modal="true" aria-label={legacyText.heading(name)}>
       <div class="gift-card" ref={card}>
         <h2 class="gift-title">
           <Icon name="gift" px={32} />

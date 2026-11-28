@@ -86,6 +86,17 @@ describe("what waits", () => {
     expect(waitingLife(save)).toBe(save.retired[0]);
   });
 
+  it("`waitingLife` is the record that carries the flag, not the newest one", () => {
+    const save = aliveSave("hollowbloom", T);
+    save.retired = [
+      { formId: "honeyfuzz", bornAt: T - 3, retiredAt: T - 2, waiting: true },
+      { formId: "murkfang", bornAt: T - 2, retiredAt: T - 1, passed: "tint" },
+    ];
+    expect(waitingLife(save)).toBe(save.retired[0]);
+    delete save.retired[0]!.waiting;
+    expect(waitingLife(save)).toBeNull();
+  });
+
   it("a Kid Mode retire leaves nothing waiting", () => {
     const save = afterRetire({ adult: false });
     expect(waitingLife(save)).toBeNull();

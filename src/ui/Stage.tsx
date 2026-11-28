@@ -245,6 +245,7 @@ export function Stage({ game }: { game: Game }) {
         reseat(game.view);
       }
       stepMoment(game.view, game.save, dt);
+      game.noteScene(); // (a scene starting or ending wakes the screens: the gift card waits for the hatch)
       if (game.decor && (world !== "home" || game.view.moment !== null)) game.endDecor(); // (a field, the habitat, the arena or a scene is not the home's picture)
       if (!game.decor) lifting.current = null;
       else endHold(); // (a pet hold begun before Decorate mode started ends with it)

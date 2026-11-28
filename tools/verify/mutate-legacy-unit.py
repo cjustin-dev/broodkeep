@@ -70,6 +70,7 @@ L_TOY3 = "the toy from Bond level 3: 2 is not enough, 3 is"
 L_COLOUR_ALWAYS = "the colour is always offered"
 L_WAIT_ADULT = "an Adult Mode retire puts `waiting` on the new record, and only on it"
 L_WAIT_KID = "a Kid Mode retire leaves nothing waiting"
+L_WAIT_FLAG = "`waitingLife` is the record that carries the flag, not the newest one"
 L_WAIT_SECOND = "a second retire takes `waiting` off the first, once, with a log line: at most one gift waits"
 L_WAIT_KID_OLDER = "a Kid Mode retire also takes an older waiting gift off, and leaves none"
 L_PASS_COLOUR = "the colour: the creature gets it, the life gets its receipt and stops waiting, one log line, the Book is as it was"
@@ -114,6 +115,7 @@ G_PANEL = "an open panel: the gift stays due, the card is not shown, and it show
 G_LATER = "puts the card away for this creature, wakes the screens, and is not a change the player made (nothing is saved)"
 G_LATER_BORN = "stays away through ticks, and comes back for another creature (another bornAt) or when the Book asks for it"
 G_MENU = "a panel that opens and closes wakes the screens once each way"
+G_SCENE = "the card waits for a hatch the screen has not seen yet, and for its scene, and shows when the scene is over (the screens are woken then)"
 G_PASS_COLOUR = "the colour: the creature wears it, the card goes, the creature hops, and a note says what it was given"
 G_PASS_STAT = "the strength: its stat and +3 in the note"
 G_PASS_TOY = "the toy: Bond level 2 in the note"
@@ -129,7 +131,7 @@ MUTANTS = [
     mut("earned-bond-fixed", F_LEG, "bond: bondLevel(c) };", "bond: 1 };", L_BOND),
     mut("earned-best-dropped", F_LEG, "return { ...(best ? { best } : {}), bond: bondLevel(c) };", "return { bond: bondLevel(c) };", L_BEST),
     # ---- what waits ----
-    mut("waiting-life-is-newest", F_LEG, "return save.retired.find((life) => life.waiting === true) ?? null;", "return save.retired[save.retired.length - 1] ?? null;", "nothing waiting"),
+    mut("waiting-life-is-newest", F_LEG, "return save.retired.find((life) => life.waiting === true) ?? null;", "return save.retired[save.retired.length - 1] ?? null;", L_WAIT_FLAG),
     mut("retire-waiting-in-kid-mode", F_ACT, "...(isAdultSave(save) ? { waiting: true as const } : {}),", "waiting: true as const,", L_WAIT_KID),
     mut("retire-waiting-never", F_ACT, "...(isAdultSave(save) ? { waiting: true as const } : {}),", "", L_WAIT_ADULT),
     mut("retire-older-keeps-waiting", F_ACT, "    delete older.waiting;\n", "", L_WAIT_SECOND),
@@ -215,6 +217,9 @@ MUTANTS = [
     mut("later-is-a-change", F_GAME, "    this.giftLaterFor = this.save.creature?.bornAt ?? null;\n    this.listeners.forEach((listener) => listener());", "    this.giftLaterFor = this.save.creature?.bornAt ?? null;\n    this.changed();", G_LATER, T_GAME),
     mut("later-wakes-nothing", F_GAME, "    this.giftLaterFor = this.save.creature?.bornAt ?? null;\n    this.listeners.forEach((listener) => listener());", "    this.giftLaterFor = this.save.creature?.bornAt ?? null;", G_LATER, T_GAME),
     mut("ask-keeps-later", F_GAME, "    this.giftLaterFor = null;\n    this.listeners.forEach((listener) => listener());", "    this.listeners.forEach((listener) => listener());", G_LATER_BORN, T_GAME),
+    mut("scene-due-ignored", F_GAME, "return this.view.moment !== null || sceneDue(this.view, this.save);", "return this.view.moment !== null;", G_SCENE, T_GAME),
+    mut("scene-gate-removed", F_GAME, "this.decor !== null || this.sceneOn() || this.save.hauls.length > 0", "this.decor !== null || this.save.hauls.length > 0", G_SCENE, T_GAME),
+    mut("scene-end-wakes-nobody", F_GAME, "    this.sceneWas = on;\n    this.listeners.forEach((listener) => listener());", "    this.sceneWas = on;", G_SCENE, T_GAME),
     mut("menu-always-wakes", F_GAME, "    if (this.menuOpen === open) return;\n", "", G_MENU, T_GAME),
     mut("pass-no-note", F_GAME, "    this.say(legacyText.passed(kind, formName(c.legacy.from), c.legacy.stat));\n", "", G_PASS_COLOUR, T_GAME),
     mut("pass-no-hop", F_GAME, '      triggerPose(this.view, "happy");\n', "", G_PASS_COLOUR, T_GAME),

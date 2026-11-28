@@ -2,6 +2,7 @@
 // picture and the card are checked in a browser; what a field visit's clocks and an initiative do under the card is two more rows in tappables-game.test.ts and initiative-game.test.ts.
 // Time is a fake clock. Every game here is a baby that hatched after a completed Hollowbloom, so a gift waits for it.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { HATCH, stepMoment } from "../src/art/moment";
 import { retireCreature } from "../src/game/actions";
 import { forceHatch } from "../src/game/dev";
 import { waitingLife } from "../src/game/legacy";
@@ -223,5 +224,46 @@ describe("choosing on the card (passGift)", () => {
     expect(game.passGift("tint")).toBe("not-adult");
     expect(JSON.stringify(game.save)).toBe(before);
     expect(game.note).toBeNull();
+  });
+});
+
+describe("the hatch scene", () => {
+  // The Stage is not here: once a frame it calls stepMoment and then noteScene, and so does this.
+  function frame(dt: number): void {
+    stepMoment(game.view, game.save, dt);
+    game.noteScene();
+  }
+
+  it("the card waits for a hatch the screen has not seen yet, and for its scene, and shows when the scene is over (the screens are woken then)", () => {
+    vi.setSystemTime(T);
+    const save = aliveSave("hollowbloom", T);
+    save.settings.adultMode = true;
+    expect(retireCreature(save, T)).toBe("retired");
+    game = new Game(save); // an egg, with a gift waiting
+    woken = 0;
+    game.subscribe(() => woken++);
+    frame(0.016); // the screen has looked at the egg
+    forceHatch(game.save, "blip", T); // the egg hatches (the catch-up does the same while the app is closed)
+    expect(game.giftDue()).toBe(true);
+    expect(game.giftShowing()).toBe(false); // the save has changed and the screen has not started the scene yet
+    frame(0.016);
+    expect(game.view.moment?.kind).toBe("hatch");
+    expect(game.giftShowing()).toBe(false);
+    const wokenAtStart = woken;
+    expect(wokenAtStart).toBeGreaterThan(0); // (the scene starting woke the screens)
+    frame(HATCH.length - 0.5);
+    expect(game.view.moment).not.toBeNull();
+    expect(game.giftShowing()).toBe(false);
+    frame(1); // past the end of the scene
+    expect(game.view.moment).toBeNull();
+    expect(game.giftShowing()).toBe(true);
+    expect(woken).toBeGreaterThan(wokenAtStart); // (the scene ending woke the screens: nothing else would have, for up to a minute)
+  });
+
+  it("a game that loads with a creature already alive has no scene to wait for", () => {
+    start();
+    frame(0.016);
+    expect(game.view.moment).toBeNull();
+    expect(game.giftShowing()).toBe(true);
   });
 });

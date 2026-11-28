@@ -6,7 +6,7 @@ import type { Playback } from "../art/arena";
 import { moved, nearestSpot } from "../art/homeEdit";
 import { layoutOfSave } from "../art/homeLayout";
 import { addEffect, addHeart, createView, reseat, triggerPose } from "../art/idle";
-import { shownOf } from "../art/moment";
+import { sceneDue, shownOf } from "../art/moment";
 import type { Pose, View } from "../art/idle";
 import type { IconName } from "../art/sprites";
 import { homeOf, isBuilt, roomsBuilt, wallOfRoom } from "../data/home";
@@ -97,6 +97,7 @@ export class Game {
   initiative: Initiative | null = null; // Adult Mode: what the creature is asking for now, drawn as a bubble over it (docs/adult-a3-plan.md section 14; not saved, never logged)
   tappables: Tappable[] = []; // Adult Mode: what is on the ground in the field now (docs/adult-a3-plan.md section 17; not saved, never logged)
   menuOpen = false; // an App panel (settings, book, shop...) is open: the App writes this (setMenuOpen), because the panel is App state that the game cannot see
+  private sceneWas = false; // whether a hatch or evolve scene was pending or playing when the Stage last looked (noteScene)
   giftLaterFor: number | null = null; // Adult Mode: the creature (its bornAt) whose gift card "Decide later" put away (not saved: a reload, or another creature hatching, brings the card back)
   rand: () => number = Math.random; // the draws of initiatives (a test sets it to force one); never the save's own generator
   tapRand: () => number = Math.random; // the seed of each field visit (a test sets it to force one); never the save's own generator
@@ -484,10 +485,23 @@ export class Game {
     return this.cardBlocked() || this.giftShowing();
   }
 
-  // What the gift card waits behind (and, with the card itself, what holds a visit's clocks): another screen than the room, an arena, a training session, Decorate mode, a hatch or evolve scene, a
-  // waiting haul card, an open menu, a meal on the plate. The card is not one of them, so it cannot block its own show rule.
+  // What the gift card waits behind (and, with the card itself, what holds a visit's clocks): another screen than the room, an arena, a training session, Decorate mode, a hatch or evolve scene (playing,
+  // or due on the next frame), a waiting haul card, an open menu, a meal on the plate. The card is not one of them, so it cannot block its own show rule.
   private cardBlocked(): boolean {
-    return this.screen !== "room" || this.arena !== null || this.training !== null || this.decor !== null || this.view.moment !== null || this.save.hauls.length > 0 || this.menuOpen || this.view.snack !== null;
+    return this.screen !== "room" || this.arena !== null || this.training !== null || this.decor !== null || this.sceneOn() || this.save.hauls.length > 0 || this.menuOpen || this.view.snack !== null;
+  }
+
+  // A hatch or evolve scene is playing, or the save has changed and the Stage has not started its scene yet.
+  private sceneOn(): boolean {
+    return this.view.moment !== null || sceneDue(this.view, this.save);
+  }
+
+  // The Stage calls this once a frame, after it has looked at the save: when a scene starts or ends the screens are woken, so the gift card comes after the hatch and not over it.
+  noteScene(): void {
+    const on = this.sceneOn();
+    if (on === this.sceneWas) return;
+    this.sceneWas = on;
+    this.listeners.forEach((listener) => listener());
   }
 
   // ---- the gift card (docs/adult-a4-plan.md section 18) ----

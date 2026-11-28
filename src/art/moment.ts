@@ -43,6 +43,14 @@ export function shownOf(save: Save): Shown {
   return { phase: "other" };
 }
 
+// Whether the save has moved on to a creature the screen has not looked at yet (a hatch, or a new form): stepMoment starts its scene on the next frame. Until then `view.moment` is still null,
+// so anything that waits for scenes has to ask this as well.
+export function sceneDue(view: View, save: Save): boolean {
+  const now = shownOf(save);
+  const seen = view.shown;
+  return now.phase === "alive" && seen !== null && (seen.phase !== "alive" || seen.formId !== now.formId);
+}
+
 // Where a creature of this size stands when it hatches: on the egg (the one-line room's egg spot, or the tile the egg sits on in the home).
 function standOnEgg(view: View, size: number): void {
   if (view.world === "home") {

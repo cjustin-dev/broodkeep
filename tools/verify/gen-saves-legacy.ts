@@ -1,11 +1,10 @@
 // Builds the saved games the Legacy contact sheet and browser checks start from (saves/legacy-<scenario>-<mode>.json). It uses the repo's game rules (read-only) and writes plain
 // JSON to $VERIFY_OUT/saves. Nothing is written to the repo. Run it with ./gen-saves-legacy.sh, which bundles it first. The plan is docs/adult-a4-plan.md section 18.
-// A waiting gift is made the way the game makes it: a grown creature retires in Adult Mode and the egg hatches (retireCreature, forceHatch). Only the "old record" scenario edits a record by hand.
+// A waiting gift is made the way the game makes it: a grown creature retires in Adult Mode and the egg hatches (retireCreature, forceHatch). The scenarios "card-old", "adult-waiting", "pre-a45" and "lives" write their records by hand (a record from before the fields, a gift left waiting, old records, one of each receipt).
 import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bookIds, lineageOf } from "../../src/data/book";
-import { getForm } from "../../src/data/forms";
 import { retireCreature } from "../../src/game/actions";
 import { discover } from "../../src/game/book";
 import { forceHatch } from "../../src/game/dev";
@@ -148,6 +147,3 @@ for (const [name, build] of Object.entries(scenarios)) {
   }
   console.log(`wrote legacy-${name}-kid.json and legacy-${name}-adult.json`);
 }
-// The names of the forms the scenarios use, from the repo's own data: a check that looks for a name reads it from here, not from the page.
-writeFileSync(`${outDir}legacy-names.json`, JSON.stringify({ baby: getForm(BABY).name, kid: getForm(KID).name, young: getForm(YOUNG).name, adult: getForm(ADULT).name, yellow: getForm(YELLOW).name, teal: getForm(TEAL).name }) + "\n");
-console.log("wrote legacy-names.json");

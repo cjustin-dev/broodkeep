@@ -180,6 +180,16 @@ async function countImgColours([selector, index, wanted]) {
   return out;
 }
 
+// Runs in the page: the share (in percent, one decimal) of the room's picture that is almost white. The hatch scene's flash raises it from under 1 to about 10.
+function whitePercent() {
+  const canvas = document.querySelector("canvas.room");
+  if (!canvas) throw new Error("no room canvas");
+  const data = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
+  let white = 0;
+  for (let i = 0; i < data.length; i += 4) if (data[i] > 235 && data[i + 1] > 235 && data[i + 2] > 235) white++;
+  return Math.round((white / (data.length / 4)) * 1000) / 10;
+}
+
 // Runs in the page: everything the card says and shows, as text and flags.
 function cardFacts() {
   const roots = document.querySelectorAll("section.gift");
@@ -491,7 +501,18 @@ const checks = {
     await page.keyboard.press("Shift+Tab");
     const back = await active();
     if (!back.inside || back.text !== "No gift") throw new Error(`Shift+Tab from the first gift went to "${back.text}" (inside ${back.inside}), not "No gift"`);
-    return "focus on Its colour; Tab: strength, toy, Decide later, No gift, colour again; Shift+Tab: No gift; never off the card";
+    // A click on the dim part leaves the focus on the page (the body): the next Tab or Shift+Tab must still land on the card, on its first and its last button.
+    await page.mouse.click(2, 2);
+    const onPage = await active();
+    if (onPage.inside) throw new Error(`a click on the dim part did not leave the focus on the page (it is on "${onPage.text}"), so the check below proves nothing`);
+    await page.keyboard.press("Tab");
+    const afterTab = await active();
+    if (!afterTab.inside || afterTab.text !== "Its colour") throw new Error(`Tab from the page went to "${afterTab.text}" (inside the card: ${afterTab.inside}), not to the first gift`);
+    await page.mouse.click(2, 2);
+    await page.keyboard.press("Shift+Tab");
+    const afterShift = await active();
+    if (!afterShift.inside || afterShift.text !== "No gift") throw new Error(`Shift+Tab from the page went to "${afterShift.text}" (inside the card: ${afterShift.inside}), not to the last button`);
+    return "focus on Its colour; Tab: strength, toy, Decide later, No gift, colour again; Shift+Tab: No gift; after a click on the dim part Tab goes to the first gift and Shift+Tab to the last button; never off the card";
   },
 
   // 6, 17: the colour changes the creature in the room (body swapped, eyes kept, no plain picture left), is saved, and survives a reload.
@@ -706,12 +727,23 @@ const checks = {
     await page.waitForTimeout(1500);
     expectEq(await gift(page).count(), 0, "cards while the egg has not hatched");
     await page.clock.setFixedTime(T + 31 * MIN); // the egg hatches after 30 game minutes
-    let shown = false;
-    for (let i = 0; i < 40 && !shown; i++) {
-      await page.waitForTimeout(500);
-      shown = (await gift(page).count()) > 0;
+    // The hatch scene (about 2.6 s, a white flash at its peak) plays first and the card comes after it. The flash is read off the room's own picture (the share of white pixels: 0.7 percent
+    // in the room, about 10 at the peak), sampled every 100 ms together with whether the card is up.
+    const samples = [];
+    const t0 = Date.now();
+    // (it keeps sampling for at least 4 s whatever the card does, so a card that comes up early is seen while the flash plays)
+    for (let i = 0; i < 100 && !(samples.length > 3 && samples[samples.length - 1].ms > 4000 && samples.slice(-3).every((x) => x.card)); i++) {
+      samples.push({ ms: Date.now() - t0, card: (await gift(page).count()) > 0, white: await page.evaluate(whitePercent) });
+      await page.waitForTimeout(100);
     }
-    if (!shown) throw new Error("the card never showed after the egg hatched");
+    const flash = samples.filter((x) => x.white >= 5);
+    if (flash.length === 0) throw new Error(`the hatch scene's flash was never seen (white shares ${samples.map((x) => x.white).join(" ")})`);
+    const lastFlash = flash[flash.length - 1].ms;
+    const early = samples.find((x) => x.card && x.ms <= lastFlash);
+    if (early) throw new Error(`the card was up at ${early.ms} ms, while the hatch scene's flash played (it ran until ${lastFlash} ms)`);
+    const firstCard = samples.find((x) => x.card);
+    if (!firstCard) throw new Error("the card never showed after the egg hatched");
+    if (firstCard.ms - lastFlash > 2500) throw new Error(`the card came ${firstCard.ms - lastFlash} ms after the flash ended (2500 ms at most: the scene's tail is under a second)`);
     await page.waitForTimeout(450);
     const saved = await savedGame(page);
     expectEq(saved.phase, "alive", "the game's phase when the card shows");
@@ -722,7 +754,7 @@ const checks = {
     await waitNoGift(page);
     const after = await savedGame(page);
     expectEq(after.creature.legacy, { kind: "tint", from: "hollowbloom" }, "the gift in the save");
-    return "the card stays away through the egg, shows once the baby has hatched, offers the colour only for a life that trained nothing, and the choice is saved";
+    return "the card stays away through the egg and through the hatch scene (its flash is seen first), shows once the scene is over, offers the colour only for a life that trained nothing, and the choice is saved";
   },
 
   // 19: a welcome-back card is shown first.
@@ -947,7 +979,8 @@ const checks = {
     await reload(page);
     await touchWindow(); // (a reload starts the counter again)
     await waitGift(page);
-    expectEq(await pageTop(), 0, "the page's scroll after a reload");
+    await page.evaluate(() => window.scrollTo(0, 0)); // (a reload may bring back the scroll position the control left)
+    expectEq(await pageTop(), 0, "the page's scroll at the start of the card half");
     // the same finger path with the card up: it moves neither the page nor the card
     await drag("drag on the dim part", point[0], point[1], dy);
     expectEq([await pageTop(), await cardTop()], [0, 0], "page and card scroll after a drag on the dim part");

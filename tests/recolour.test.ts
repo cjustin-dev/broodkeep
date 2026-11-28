@@ -224,9 +224,9 @@ describe("every drawing of the creature passes the colour (a grep over src)", ()
     );
   });
 
-  it("each call passes all five arguments, except the four that draw something other than the living creature", () => {
+  it("each call passes something as its fifth argument (never a literal null), except the four that draw something other than the living creature", () => {
     const plain: string[] = [];
-    for (const file of all) for (const args of file.calls) if (args.length < 5) plain.push(`${file.path}: faceSprite(${args.join(", ")})`);
+    for (const file of all) for (const args of file.calls) if (args.length < 5 || args[4]?.trim() === "null") plain.push(`${file.path}: faceSprite(${args.join(", ")})`);
     expect(plain.sort()).toEqual(
       [
         'src/art/scene.ts: faceSprite(form, kind, frame)', // the blanket is fitted to the rows only
@@ -237,7 +237,7 @@ describe("every drawing of the creature passes the colour (a grep over src)", ()
     );
   });
 
-  it("a file that passes a colour builds its picture keys with colourKey", () => {
+  it("a file that passes a colour mentions colourKey( (that each key carries it is the browser's cross-screen check and its mutants)", () => {
     for (const file of all) {
       const text = readFileSync(file.path, "utf8");
       const passes = file.calls.some((args) => args.length >= 5);
