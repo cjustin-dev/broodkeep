@@ -33,7 +33,7 @@ Edge cases this runner handles (each is a path in the code, not only a happy pat
   - a checker exit 0 on a mutant: SURVIVED
   - the final clean rebuild must match the first clean build (file names and hashes) and the copy's
     src/ must match the real src/ (diff -r empty), else the run is not OK
-The machinery below the lists is the one of mutate-legacy-ui.py (A4.5), unchanged but for the names.
+The machinery below the lists is the one of mutate-legacy-ui.py (A4.5), unchanged but for the names and one guard: `--equivalents` stops (exit 2) when the EQUIVALENT list is empty.
 """
 
 import argparse
@@ -106,7 +106,7 @@ MUTANTS = [
     m("row-value-unclamped-ui", ["forecast-rows"], "a shell row reads 3 / 2 and 6 / 2", [(FC, "value: Math.min(g.shellCells, fieldCells(c, id)),", "value: fieldCells(c, id),")]),
     m("full-row-keeps-minutes-note", ["forecast-rows"], "a finished shell row says 0 of 15 minutes toward the next cell", [(FC, "              fieldCells(c, id) >= g.shellCells\n                ? `Enough", "              false\n                ? `Enough")]),
     m("rows-for-every-young-ui", ["forecast-rows"], "a young that is not the fourth one gets shell rows", [(FC, "      if (isOddYoung(c)) {\n        const secret", "      if (true) {\n        const secret")]),
-    m("tier2-rival-ordinary-ui", ["forecast-rows"], "the tier 1 rival of a tier 2 young with its shells is the ordinary adult", [(FC, "const better = tier === 2 && hasShells(c) ? planOf(field).secret : adults[tier - 2]!;", "const better = adults[tier - 2]!;")]),
+    m("tier2-rival-ordinary-ui", ["forecast-rows"], "the tier 1 rival of a tier 2 young with its shells is the ordinary adult", [(FC, "const better = secretNext ? planOf(field).secret : adults[tier - 2]!;", "const better = adults[tier - 2]!;")]),
     m("whatif-tap-is-one-minute", ["forecast-rows"], "a tap on a shell row tries 1 minute, not a cell", [(FC, "perTap: g.fieldCellMinutes,\n            maxTaps: Math.max(0, g.shellCells", "perTap: 1,\n            maxTaps: Math.max(0, g.shellCells")]),
     m("kid-gets-the-adult-header", ["forecast-kid"], "Kid Mode shows the Adult Mode header, and so the Forecast button", [(APP, "{isAdultMode(save) ? (\n        <AdultHeader", "{true ? (\n        <AdultHeader")], kid_only=True),
     # growing up
@@ -423,6 +423,8 @@ def run(args):
     if gaps:
         raise Stop("coverage: " + "; ".join(gaps))
     if args.equivalents:
+        if not EQUIVALENT:
+            raise Stop("the EQUIVALENT list is empty: there is nothing for --equivalents to run (it would report RUN OK with no mutant checked)")
         MUTANTS[:] = EQUIVALENT  # (the coverage check above ran on the real list)
     baseline_ids = ALL_IDS
     if args.only:

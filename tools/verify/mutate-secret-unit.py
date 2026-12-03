@@ -48,6 +48,7 @@ F_REC = "src/game/recipes.ts"
 F_FC = "src/game/forecast.ts"
 F_SIM = "src/game/sim.ts"
 F_FIGHT = "src/game/combat/fight.ts"
+F_PERFECT = "src/game/perfect.ts"
 F_STATE = "src/game/state.ts"
 F_TUNING = "src/data/tuning.ts"
 
@@ -58,7 +59,6 @@ def mut(id, file, old, new, expect, test=T_SEC, also=()):
 
 
 # Test titles (substrings of the full test names in tests/secret.test.ts)
-D_PLAN = "has one secret for each field, from the field's fourth young, and the plan says so"
 D_TIER = "calls a secret tier 1, so the star and the Forecast tier work, and no ordinary adult is changed"
 D_FOODS = "gives a secret the foods of its own field (it is of that field)"
 S_CELL = "counts 15 awake minutes in a field as a cell, for a young (29 minutes is one cell, 30 is two, 44 is two, 45 is three)"
@@ -70,7 +70,6 @@ S_ODD = "is odd only for a field's fourth young, and has shells only with 2 cell
 G_GROWS = "grows each odd young into its field's secret with tier 1 care and both shells, after the 48 hours and not a minute sooner"
 G_ORDINARY = "gives the ordinary adult of the tier when one shell is short, a cell short, or the care is under tier 1"
 G_OTHERYOUNG = "leaves the other young alone: a Cragpup with every shell and tier 1 care is a Gravelhorn"
-G_OWN = "does not count the young's own field, and needs the OTHER two (a Water young needs Land and Sky)"
 G_SIM = "is chosen by the simulation: the creature changes form, the star is awarded, the Book has it and the log says how"
 B_PAGE = "has a Secret page after the Special, holds 68 creatures, and each secret once"
 B_LINE = "gives a secret the line [baby, kid, the field's fourth young, itself]"
@@ -119,6 +118,9 @@ MUTANTS = [
     mut("next-ignores-young-hours", F_GROWTH, 'return hours >= g.youngHours ? pickAdult(c) : null;', "return pickAdult(c);", G_GROWS),
     mut("adult-tier-null", F_GROWTH, "for (const id of openFieldIds) if (planOf(id).secret === formId) return 1;\n", "", D_TIER),
     mut("adult-tier-2", F_GROWTH, "for (const id of openFieldIds) if (planOf(id).secret === formId) return 1;\n", "for (const id of openFieldIds) if (planOf(id).secret === formId) return 2;\n", D_TIER),
+    # isPerfectGrowUp (game/perfect.ts) rejecting a secret: the star list would never hold one (`isSecret` is imported by the second edit)
+    mut("perfect-rejects-secret", F_PERFECT, "return adultTier(nextFormId) === 1 && lifeMistakes(c) === 0;", "return adultTier(nextFormId) === 1 && !isSecret(nextFormId) && lifeMistakes(c) === 0;", G_SIM,
+        also=[('import { adultTier } from "./growth";', 'import { adultTier } from "./growth";\nimport { isSecret } from "../data/fields";')]),
     # ---- the field of a secret, the log line (data/fields.ts, game/sim.ts) ----
     mut("field-of-secret-null", F_FIELDS, "young.includes(formId) || plan.secret === formId || ", "young.includes(formId) || ", D_FOODS),
     mut("log-line-missing", F_SIM, "  if (isSecret(next)) {\n    // How a secret is found", "  if (false) {\n    // How a secret is found", G_SIM),
@@ -136,7 +138,7 @@ MUTANTS = [
     mut("recipe-secret-step-missing", F_REC, "  if (isSecret(formId)) return recipeText.secret(openFieldIds.filter((id) => id !== field).map((id) => fields[id].name));\n", "", B_RECIPE),
     mut("describe-by-tier", F_REC, "    if (isSecret(formId)) return `a secret adult${place}`;\n", "", B_DESCRIBE),
     mut("card-hidden-after-parent", F_REC, " && !found.has(formId) && !found.has(lineageOf(formId).at(-2) as string);", " && !found.has(formId);", B_CARD),
-    mut("card-hidden-for-all", F_REC, "return isSecret(formId) && !found.has(formId)", "return !found.has(formId)", B_CARD),
+    mut("card-hidden-for-all", F_REC, "return isSecret(formId) && !found.has(formId)", "return !found.has(formId)", B_CARD),  # the parent clause stays: only the isSecret test goes, so an ordinary form is "hidden" too
     mut("next-skips-secrets", F_REC, "  for (const id of bookIds()) {\n    if (found.has(id)) continue;\n    const recipe = recipeOf(id);", "  for (const id of bookIds()) {\n    if (found.has(id) || isSecret(id)) continue;\n    const recipe = recipeOf(id);", B_NEXT),
     # ---- the fight list (game/combat/fight.ts) ----
     mut("fight-list-has-secrets", F_FIGHT, " && f.id !== specialId && !isSecret(f.id));", " && f.id !== specialId);", F_WILD),

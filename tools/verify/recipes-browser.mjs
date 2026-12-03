@@ -542,10 +542,10 @@ const checks = {
     await openBook(page);
     const f = await page.evaluate(cellFacts);
     if (f.problems.length > 0) throw new Error(f.problems.join("; "));
-    expectEq([f.cells, f.ids, f.found], [65, 65, 2], "cells, distinct buttons, raised");
+    expectEq([f.cells, f.ids, f.found], [68, 68, 2], "cells, distinct buttons, raised");
     expectEq(f.named, ["Blip, raised", "Pebblin, raised"], "the names of the two raised creatures");
     expectEq(await pageSection(page, "Baby").locator(".book-cell-btn").count(), 1, "cells on the Baby page");
-    return "65 cells, each one li with one button (65 distinct ids), the name starting with the word shown, closed with no aria-controls and no aria-pressed; Blip and Pebblin are the two raised";
+    return "68 cells, each one li with one button (68 distinct ids), the name starting with the word shown, closed with no aria-controls and no aria-pressed; Blip and Pebblin are the two raised";
   },
 
   "card-toggle": async (open) => {
@@ -620,7 +620,7 @@ const checks = {
     await openBook(page);
     // every form's name, from the repo's own data (written by gen-saves-recipes), and the two that the "kid" save has raised
     const names = JSON.parse(readFileSync(join(SAVES, "recipes-names.json"), "utf8"));
-    if (names.length !== 65) throw new Error(`the names file holds ${names.length} names, not 65`);
+    if (names.length !== 68) throw new Error(`the names file holds ${names.length} names, not 68`);
     const raisedNames = new Set(["Blip", "Pebblin"]);
     const read = async (title, n) => {
       await tapCell(page, title, n);
@@ -687,11 +687,11 @@ const checks = {
     const star = ", 5 with a Perfect star";
     const adult = env.mode === "adult";
     const want = {
-      egg: "0 of 65 creatures raised",
-      kid: "2 of 65 creatures raised",
-      stars: `43 of 65 creatures raised${adult ? star : ""}`,
-      full: `65 of 65 creatures raised${adult ? star : ""}`,
-      "growing-mistake": "3 of 65 creatures raised",
+      egg: "0 of 68 creatures raised",
+      kid: "2 of 68 creatures raised",
+      stars: `43 of 68 creatures raised${adult ? star : ""}`,
+      full: `68 of 68 creatures raised${adult ? star : ""}`,
+      "growing-mistake": "3 of 68 creatures raised",
     };
     for (const [scenario, text] of Object.entries(want)) {
       const { page } = await open(scenario);
@@ -705,7 +705,7 @@ const checks = {
     const { page } = await open("stars");
     await openBook(page);
     const f = await page.evaluate(bookFacts);
-    expectEq(f.strips, 65, "star strips (one for each cell)");
+    expectEq(f.strips, 68, "star strips (one for each cell)");
     expectEq(f.starred.length, 5, "stars on the cells");
     for (const label of f.starred) if (!/^.+, raised, Perfect star$/.test(label)) throw new Error(`a starred cell is named "${label}"`);
     // the four tier 1 adults of the Land page and the Water kid
@@ -734,8 +734,8 @@ const checks = {
     const { page } = await open("stars");
     await openBook(page);
     const f = await page.evaluate(bookFacts);
-    expectEq([f.plainCells, f.adultCells, f.buttons, f.strips, f.next, f.cards, f.starred], [65, 0, 0, 0, null, 0, []], "Kid Mode's Book (cells, Adult cells, buttons, star strips, Next line, cards, stars)");
-    expectEq(f.count, "43 of 65 creatures raised", "Kid Mode's count line");
+    expectEq([f.plainCells, f.adultCells, f.buttons, f.strips, f.next, f.cards, f.starred], [68, 0, 0, 0, null, 0, []], "Kid Mode's Book (cells, Adult cells, buttons, star strips, Next line, cards, stars)");
+    expectEq(f.count, "43 of 68 creatures raised", "Kid Mode's count line");
     // a tap on a cell does nothing
     await pageSection(page, "Land").locator("li.book-cell").nth(5).click({ timeout: 5000 });
     await page.waitForTimeout(250);
@@ -746,7 +746,7 @@ const checks = {
     const hints = (await kid.page.evaluate(bookFacts)).hints;
     if (hints.length === 0) throw new Error("no hint in Kid Mode's Book");
     if (!hints.includes("Leave a baby or kid alone for hours")) throw new Error(`the special's hint is missing from ${JSON.stringify(hints)}`);
-    return "Kid Mode's Book keeps 65 plain cells with their hints: no button, star strip, Next line, card or star, and a tap does nothing";
+    return "Kid Mode's Book keeps 68 plain cells with their hints: no button, star strip, Next line, card or star, and a tap does nothing";
   },
 
   "lives-star": async (open, env) => {
@@ -790,9 +790,9 @@ const checks = {
 
   "grow-star": async (open) => {
     const cases = {
-      "growing-perfect": { perfect: true, past: 0, count: "4 of 65 creatures raised, 1 with a Perfect star", label: "Hollowbloom, raised, Perfect star" },
-      "growing-mistake": { perfect: false, past: 1, count: "4 of 65 creatures raised", label: "Hollowbloom, raised" },
-      "growing-unknown": { perfect: false, past: undefined, count: "4 of 65 creatures raised", label: "Hollowbloom, raised" },
+      "growing-perfect": { perfect: true, past: 0, count: "4 of 68 creatures raised, 1 with a Perfect star", label: "Hollowbloom, raised, Perfect star" },
+      "growing-mistake": { perfect: false, past: 1, count: "4 of 68 creatures raised", label: "Hollowbloom, raised" },
+      "growing-unknown": { perfect: false, past: undefined, count: "4 of 68 creatures raised", label: "Hollowbloom, raised" },
     };
     for (const [scenario, w] of Object.entries(cases)) {
       const { page } = await open(scenario);
@@ -814,9 +814,9 @@ const checks = {
     // the Book left open while it grows up shows the star without being opened again
     const watching = await open("growing-perfect");
     await openBook(watching.page);
-    expectEq((await watching.page.evaluate(bookFacts)).count, "3 of 65 creatures raised", "the count line before it grows, Book open");
+    expectEq((await watching.page.evaluate(bookFacts)).count, "3 of 68 creatures raised", "the count line before it grows, Book open");
     await advance(watching.page, 2 * MIN);
-    expectEq((await watching.page.evaluate(bookFacts)).count, "4 of 65 creatures raised, 1 with a Perfect star", "the count line, the Book left open while it grew up");
+    expectEq((await watching.page.evaluate(bookFacts)).count, "4 of 68 creatures raised, 1 with a Perfect star", "the count line, the Book left open while it grew up");
     expectEq(await cellBtn(watching.page, "Land", 8).getAttribute("aria-label"), "Hollowbloom, raised, Perfect star", "the adult's cell, the Book left open while it grew up");
     return "a young a minute from growing up becomes a tier 1 adult in the real game loop, in a Book that was open too: with a clean record it gets the flag, the Book's list entry, a log line and a star in the Book; with one earlier mistake, or no record, it grows up with none of them";
   },
@@ -849,14 +849,14 @@ const checks = {
     const { page } = await open("stars");
     await openBook(page);
     const first = await page.evaluate(bookFacts);
-    expectEq(first.count, "43 of 65 creatures raised, 5 with a Perfect star", "the count line before the reload");
+    expectEq(first.count, "43 of 68 creatures raised, 5 with a Perfect star", "the count line before the reload");
     await page.reload();
     await bookButton(page).waitFor({ timeout: 20000 }); // (an egg has no Habitat button, every game has the Book)
     await page.waitForTimeout(300);
     await openBook(page);
     const second = await page.evaluate(bookFacts);
     expectEq([second.count, second.starred], [first.count, first.starred], "the count line and the stars after a reload");
-    expectEq(second.count, "43 of 65 creatures raised, 5 with a Perfect star", "the count line after the reload");
+    expectEq(second.count, "43 of 68 creatures raised, 5 with a Perfect star", "the count line after the reload");
     expectEq(second.starred.length, 5, "stars after a reload");
     const saved = await savedGame(page);
     expectEq([...saved.perfect].sort(), [...seed.perfect].sort(), "the saved star list after a reload (the one for a form not in the Book is kept)");
@@ -872,7 +872,7 @@ const checks = {
       await openBook(page);
       const f = await page.evaluate(cellFit);
       if (f.problems.length > 0) throw new Error(`${scenario}: ${f.problems.join("; ")}`);
-      expectEq(f.cells, 65, `${scenario}: cells measured`);
+      expectEq(f.cells, 68, `${scenario}: cells measured`);
       cells += f.cells;
       stars += f.stars;
       lines += f.lines;

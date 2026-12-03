@@ -154,7 +154,7 @@ MUTANTS = [
     mut("kid-step-minutes-added", F_RECIPES, "${g.fieldCellsToKid * g.fieldCellMinutes} awake minutes", "${g.fieldCellsToKid + g.fieldCellMinutes} awake minutes", R_WORDS, T_RECIPES),
     mut("kid-step-hours-of-the-baby", F_RECIPES, "After ${g.kidHours} hours the food with the most whole cells wins.", "After ${g.babyHours} hours the food with the most whole cells wins.", R_WORDS, T_RECIPES),
     mut("tie-servings-flipped", F_RECIPES, "(${g.servingsPerFoodCell + 1} servings against ${g.servingsPerFoodCell} is a tie)", "(${g.servingsPerFoodCell} servings against ${g.servingsPerFoodCell + 1} is a tie)", R_WORDS, T_RECIPES),
-    mut("tier-1-needs-fewer-cells", F_RECIPES, "${g.careCellsMax} hunger cells (a feeding", "${g.careCellsMax - 1} hunger cells (a feeding", R_WORDS, T_RECIPES),
+    mut("tier-1-needs-fewer-cells", F_RECIPES, "${after} ${g.careCellsMax} hunger cells (a feeding", "${after} ${g.careCellsMax - 1} hunger cells (a feeding", R_WORDS, T_RECIPES),
     mut("tier-1-without-the-star-line", F_RECIPES, '          "Add no mistake in the baby and kid stages for a Perfect star."\n', '          ""\n', R_WORDS, T_RECIPES),
     mut("tier-2-one-mistake-too-many", F_RECIPES, "${after} ${mistakes(g.tier2MaxMistakes)}, or no mistake", "${after} ${mistakes(g.tier2MaxMistakes + 1)}, or no mistake", R_WORDS, T_RECIPES),
     mut("tier-3-starts-a-mistake-early", F_RECIPES, "range(g.tier2MaxMistakes + 1, g.tier3MaxMistakes)", "range(g.tier2MaxMistakes, g.tier3MaxMistakes)", R_WORDS, T_RECIPES),
@@ -176,7 +176,7 @@ MUTANTS = [
 #    after the change gives the same answer for a tier 1 adult. The order is kept as documentation of the intent, not because the result depends on it.
 #  - the `typeof id === "string"` half of the loader's filter: `hasOwnProperty.call(forms, 7)` is already false, so a number never passes either way.
 EQUIVALENT = [
-    mut("judged-after-the-change", F_SIM, "  const perfect = isPerfectGrowUp(c, next); // judged before the stage counters are replaced\n  evolveTo(save, next, t);\n  if (perfect) awardPerfect(save, c, t);", "  evolveTo(save, next, t);\n  const perfect = isPerfectGrowUp(c, next);\n  if (perfect) awardPerfect(save, c, t);", P_EARNS),
+    mut("judged-after-the-change", F_SIM, "  const perfect = isPerfectGrowUp(c, next); // judged before the stage counters are replaced\n  const from = getForm(c.formId).name;\n  evolveTo(save, next, t);", "  const from = getForm(c.formId).name;\n  evolveTo(save, next, t);\n  const perfect = isPerfectGrowUp(c, next);", P_EARNS),
     mut("loader-does-not-test-for-a-string", F_STATE, 'typeof id === "string" && Object.prototype.hasOwnProperty.call(forms, id)', "Object.prototype.hasOwnProperty.call(forms, id)", P_KEEPS),
 ]
 

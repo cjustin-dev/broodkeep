@@ -286,7 +286,16 @@ async function savedGame(page) {
   throw new Error("the saved game kept changing for two seconds");
 }
 
-const seedOf = (scenario, mode) => JSON.parse(readFileSync(join(SAVES, `secret-${scenario}-${mode}.json`), "utf8"));
+// A saved game the run cannot read is the script's problem (exit 2, not a FAIL line): gen-saves-secret.sh was not run, or wrote another name.
+class ScriptError extends Error {}
+function seedOf(scenario, mode) {
+  const file = join(SAVES, `secret-${scenario}-${mode}.json`);
+  try {
+    return JSON.parse(readFileSync(file, "utf8"));
+  } catch (err) {
+    throw new ScriptError(`cannot read the saved game ${file}: ${err.message}`);
+  }
+}
 
 // Starts a game in the page's own origin: the saved game is written to IndexedDB from a stub page, then the app loads and finds it.
 async function openGame(env, scenario, mode, track) {
@@ -600,6 +609,7 @@ async function main() {
             const detail = await runCheck(id, { browser, base, mode, w, h, dpr });
             line = `PASS ${id} ${label} ${oneLine(detail)}`;
           } catch (err) {
+            if (err instanceof ScriptError) throw err;
             f++;
             line = `FAIL ${id} ${label} ${oneLine(err && err.message ? err.message : err)}`;
           }

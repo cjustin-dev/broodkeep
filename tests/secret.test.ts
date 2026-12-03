@@ -403,7 +403,7 @@ describe("saved games", () => {
     expect(back(tablet).counters.fieldMinutes).toEqual({});
   });
 
-  it("retires like any adult, and the gift colour is the commonest colour inside its drawing", () => {
+  it("retires like any adult, and the gift colour of each secret is its literal in the table below", () => {
     // Literals counted from the first drawing of each form in src/data/forms/secret.ts (pixels with no see-through neighbour, face letters left out): Mossmantle's cream stalk (392 pixels,
     // ahead of the 329 of its green cap), Pearlbell's body (575), Dawnquill's body (491).
     const colours: Record<string, string> = { mossmantle: "#e8dcc0", pearlbell: "#3c8d9c", dawnquill: "#f6d4b8" };
@@ -414,8 +414,9 @@ describe("saved games", () => {
     }
   });
 
-  it("loads a young as the build before shells saved it (its field minutes {}: every evolve resets the counters and main counted a baby's minutes only), and it earns shells from then on", () => {
-    // No migration is needed: the saved shape is the same. (A creature saved with no fieldMinutes key at all is not a shape any build wrote: makeCreature and every evolve set it.)
+  it("loads a young whose saved field minutes are {}, and it counts field minutes from then on", () => {
+    // No migration is needed: the saved shape is the same. Every evolve resets the counters (sim.ts freshCounters) and origin/main counted a baby's minutes only, so a young saved by main has {}.
+    // (A creature saved with no fieldMinutes key at all is not a shape any build wrote: makeCreature and every evolve set it.)
     const raw = JSON.parse(JSON.stringify(aliveSave("sporeling", t0)));
     expect(raw.creature.counters.fieldMinutes).toEqual({});
     const loaded = migrateSave(raw)!;
