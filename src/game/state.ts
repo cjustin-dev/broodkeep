@@ -32,7 +32,7 @@ export interface Stats {
 // Counters for the current stage. They reset at each evolution and decide the next form (game/growth.ts):
 // field minutes pick the kid, servings pick the young, and cells and care mistakes pick the adult.
 export interface Counters {
-  fieldMinutes: Partial<Record<FieldId, number>>; // awake minutes spent in each field (the baby stage)
+  fieldMinutes: Partial<Record<FieldId, number>>; // awake minutes spent in each field (the baby stage, and the young stage: its shells)
   servings: Partial<Record<FoodId, number>>; // meals eaten, by food (the kid stage)
   hungerCells: number; // feedings that filled the creature up, at most tuning.growth.careCellsMax (the young stage)
   happyCells: number; // times happiness reached 100, at most the same (the young stage)
@@ -79,7 +79,7 @@ export interface Legacy {
 export interface Creature {
   formId: string;
   eggPattern: EggPattern; // the egg it hatched from: it names the field a baby grows toward if never taken to one
-  place: Place; // at home, or in one of the fields (the picture behind it, and where a baby's field minutes count)
+  place: Place; // at home, or in one of the fields (the picture behind it, and where a baby's or a young's field minutes count)
   bornAt: number;
   stageStartedAt: number;
   stats: Stats;

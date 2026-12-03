@@ -13,7 +13,7 @@ import { retireCreature } from "../game/actions";
 import { isAdultMode } from "../game/hud";
 import { legacyOf, legacyText, waitingLife } from "../game/legacy";
 import { perfectText } from "../game/perfect";
-import { cardText, cellLabel, nextText, nextToFind, recipeOf } from "../game/recipes";
+import { cardText, cellLabel, nextText, nextToFind, recipeOf, secretHidden } from "../game/recipes";
 import { formName, formOf, lifeDates, retireStatus, retireText } from "../game/retire";
 import type { Game } from "./game";
 import { Icon, Pic } from "./Icon";
@@ -54,7 +54,8 @@ function AdultCell({ id, found, perfect, open, onToggle }: { id: string; found: 
 function RecipeCard({ id, found, perfect, raised, onClose }: { id: string; found: boolean; perfect: boolean; raised: ReadonlySet<string>; onClose: () => void }) {
   const form = getForm(id);
   const sprite = faceSprite(form, "open");
-  const recipe = recipeOf(id);
+  const hidden = secretHidden(id, raised);
+  const recipe = hidden ? null : recipeOf(id);
   const name = found ? form.name : cardText.notRaised;
   return (
     <div class="book-card" id={cardId(id)} role="group" aria-label={name}>
@@ -73,6 +74,7 @@ function RecipeCard({ id, found, perfect, raised, onClose }: { id: string; found
           )}
         </div>
       </div>
+      {hidden && <p class="hint">{cardText.secretHidden}</p>}
       {recipe && (
         <ol class="book-steps">
           {recipe.steps.map((step) => (

@@ -13,6 +13,7 @@ export interface FieldPlan {
   young: Partial<Record<FoodId, string>>; // the young that follows each of those foods
   youngOther: string; // the fourth young: pellets only, the treat, a tie, or no field food at all
   adults: Record<string, [string, string, string, string]>; // by young id: tiers 1, 2, 3 and 4
+  secret: string; // the secret adult: grown from `youngOther` with tier 1 care and shells from both other fields (docs/adult-a5-plan.md)
 }
 
 export interface Field {
@@ -36,6 +37,7 @@ export const fields: Record<FieldId, Field> = {
         frillet: ["sunfrill", "plateback", "bogviper", "slugwyrm"],
         sporeling: ["hollowbloom", "potterling", "needlecap", "mossheap"],
       },
+      secret: "mossmantle",
     },
   },
   water: {
@@ -52,6 +54,7 @@ export const fields: Record<FieldId, Field> = {
         scuttlet: ["rampclaw", "shellsnug", "chipclaw", "softshell"],
         bellet: ["stormbell", "inkpot", "spinewad", "droopstar"],
       },
+      secret: "pearlbell",
     },
   },
   sky: {
@@ -68,6 +71,7 @@ export const fields: Record<FieldId, Field> = {
         nectlet: ["paleveil", "honeyfuzz", "spitewing", "tatterwing"],
         wisplet: ["galecrown", "softnimbus", "smogrump", "fogsag"],
       },
+      secret: "dawnquill",
     },
   },
 };
@@ -84,12 +88,16 @@ export function planOf(id: FieldId): FieldPlan {
   return plan;
 }
 
-// Which field a form belongs to (its kid, its young, or one of its adults), or null for the baby and unknown ids.
+// Which field a form belongs to (its kid, its young, one of its adults, or its secret), or null for the baby and unknown ids.
 export function fieldOfForm(formId: string): FieldId | null {
   for (const id of openFieldIds) {
     const plan = planOf(id);
     const young = [...Object.values(plan.young), plan.youngOther];
-    if (plan.kid === formId || young.includes(formId) || Object.values(plan.adults).some((tiers) => tiers.includes(formId))) return id;
+    if (plan.kid === formId || young.includes(formId) || plan.secret === formId || Object.values(plan.adults).some((tiers) => tiers.includes(formId))) return id;
   }
   return null;
 }
+
+// The secret adults, one per open field (in the order of the fields), and whether a form is one of them.
+export const secretIds: string[] = openFieldIds.map((id) => planOf(id).secret);
+export const isSecret = (formId: string): boolean => secretIds.includes(formId);

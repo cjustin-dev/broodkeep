@@ -5,7 +5,7 @@
 
 import { bookIds, lineageOf } from "../data/book";
 import { eggField, eggPatterns } from "../data/eggs";
-import { fieldOfForm, fields, planOf } from "../data/fields";
+import { fieldOfForm, fields, isSecret, openFieldIds, planOf } from "../data/fields";
 import { foods } from "../data/foods";
 import { specialId } from "../data/special";
 import { tuning } from "../data/tuning";
@@ -61,6 +61,10 @@ export const recipeText = {
         return `${after} ${g.tier3MaxMistakes + 1} or more mistakes.`;
     }
   },
+  // The secret adult's step: the care of tier 1 and the shells (cells in each of the two other fields, counted in the young stage). Names fields, never a creature.
+  secret: (others: string[]): string =>
+    `Young: after ${g.youngHours} hours, with ${g.careCellsMax} hunger cells (a feeding that fills it up), ${g.careCellsMax} happy cells (happiness reaching full) and no mistakes, ` +
+    `and at least ${g.shellCells} cells (${g.shellCells * g.fieldCellMinutes} awake minutes) in each of the ${others.join(" and the ")}.`,
   special: `Leave a baby or a kid with no care for ${g.neglectHours} awake hours. Sleep and time away on a job do not count. ${careWords}`,
   note: `Keep caring as you go: a baby or a kid with no care for ${g.neglectHours} awake hours becomes the special form instead. ${careWords}`,
 };
@@ -83,6 +87,7 @@ function stepText(formId: string, stage: RecipeStage): string | null {
     const food = (Object.keys(plan.young) as FoodId[]).find((f) => plan.young[f] === formId);
     return food ? recipeText.young(foods[food].name) : recipeText.youngOther();
   }
+  if (isSecret(formId)) return recipeText.secret(openFieldIds.filter((id) => id !== field).map((id) => fields[id].name));
   const tier = adultTier(formId);
   return tier ? recipeText.adult(tier) : null;
 }
@@ -113,6 +118,7 @@ export function describeForm(formId: string): string {
   const field = fieldOfForm(formId);
   const place = field ? ` in the ${fields[field].name}` : "";
   if (stage === "adult") {
+    if (isSecret(formId)) return `a secret adult${place}`;
     const tier = adultTier(formId);
     return `${tier ? `a tier ${tier} adult` : "an adult"}${place}`;
   }
@@ -151,7 +157,13 @@ export const cardText = {
   done: "Done",
   close: "Close",
   hidden: "???",
+  secretHidden: "A secret form. It grows from a creature you have not raised yet.",
 };
+
+// A secret whose parent (the field's fourth young) is not raised, and which is not raised itself: its card says only that it is a secret. Anything else is false.
+export function secretHidden(formId: string, found: ReadonlySet<string>): boolean {
+  return isSecret(formId) && !found.has(formId) && !found.has(lineageOf(formId).at(-2) as string);
+}
 
 // What a cell says to a screen reader: it starts with the word the cell shows, and for a creature that is not raised it never holds the creature's name.
 export function cellLabel(found: boolean, name: string, perfect: boolean): string {

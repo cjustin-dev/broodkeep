@@ -9,7 +9,7 @@ import { specialId } from "../data/special";
 import { tuning } from "../data/tuning";
 import { statChangePerMinute } from "./care";
 import { servingsPerMeal } from "./dishes";
-import { adultTier, canBecomeSpecial, fieldCells, foodCells, leadingForm, nextForm, stageHours, tierOf } from "./growth";
+import { adultTier, canBecomeSpecial, fieldCells, foodCells, hasShells, isOddYoung, leadingForm, nextForm, shellFields, stageHours, tierOf } from "./growth";
 import type { Tier } from "./growth";
 import { callText, clockText, formatHm } from "./hud";
 import { hungerGrace } from "./perks";
@@ -145,8 +145,8 @@ function rowsOf(c: Creature, leader: string | null, owned: Owned): Row[] {
         maxTaps: 20,
       }));
     }
-    case "young":
-      return [
+    case "young": {
+      const rows: Row[] = [
         {
           id: "hunger",
           input: { kind: "hunger" },
@@ -184,6 +184,26 @@ function rowsOf(c: Creature, leader: string | null, owned: Owned): Row[] {
           maxTaps: Math.max(0, g.tier3MaxMistakes + 1 - c.counters.careMistakes),
         },
       ];
+      // A field's fourth young can grow into the secret: its shells are the cells in the other two fields (one row each, up to the cells the secret needs).
+      if (isOddYoung(c)) {
+        const secret = planOf(fieldOfForm(c.formId)!).secret;
+        for (const id of shellFields(c)) {
+          rows.push({
+            id: `shell:${id}`,
+            input: { kind: "field", field: id },
+            label: `${fields[id].name} shells`,
+            value: Math.min(g.shellCells, fieldCells(c, id)),
+            pips: g.shellCells,
+            note: `${(c.counters.fieldMinutes[id] ?? 0) % g.fieldCellMinutes} of ${g.fieldCellMinutes} awake minutes toward the next cell. The secret needs ${g.shellCells} here`,
+            leads: leader === secret,
+            unit: "minutes",
+            perTap: g.fieldCellMinutes,
+            maxTaps: Math.max(0, g.shellCells - fieldCells(c, id)),
+          });
+        }
+      }
+      return rows;
+    }
     default:
       return [];
   }
@@ -251,6 +271,13 @@ function bestTier(c: Creature): Tier {
 // needs happiness to fall under 100 and come back, and it only falls on a step: at most one cell per step, and one right now.
 const mostHappyCells = (left: number): number => left + 1;
 
+// An odd young that can still reach tier 1 and has not the shells yet, but could earn them in the awake minutes left (the minutes of the two fields add up: it is in one place at a time).
+function canStillGainShells(c: Creature, left: number): boolean {
+  if (!isOddYoung(c) || hasShells(c) || bestTier(c) !== 1) return false;
+  const need = shellFields(c).reduce((sum, id) => sum + Math.max(0, g.shellCells * g.fieldCellMinutes - (c.counters.fieldMinutes[id] ?? 0)), 0);
+  return need <= left;
+}
+
 // True only when nothing the player can still do changes the leader. Anything that is not proved is "still open".
 function isLocked(c: Creature, left: number, owned: Owned): boolean {
   if (canGoSpecial(c, left)) return false;
@@ -277,6 +304,7 @@ function isLocked(c: Creature, left: number, owned: Owned): boolean {
       return now.filter((cells) => cells === top).length === 1 && most.every((cells, i) => now[i] === top || cells < top);
     }
     case "young": {
+      if (canStillGainShells(c, left)) return false;
       const worst = tierOf(withAdded(c, { mistakes: mostMistakes(c, left) }));
       return bestTier(c) === worst;
     }
@@ -395,6 +423,9 @@ function ruleOf(c: Creature): string[] {
         `After ${g.youngHours} hours its care gives the adult.`,
         `Tier 1 needs ${g.careCellsMax} hunger cells, ${g.careCellsMax} happy cells and no mistakes. Tier 2 allows up to ${g.tier2MaxMistakes}, tier 3 up to ${g.tier3MaxMistakes}, tier 4 more.`,
         "Mistakes and cells count from the start of this stage. Mistakes never go down.",
+        ...(isOddYoung(c)
+          ? [`With tier 1 care and ${g.shellCells} cells (${g.shellCells * g.fieldCellMinutes} awake minutes) in each of the other fields during this stage, it grows into the field's secret adult instead of tier 1.`]
+          : []),
       ];
     case "adult":
       return ["Growth is complete."];
@@ -440,7 +471,7 @@ export function forecast(c: Creature, nowMs: number, simulatedMs = nowMs, owned:
               ? `Still open. Up to ${formatHm(timer!.leftMinutes)} left, and a field with ${g.fieldCellsToKid} cells ends it sooner.`
               : stage === "kid"
                 ? `Still open. ${formatHm(timer!.leftMinutes)} left, and every meal can still count.`
-                : `Still open. ${formatHm(timer!.leftMinutes)} left, and cells and mistakes can still change the tier.`,
+                : `Still open. ${formatHm(timer!.leftMinutes)} left, and cells${isOddYoung(c) ? ", shells" : ""} and mistakes can still change the ${isOddYoung(c) ? "outcome" : "tier"}.`,
         };
 
   if (stage === "baby" || stage === "kid") {
@@ -513,7 +544,7 @@ function tierRivals(c: Creature, f: Forecast, left: number): Rival[] {
   const out: Rival[] = [];
   const k = c.counters;
   if (tier > 1) {
-    const better = adults[tier - 2]!;
+    const better = tier === 2 && hasShells(c) ? planOf(field).secret : adults[tier - 2]!; // (an odd young with its shells gets the secret for tier 1)
     const reachable = bestTier(c) < tier;
     const needHunger = g.careCellsMax - k.hungerCells;
     const needHappy = g.careCellsMax - k.happyCells;

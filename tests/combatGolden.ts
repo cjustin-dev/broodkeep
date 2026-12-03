@@ -3,6 +3,7 @@
 // on the engine as it was on origin/main 6408759, before A4.3 changed a line of it. A new line in the fixture is a decision, not a refresh.
 // The wild creature is drawn from the forms of the player's stage (fight.ts), so the fixture also records that roster: if the roster changes the
 // starts and payouts change with it, and the roster test says so first.
+import { isSecret } from "../src/data/fields";
 import { forms } from "../src/data/forms";
 import { specialId } from "../src/data/special";
 import { endFight, startFight } from "../src/game/actions";
@@ -25,7 +26,7 @@ const stable = (x: unknown): string => JSON.stringify(x, (_k, v: unknown) => (v 
 
 // The forms a wild creature can be drawn from at each stage (what beginFight picks from).
 export function goldenRoster(): Record<string, string[]> {
-  return Object.fromEntries(STAGES.map((stage) => [stage, Object.values(forms).filter((f) => f.stage === stage && f.id !== specialId).map((f) => f.id)]));
+  return Object.fromEntries(STAGES.map((stage) => [stage, Object.values(forms).filter((f) => f.stage === stage && f.id !== specialId && !isSecret(f.id)).map((f) => f.id)]));
 }
 
 // One round as text: who (m or f) did what for how much (! a crit, K the blow that ended the fight), both HP, both meters and the random state after it.

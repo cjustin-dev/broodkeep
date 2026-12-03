@@ -176,7 +176,7 @@ describe("every form, every look (edges 6, 7)", () => {
         }
       }
     }
-    expect(pictures).toBe(65 * 13 * 2 * 4);
+    expect(pictures).toBe(68 * 13 * 2 * 4);
   });
 });
 

@@ -122,8 +122,8 @@ describe("the growth tree", () => {
         const all = Object.values(plan.adults).flat();
         expect(new Set(all).size).toBe(all.length);
         const inField = Object.values(forms).filter((f) => f.stage !== "baby" && fieldOfForm(f.id) === id).map((f) => f.id);
-        expect(inField.sort()).toEqual([plan.kid, ...Object.values(plan.young), plan.youngOther, ...all].sort());
-        expect(inField).toHaveLength(1 + 4 + 16);
+        expect(inField.sort()).toEqual([plan.kid, ...Object.values(plan.young), plan.youngOther, ...all, plan.secret].sort());
+        expect(inField).toHaveLength(1 + 4 + 16 + 1); // the kid, four young, sixteen adults and the field's secret
       });
 
       it("has three foods of its own that exist, each leading to its own young", () => {

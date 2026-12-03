@@ -1,5 +1,5 @@
 // Shared helpers for the tests.
-import { fields } from "../src/data/fields";
+import { fields, isSecret } from "../src/data/fields";
 import { forms } from "../src/data/forms";
 import { specialId } from "../src/data/special";
 import { forceHatch } from "../src/game/dev";
@@ -25,8 +25,8 @@ export function withLockedField<T>(id: FieldId, check: () => T): T {
   }
 }
 
-// The id of a form of the given stage (never the special one, which is a kid by stage that never grows).
-export const stageForm = (stage: string): string => Object.values(forms).find((f) => f.stage === stage && f.id !== specialId)!.id;
+// The id of a form of the given stage (never the special one, which is a kid by stage that never grows, and never a secret).
+export const stageForm = (stage: string): string => Object.values(forms).find((f) => f.stage === stage && f.id !== specialId && !isSecret(f.id))!.id;
 
 // A save with a creature that just hatched.
 export function aliveSave(formId = "blip", t = at(8), seed = 1234): Save {

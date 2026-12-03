@@ -4,6 +4,7 @@
 // up the same stretch of time gives the identical result.
 
 import { eggPatterns, hatchTable } from "../data/eggs";
+import { fieldOfForm, fields, isSecret, openFieldIds } from "../data/fields";
 import { getForm } from "../data/forms";
 import { tuning } from "../data/tuning";
 import { discover } from "./book";
@@ -137,5 +138,10 @@ export function evolveTo(save: Save, formId: string, t: number): void {
   delete c.rung;
   if (hpShare !== null) c.hp = Math.min(maxHp(c), Math.round(hpShare * maxHp(c)));
   logEvent(save, t, `${from} evolved into ${getForm(formId).name}`);
+  if (isSecret(formId)) {
+    // How a secret is found, in one line (the Book's record of it, next to its recipe): tier 1 care and the shells of the two other fields.
+    const others = openFieldIds.filter((id) => id !== fieldOfForm(formId)).map((id) => fields[id].name);
+    logEvent(save, t, `${getForm(formId).name} grew up in secret from ${from}: tier 1 care and shells from the ${others.join(" and the ")}`);
+  }
   discover(save, c.formId, t);
 }
