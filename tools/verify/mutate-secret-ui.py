@@ -516,7 +516,7 @@ def run(args):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Mutation runner for the Legacy screen checks (A4.5).")
+    ap = argparse.ArgumentParser(description="Mutation runner for the secret adults' screen checks (A5).")
     ap.add_argument("--check-targets", action="store_true",
                     help="only verify that each old text occurs exactly once in the copy, and print the table")
     ap.add_argument("--only", help="run only these mutants (ids, comma separated), with the clean baseline on the check ids they name: for a by-hand look; not a counted run")

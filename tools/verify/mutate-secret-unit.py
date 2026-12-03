@@ -61,7 +61,7 @@ def mut(id, file, old, new, expect, test=T_SEC, also=()):
 D_PLAN = "has one secret for each field, from the field's fourth young, and the plan says so"
 D_TIER = "calls a secret tier 1, so the star and the Forecast tier work, and no ordinary adult is changed"
 D_FOODS = "gives a secret the foods of its own field (it is of that field)"
-S_CELL = "counts 15 awake minutes in a field as a cell, for a young (29 minutes is one cell, 30 is two)"
+S_CELL = "counts 15 awake minutes in a field as a cell, for a young (29 minutes is one cell, 30 is two, 44 is two, 45 is three)"
 S_NONE = "counts nothing at home, asleep, or away on a job; and nothing for a kid or an adult"
 S_CATCHUP = "keeps counting while the app is closed: a 60 minute catch-up in the Water is 4 cells"
 S_MOVES = "adds up the minutes of a young that moves between the fields, each field on its own"
@@ -77,7 +77,7 @@ B_LINE = "gives a secret the line [baby, kid, the field's fourth young, itself]"
 B_HINT = "hints at a secret only once the young it grows from is raised"
 B_RECIPE = "writes the recipe in four steps whose last names the other two fields and no creature"
 B_DESCRIBE = "describes a secret by its field and never by a tier"
-B_CARD = "keeps a secret's card to one line until the young it grows from is raised, and the recipe after"
+B_CARD = "keeps a secret's card to one line until the young it grows from is raised"
 B_NEXT = "points at the first secret when all 65 ordinary creatures are raised"
 F_WILD = "never meet a secret as the wild creature, in 300 seeded adult fights"
 FC_ROWS = "shows a shell row for each other field on a field's fourth young, and on no other creature"
@@ -85,7 +85,7 @@ FC_CLAMP = "stops a shell row at the cells the secret needs: 45 minutes is 2 of 
 FC_WHATIF = "previews the secret when the taps give both shells, and keeps the ordinary adult for one"
 FC_LOCKED = "is not locked while the shells can still be earned in the awake minutes left, and locked when they cannot"
 FC_RULES = "says in the rules what an odd young can become, and the Still open line names the shells"
-FC_RIVAL = "offers a tier 1 rival of the secret to an odd young at tier 2 that has its shells"
+FC_RIVAL = "offers the secret, labelled Secret, as the rival of an odd young at tier 2 that has its shells"
 V_KEEPS = "loads a creature that is a secret, and keeps its Book entry and its star"
 V_HOSTILE = "reads a hand-edited count (a string, a negative, null, NaN) without a crash, and only ever names a form of the plan"
 V_SAVED = "keeps a young's shell minutes in the saved game, and a copy left at home earns none"
@@ -146,7 +146,9 @@ MUTANTS = [
     mut("row-taps-unclamped", F_FC, "maxTaps: Math.max(0, g.shellCells - fieldCells(c, id)),", "maxTaps: g.shellCells,", FC_CLAMP),
     mut("row-per-tap-1", F_FC, "perTap: g.fieldCellMinutes,\n            maxTaps: Math.max(0, g.shellCells", "perTap: 1,\n            maxTaps: Math.max(0, g.shellCells", FC_WHATIF),
     mut("row-leads-never", F_FC, "leads: leader === secret,", "leads: false,", FC_WHATIF),
-    mut("rival-ordinary-for-secret", F_FC, "const better = tier === 2 && hasShells(c) ? planOf(field).secret : adults[tier - 2]!;", "const better = adults[tier - 2]!;", FC_RIVAL),
+    mut("rival-ordinary-for-secret", F_FC, "const better = secretNext ? planOf(field).secret : adults[tier - 2]!;", "const better = adults[tier - 2]!;", FC_RIVAL),
+    mut("rival-labelled-tier-for-secret", F_FC, 'const label = secretNext ? "Secret" : `Tier ${tier - 1}`;', "const label = `Tier ${tier - 1}`;", FC_RIVAL),
+    mut("rival-secret-without-shells", F_FC, "const secretNext = tier === 2 && hasShells(c);", "const secretNext = tier === 2;", FC_RIVAL),
     mut("locked-without-shell-bound", F_FC, "      if (canStillGainShells(c, left)) return false;\n", "", FC_LOCKED),
     mut("locked-needs-no-minutes", F_FC, "return need <= left;", "return true;", FC_LOCKED),
     mut("rule-line-missing", F_FC, "        ...(isOddYoung(c)\n          ? [", "        ...(false\n          ? [", FC_RULES),

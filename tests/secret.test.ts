@@ -346,7 +346,7 @@ describe("the Forecast", () => {
     expect(forecast(young("cragpup", {}), now).confidence!.text).toContain("cells and mistakes can still change the tier");
   });
 
-  it("offers a tier 1 rival of the secret to an odd young at tier 2 that has its shells", () => {
+  it("offers the secret, labelled Secret, as the rival of an odd young at tier 2 that has its shells", () => {
     const withShells = forecast(young("sporeling", { water: 30, sky: 30 }, { hunger: 4 }), now).rivals;
     expect(withShells.map((r) => [r.label, r.becomes]), "the tier 1 rival is the secret, and it is not called tier 1").toEqual([["Secret", "mossmantle"], ["Tier 3", "needlecap"]]);
     expect(withShells[0]!.text.startsWith("Secret (Mossmantle): ")).toBe(true);
