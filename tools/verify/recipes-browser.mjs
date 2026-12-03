@@ -923,12 +923,12 @@ const checks = {
       await bottom.page.evaluate(() => (document.querySelector(".panel").scrollTop = document.querySelector(".panel").scrollHeight));
       await tapCell(bottom.page, title, n);
       const last = await bottom.page.evaluate(cardFit);
-      if (last.problems.length > 0) throw new Error(`the card of ${title} cell ${n} (a row at or near the end of the panel; the Secret page is the last page): ${last.problems.join("; ")}`);
+      if (last.problems.length > 0) throw new Error(`the card of ${title} cell ${n} (the panel was scrolled to its end first; the Secret page is the last page, so only its cell is on the last row): ${last.problems.join("; ")}`);
       cards += 1;
       lines += last.lines;
     }
     if (lines === 0 || elements === 0) throw new Error("nothing was measured");
-    return `${cards} cards: under their own row, ${lines} text lines inside their boxes, no element of the panel past the window, Close at least 44 px, Done marks inside their steps, and the card's top on screen (the rows at the end of the panel too)`;
+    return `${cards} cards: under their own row, ${lines} text lines inside their boxes, no element of the panel past the window, Close at least 44 px, Done marks inside their steps, and the card's top on screen (each of the last cells tapped after the panel was scrolled to its end, the Secret page's cell on the last row included)`;
   },
 
   // Opening a card by a finger (docs/adult-a4-plan.md 14.3 item 11): the same measures as layout-cards, in a window that has touch, with real taps. The shop's list once passed with a mouse and
@@ -1030,12 +1030,12 @@ const checks = {
       cellTaps += 1;
       end += 1;
       const last = await page.evaluate(cardFit);
-      if (last.problems.length > 0) throw new Error(`the card of ${title} cell ${n} by a finger (a row at or near the end of the panel; the Secret page is the last page): ${last.problems.join("; ")}`);
+      if (last.problems.length > 0) throw new Error(`the card of ${title} cell ${n} by a finger (the panel was scrolled to its end first; the Secret page is the last page, so only its cell is on the last row): ${last.problems.join("; ")}`);
       cards += 1;
       lines += last.lines;
     }
     if (endDrags === 0) throw new Error("the control drag already took the panel to its end, so no finger drag was needed to get there");
-    return `a finger drag moved the panel ${Math.round(moved)} px (control); ${fingers} finger steps each sent exactly one touchstart; ${cards} cards opened by ${cellTaps} real cell taps; of the cards measured for it, ${inView} were wholly in view before the tap and did not move the panel and ${needed} were not wholly in view before it and are in the window after it (the window needs at least one of them when it is 640 px high or less); ${end} at the end of the panel (${endDrags} finger drags took it there) brought into the window, ${lines} lines measured`;
+    return `a finger drag moved the panel ${Math.round(moved)} px (control); ${fingers} finger steps each sent exactly one touchstart; ${cards} cards opened by ${cellTaps} real cell taps; of the cards measured for it, ${inView} were wholly in view before the tap and did not move the panel and ${needed} were not wholly in view before it and are in the window after it (the window needs at least one of them when it is 640 px high or less); ${end} tapped after the panel was scrolled to its end (${endDrags} finger drags took it there, the last one on the last row) brought into the window, ${lines} lines measured`;
   },
 
   "layout-forecast": async (open) => {
