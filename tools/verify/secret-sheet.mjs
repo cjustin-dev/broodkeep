@@ -2,7 +2,7 @@
 //   - the room picture of each secret plain, in two gift colours, in gold and under the Stone Crown (look-<secret>-<variant>.png);
 //   - the Book's Secret page in Adult Mode (nothing known, the parent raised, raised) and in Kid Mode (book-<scenario>-<mode>.png);
 //   - the Growth Forecast of a Sporeling with no shell, one field, both fields and more than the cells it needs, and of a young that is not the fourth one (forecast-<scenario>.png);
-//   - a Sporeling growing up into Mossmantle, a frame every minute of the fake clock (grow-<n>.png).
+//   - a Sporeling growing up into Mossmantle: 7 frames (grow-0.png to grow-6.png), at the fake clock's T, T + 2 and T + 4 minutes, then 0.4, 0.8, 1.2 and 2.4 seconds later in real time.
 // Run: node secret-sheet.mjs --base http://127.0.0.1:4179 [--out DIR]   (the saves come from gen-saves-secret.sh; run-secret.sh --sheet does both and the montage)
 import { readFileSync, mkdirSync } from "node:fs";
 import { createRequire } from "node:module";

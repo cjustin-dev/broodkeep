@@ -55,7 +55,7 @@ export function menuOf(c: Creature): FoodId[] {
 
 // ---- counting (the callers are the simulation and the actions) ----
 
-// One awake minute of a baby or a young in a field (a baby's decide its kid; a young's are its shells, see `earnsSecret`). Away on a job, asleep, at home and every other stage count nothing.
+// One awake minute of a baby or a young in a field (a baby's decide its kid; a young's are its shells, see `hasShells`). Away on a job, asleep, at home and every other stage count nothing.
 export function countFieldMinute(c: Creature): void {
   if (c.place === "home" || c.sleep !== null || c.job) return;
   const stage = getForm(c.formId).stage;

@@ -547,15 +547,17 @@ function tierRivals(c: Creature, f: Forecast, left: number): Rival[] {
   const out: Rival[] = [];
   const k = c.counters;
   if (tier > 1) {
-    const better = tier === 2 && hasShells(c) ? planOf(field).secret : adults[tier - 2]!; // (an odd young with its shells gets the secret for tier 1)
+    const secretNext = tier === 2 && hasShells(c); // an odd young with its shells gets the secret, not the tier 1 adult, for tier 1 care
+    const better = secretNext ? planOf(field).secret : adults[tier - 2]!;
+    const label = secretNext ? "Secret" : `Tier ${tier - 1}`;
     const reachable = bestTier(c) < tier;
     const needHunger = g.careCellsMax - k.hungerCells;
     const needHappy = g.careCellsMax - k.happyCells;
     const inTime = needHunger <= mostMeals(c, left) && needHappy <= mostHappyCells(left);
     const text = !reachable
-      ? `Tier ${tier - 1} (${name(better)}): out of reach in this stage, it has made ${plural(k.careMistakes, "mistake")}.`
-      : `Tier ${tier - 1} (${name(better)}): ${plural(needHunger, "more hunger cell")} and ${plural(needHappy, "more happy cell")}, with no mistakes${inTime ? "" : ". That is more than the time left allows"}.`;
-    out.push({ label: `Tier ${tier - 1}`, becomes: better, amount: reachable ? needHunger + needHappy : null, unit: "cells", enough: reachable && inTime, text });
+      ? `${label} (${name(better)}): out of reach in this stage, it has made ${plural(k.careMistakes, "mistake")}.`
+      : `${label} (${name(better)}): ${plural(needHunger, "more hunger cell")} and ${plural(needHappy, "more happy cell")}, with no mistakes${inTime ? "" : ". That is more than the time left allows"}.`;
+    out.push({ label, becomes: better, amount: reachable ? needHunger + needHappy : null, unit: "cells", enough: reachable && inTime, text });
   }
   if (tier < 4) {
     const worse = adults[tier as 1 | 2 | 3];

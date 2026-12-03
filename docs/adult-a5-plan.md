@@ -30,7 +30,7 @@ Then, at the end of the young stage (48 hours), it grows into the secret adult o
 - The Forecast (Adult Mode) shows, for a young that is an odd young, two rows with the other two fields and their cells out of 2 (a row's value stops at 2, its pips are 2 and it takes at most the taps that reach 2), under the heading "Care and shells", and the leader becomes the secret when the three conditions hold now. The rows reuse the existing "field" what-if input. The tier 2 rival "Tier 1" (`tierRivals`) names the secret when the young already has both shells.
 - The evolve scene, the Book star, the retire card and the legacy gift work for any adult form (A4.5, `formColour` reads the drawing).
 - A secret adult that was raised with no mistake in the baby and kid stages too earns the Perfect star (it is tier 1 care by definition): `adultTier` (growth.ts:37) returns 1 for a secret, so `isPerfectGrowUp` (perfect.ts:37) works unchanged. The Forecast's data tier (forecast.ts:449 after the edit) is 1 too, so the Forecast screen's lead line checks `isSecret` first and reads "Adult · secret", never "tier 1 of 4". `recipes.ts` (`stepText` :75, `describeForm` :109) check for a secret before they ask for the tier, so the words say "secret", never "tier 1".
-- When a secret is grown the log says how: "Mossmantle grew up in secret from Sporeling: tier 1 care and shells from the Water and the Sky" (sim.ts `evolveTo`, beside the existing "evolved into" line). The two fields are the other two by definition: `evolveTo` resets the counters before it logs, and a secret needs both, so the line reads no counter. The log is capped at 300 lines, so it is a note, not a record; the Book entry's way of showing how a secret is found (Spec 8 part 4, line 536) is its recipe card, and whether that is enough is question 9.
+- When a secret is grown the log says how: "Mossmantle grew up in secret from Sporeling: tier 1 care and shells from the Water and the Sky" (sim.ts `evolveIfReady`, written after `evolveTo` has logged the "evolved into" line; a form forced from the dev panel goes through `evolveTo` alone and earns no line). The two fields are the other two by definition: `evolveTo` resets the counters, and a secret needs both, so the line reads no counter. The log is capped at 300 lines, so it is a note, not a record; the Book entry's way of showing how a secret is found (Spec 8 part 4, line 536) is its recipe card, and whether that is enough is question 9.
 - A secret never appears as a wild opponent (fight.ts:44 already leaves the special out; the secrets join it).
 
 ## 3. What is true today (each fact grepped on 2026-12-02 on `adult-a5`, head 0f2a69a)
@@ -91,14 +91,14 @@ Then, at the end of the young stage (48 hours), it grows into the secret adult o
 17. Forecast `isLocked`: a tier 1 odd young with time left that can still reach both shell cells is not locked, and one that cannot is; the rule lines for an odd young say what the shells are (words only in Adult Mode, as the Forecast already is); the rows are headed "Care and shells" for an odd young and "Care" for another.
 18. A 60 minute catch-up in the Water, with the app closed, gives a young 4 cells there.
 19. The Book card: before the parent young is raised a secret's card holds only the one secret line (no field name, no food, no step, and no "Keep caring" note: the note belongs to the recipe, which is hidden); after, the recipe with its four steps and no creature name. A browser check reads the card text.
-20. The log line on a secret reads "X grew up in secret from Y: tier 1 care and shells from the A and the B" (the other two fields; it reads no counter, see section 2); the line for an ordinary adult is unchanged.
+20. The log line on a secret reads "X grew up in secret from Y: tier 1 care and shells from the A and the B" (the other two fields; it reads no counter, see section 2); the line for an ordinary adult is unchanged. It is written by `evolveIfReady` (real growth), so a secret forced from the dev panel logs only "evolved into".
 21. A save with a secret creature and one with the secret id in `book` and `perfect` load and keep them (the current loader); an unknown id still drops from `perfect`.
 22. tests/growth-fields.test.ts still passes with its mock (growth.ts reads the secret through `planOf(...).secret` and `fieldOfForm`).
 23. A passive device: the shell minutes are in the saved game (`counters.fieldMinutes`) and travel with the whole save, which the newest save wins. A device left open and idle keeps the creature where its copy last put it (at home, say) while the phone's copy earns the shells there, so after the same hour the phone's copy has the cells and the idle copy has none; a save made by a player on the idle device after the one in use takes the whole save back, shells included, the same rule as every counter (known-issues.md, "An older device can ..."). A save that only carries the clock forward does not count (sync.ts:207-208). Test: two copies of one young, one in the Water and one at home, after 30 minutes: the first keeps `{water: 30}` through the loader and the second `{}`.
 24. A shell row: its value stops at 2 (a third cell never reads "3 / 2"), its pips are 2, and it offers at most the taps that reach 2 (none at 2 cells).
 25. A young that moves between fields keeps each field's minutes on their own: 20 in the Water, 20 in the Sky, 10 in the Water, 10 in the Sky reads 20/0, 20/20, 30/20, 30/30 and only the last has both shells.
 26. A hand-edited count (a string, a negative, null, NaN, infinity) for a young's field minutes: no crash, and the form is always one of the game's forms (the secret is chosen from the plan, never from the save); a negative, null, NaN or text count is no shell. The loader does not coerce counters (it checks none; every counter is the player's own save), so a string that was saved reads as a number to the arithmetic that compares it and concatenates when a minute is added (YAGNI: the hand-edited save reaches only forms of the plan).
-27. `tierRivals`: an odd young at tier 2 with both shells is offered the secret as its tier 1 rival; without both shells, the ordinary tier 1 adult.
+27. `tierRivals`: an odd young at tier 2 with both shells is offered the secret as its rival, labelled "Secret" (not "Tier 1", which would describe a secret as a tier); without both shells, the ordinary tier 1 adult labelled "Tier 1".
 28. The dev panel shows two shell-minute inputs for an odd young (the other two fields), as it shows the field minutes of a baby. Typechecked; not tried in a browser (no verify script reaches the dev panel).
 
 ## 6. Mutation targets (each must fail its named test or check; the runners will hold the list)
@@ -169,3 +169,36 @@ The reviewer read the committed plan only (no game code existed at bafecfa), so 
 15. LOW, edges without a mutant: accepted. Section 6 holds mutants for edges 5, 18, 21 and 25 (new); edge 13 has a test and no mutant, with the reason. The creature-moved-between-fields edge is new (25) with a test.
 16. LOW, the banned-words test title: already 68 in the working tree; section 7 lists the title among the changed literals.
 17. LOW, hostile counts: accepted as an edge and a test (edge 26); the proposed coercion on load is declined (YAGNI, the loader reads no counter strictly and a hand-edited save reaches only forms of the plan).
+
+## 13. What the reviews of the code and the scripts changed (2026-12-02, cheap-model reviewers on commit d76ab36)
+
+Review 3 read the game code and tests against `0f2a69a`: 10 findings (0 high, 1 medium, 9 low); report text scratch-only in `a5/review-code-1.md`. Review 4 read the verification scripts and `tests/secret.test.ts`: 13 findings (0 high, 2 medium, 11 low); report text scratch-only in `a5/review-scripts-1.md`. Each was checked against the file before it was accepted.
+
+Review 3:
+
+1. MEDIUM, the rival list labelled the secret "Tier 1": accepted. The label is "Secret" (forecast.ts `tierRivals`), edge 27, unit test with both outcomes.
+2. LOW, a form forced from the dev panel wrote the "grew up in secret ... shells" line: accepted. The line moved from `evolveTo` to `evolveIfReady`; the forced-evolve test asserts no such line and no star.
+3. LOW, a comment named `earnsSecret`, which does not exist: accepted, now `hasShells`.
+4. LOW, perfect.ts comment "N of 65": accepted, now "N of <the Book's total>".
+5. LOW, the "29 is none" title: accepted (review 4 item 4 found it too).
+6. LOW, the "saved before shells counted" test: accepted in part. See review 4 item 2: the shape is the real old one, so the title now says why no migration is needed.
+7. LOW, the "huge count" title: accepted, retitled to what it asserts.
+8. LOW, an unused import: accepted, removed.
+9. LOW, the fight test's creature count included the secrets: accepted, filtered with `isSecret`.
+10. LOW, plausible: a tier 2 young with no shells yet gets an ordinary tier 1 rival that does not say the secret needs shells: declined. The lead line and the "Still open" line already say what a secret needs, and the rival names the adult that tier 1 care gives now; nothing is wrong in the brief's terms.
+
+Review 4:
+
+1. MEDIUM, the zero-run check covered every id on a full run narrowed by `--sizes` or `--modes`: accepted. It now covers only the ids named by `--only`.
+2. MEDIUM, the "saved before shells counted" test used a fresh save: accepted in part. Every evolve resets the counters (sim.ts `freshCounters`) and `main` counted a baby's minutes only (`origin/main` growth.ts:57-61), so a young saved by the old build has `fieldMinutes: {}`, which is what the test builds; the test now asserts that raw shape and its title says no migration is needed. A creature saved with no `fieldMinutes` key at all is a shape no build wrote (`migrateSave` reads no counter and `fieldCells` would throw on it, as it already does for a baby): not tested, not a defect of this slice.
+3. LOW, the passive-device title claimed a merge nothing ran: accepted, the parenthetical is cut. A real sync of two saves is not tried (sync.ts:207-208 is the rule; it is a known limit).
+4. LOW, the "29 is none" title and the missing 44 case: accepted, retitled, 44 gives 2 cells and 45 gives 3.
+5. LOW, the gift colour asserted only a hex shape: accepted. The expected literals were counted from the first drawings by a script that does not call `formColour`: Mossmantle `#e8dcc0` (the cream stalk, 392 pixels, ahead of the cap's 329), Pearlbell `#3c8d9c`, Dawnquill `#f6d4b8`.
+6. LOW, the title promised a recipe the test does not check: accepted, the phrase is cut (the recipe words are asserted in the test above it).
+7. LOW, `fit-book` measured only the first card in Adult Mode: accepted, all three cards.
+8. LOW, a missing Playwright exited 1: accepted, exit 2 with a message.
+9. LOW, the montage dropped the last frame and mislabelled the rest: accepted, it reads the 7 frames written and labels each with its clock time; the header is corrected.
+10. LOW, `run-secret.sh` returned 1 for a script error of the sheet: accepted, if/then.
+11. LOW, a generator comment had the stage the wrong way round: accepted, reworded.
+12. LOW, plausible, the 40 pixel floors were not derived: accepted. The floor stays 40 and its source is written next to it (329 pixels of C in Mossmantle's drawing, 106 of B in Hollowbloom's; the first run counted 8840 and 2610 canvas pixels at 360x640 ratio 2, scratch run).
+13. LOW, an unused import: accepted (the same as review 3 item 8).

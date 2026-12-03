@@ -13,7 +13,14 @@ import { join } from "node:path";
 
 // Playwright is not a dependency of the game. PLAYWRIGHT_FROM names a package.json next to a node_modules that has it.
 const require = createRequire(process.env.PLAYWRIGHT_FROM ?? join(homedir(), "homelab-dashboard", "package.json"));
-const { chromium } = require("playwright");
+let chromium;
+try {
+  ({ chromium } = require("playwright"));
+} catch (err) {
+  // Exit 1 means "a check failed" here, so a missing Playwright is a script error (2).
+  console.error(`script error: playwright not found (set PLAYWRIGHT_FROM to a package.json next to a node_modules that has it): ${err.message}`);
+  process.exit(2);
+}
 
 // Everything these scripts make (saves, screenshots, builds, copies) goes to VERIFY_OUT, never into the repo.
 const OUT = process.env.VERIFY_OUT ?? join(tmpdir(), "broodkeep-verify");
@@ -24,8 +31,12 @@ const T = 1795359600000;
 const MIN = 60_000;
 const CHECK_TIMEOUT_MS = 150_000;
 
-// Colours in the room picture, from the palettes in src/data/forms: Mossmantle's cap (letter C of land secret palette) and Hollowbloom's body (letter B of its palette).
+// Colours in the room picture, from the palettes in src/data/forms: Mossmantle's cap (letter C of its palette in forms/secret.ts) and Hollowbloom's body (letter B of its palette in forms/land.ts).
 const C = { mossCap: "#4f7a3a", hollowBody: "#3d8058" };
+// The least number of exact-colour pixels a drawn creature must show: a "was it drawn at all" floor, not a size check. Counted from the drawings (idle frame 0, 48 x 48 drawing pixels):
+// Mossmantle has 329 pixels of C, Hollowbloom 106 of B. The first run in the 360x640 ratio-2 window counted 8840 and 2610 canvas pixels (scratch run; each PASS line prints its own count).
+// A creature not drawn, or drawn in another palette, gives 0.
+const MIN_COLOUR_PIXELS = 40;
 
 const ONE = [[360, 640, 2]];
 const PHONES = [[320, 568, 1], [320, 568, 2], [360, 640, 1], [360, 640, 2], [390, 844, 1], [390, 844, 2]];
@@ -434,12 +445,13 @@ const checks = {
     await openForecast(page);
     f = await page.evaluate(forecastFacts);
     expectEq(shells(f).map((r) => [r[1], r[4]]), [["2 / 2", 0], ["2 / 2", 0]], "rows with 45 and 90 minutes");
-    // both fields but 4 hunger cells: tier 2, and the tier 1 rival is the secret
+    // both fields but 4 hunger cells: tier 2, and the rival above it is the secret, labelled Secret
     page = await open("odd-tier2");
     await openForecast(page);
     f = await page.evaluate(forecastFacts);
     expectEq([f.name, f.sub], ["Potterling", "Adult · tier 2 of 4"], "lead line, tier 2");
-    if (!f.rivals.some((r) => r.startsWith("Tier 1 (Mossmantle)"))) throw new Error(`no tier 1 rival naming the secret: ${JSON.stringify(f.rivals)}`);
+    if (!f.rivals.some((r) => r.startsWith("Secret (Mossmantle): "))) throw new Error(`no rival naming the secret as the secret: ${JSON.stringify(f.rivals)}`);
+    if (f.rivals.some((r) => r.startsWith("Tier 1 (Mossmantle)"))) throw new Error(`the secret is called tier 1: ${JSON.stringify(f.rivals)}`);
     // not the fourth young: "Care", no shell rows
     page = await open("plain-young");
     await openForecast(page);
@@ -472,7 +484,7 @@ const checks = {
     expectEq(lines.includes("Sporeling evolved into Mossmantle"), true, "the evolved line");
     expectEq(lines.includes("Mossmantle grew up in secret from Sporeling: tier 1 care and shells from the Water and the Sky"), true, `the secret line in ${JSON.stringify(lines.slice(-4))}`);
     const after = await page.evaluate(countColours, [C.mossCap]);
-    if (after[C.mossCap] < 40) throw new Error(`the room picture has ${after[C.mossCap]} cap pixels of ${C.mossCap}, want at least 40`);
+    if (after[C.mossCap] < MIN_COLOUR_PIXELS) throw new Error(`the room picture has ${after[C.mossCap]} cap pixels of ${C.mossCap}, want at least ${MIN_COLOUR_PIXELS}`);
     return `Mossmantle, star, log lines, ${after[C.mossCap]} cap pixels`;
   },
 
@@ -488,19 +500,23 @@ const checks = {
     expectEq(save.log.some((e) => /in secret/.test(e.text)), false, "a secret line");
     const px = await page.evaluate(countColours, [C.mossCap, C.hollowBody]);
     expectEq(px[C.mossCap], 0, "cap pixels of a secret");
-    if (px[C.hollowBody] < 40) throw new Error(`the room picture has ${px[C.hollowBody]} body pixels of ${C.hollowBody}, want at least 40`);
+    if (px[C.hollowBody] < MIN_COLOUR_PIXELS) throw new Error(`the room picture has ${px[C.hollowBody]} body pixels of ${C.hollowBody}, want at least ${MIN_COLOUR_PIXELS}`);
     return `Hollowbloom, ${px[C.hollowBody]} body pixels, no secret line`;
   },
 
-  // The Book's Secret page in every window: nothing past the width, every line inside its box, the row centred with cells as wide as in a row of four.
+  // The Book's Secret page in every window: nothing past the width, every line inside its box, the row centred with cells as wide as in a row of four. In Adult Mode each of the three
+  // cards is opened in turn and measured (Dawnquill's step names the longest pair of fields, "Land and the Water").
   "fit-book": async (open, env) => {
     const page = await open("book-parents");
     await openBook(page);
     await secretPage(page).scrollIntoViewIfNeeded();
-    if (env.mode === "adult") await secretButton(page, 0).click();
-    await page.waitForTimeout(300);
-    const problems = await page.evaluate(fitProblems, [env.w, "book"]);
-    if (problems.length > 0) throw new Error(problems.join("; "));
+    const cards = env.mode === "adult" ? [0, 1, 2] : [null];
+    for (const card of cards) {
+      if (card !== null) await secretButton(page, card).click();
+      await page.waitForTimeout(300);
+      const problems = await page.evaluate(fitProblems, [env.w, "book"]);
+      if (problems.length > 0) throw new Error(`${card === null ? "Kid page" : `card ${card}`}: ${problems.join("; ")}`);
+    }
     const m = await page.evaluate(secretRowMetrics);
     expectEq(m.count, 3, "cells in the row");
     if (Math.abs(m.cellWidth - m.refWidth) > 1) throw new Error(`a secret cell is ${m.cellWidth.toFixed(1)} wide, a cell of a row of four ${m.refWidth.toFixed(1)}`);
@@ -597,7 +613,8 @@ async function main() {
     await browser.close().catch(() => {});
   }
   console.log(`SUMMARY ${n} checks, ${f} failed`);
-  const neverRan = ids.filter((id) => ran[id] === 0);
+  // Only ids the caller named count: a full run narrowed by --sizes or --modes leaves some checks with no window, and that is not a script error.
+  const neverRan = args.only ? ids.filter((id) => ran[id] === 0) : [];
   if (neverRan.length > 0) {
     console.error(`requested check id(s) ran zero times: ${neverRan.join(", ")}`);
     return 2;

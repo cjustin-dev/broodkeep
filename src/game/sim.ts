@@ -117,7 +117,13 @@ function evolveIfReady(save: Save, t: number): void {
   const next = nextForm(c, t);
   if (!next) return;
   const perfect = isPerfectGrowUp(c, next); // judged before the stage counters are replaced
+  const from = getForm(c.formId).name;
   evolveTo(save, next, t);
+  if (isSecret(next)) {
+    // How a secret is found, in one line (a note next to its recipe card): tier 1 care and the shells of the two other fields. Only this, the real growth, says so: a form forced from the dev panel earned nothing.
+    const others = openFieldIds.filter((id) => id !== fieldOfForm(next)).map((id) => fields[id].name);
+    logEvent(save, t, `${getForm(next).name} grew up in secret from ${from}: tier 1 care and shells from the ${others.join(" and the ")}`);
+  }
   if (perfect) awardPerfect(save, c, t);
 }
 
@@ -138,10 +144,5 @@ export function evolveTo(save: Save, formId: string, t: number): void {
   delete c.rung;
   if (hpShare !== null) c.hp = Math.min(maxHp(c), Math.round(hpShare * maxHp(c)));
   logEvent(save, t, `${from} evolved into ${getForm(formId).name}`);
-  if (isSecret(formId)) {
-    // How a secret is found, in one line (the Book's record of it, next to its recipe): tier 1 care and the shells of the two other fields.
-    const others = openFieldIds.filter((id) => id !== fieldOfForm(formId)).map((id) => fields[id].name);
-    logEvent(save, t, `${getForm(formId).name} grew up in secret from ${from}: tier 1 care and shells from the ${others.join(" and the ")}`);
-  }
   discover(save, c.formId, t);
 }

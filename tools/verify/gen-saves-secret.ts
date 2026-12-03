@@ -35,7 +35,7 @@ function living(mode: Mode, formId: string, set: (c: Creature, save: Save) => vo
   return save;
 }
 
-// A young with tier 1 care so far (5 hunger cells, 5 happy cells, no mistake) and the given minutes in each field; its stage began `left` minutes before it ends (48 hours).
+// A young with tier 1 care so far (5 hunger cells, 5 happy cells, no mistake) and the given minutes in each field; its 48 hour stage ends `leftMinutes` minutes after T (default 40 hours: 8 hours of it are gone).
 function young(mode: Mode, formId: string, minutes: Partial<Record<FieldId, number>>, opts: { place?: Place; leftMinutes?: number; hunger?: number; happy?: number } = {}): Save {
   return living(mode, formId, (c) => {
     c.stageStartedAt = T - (48 * 60 - (opts.leftMinutes ?? 40 * 60)) * MINUTE;

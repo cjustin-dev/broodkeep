@@ -1,6 +1,7 @@
 // Combat: stats and HP, resting, one fight round by round, and what a fight changes in the save.
 import { describe, expect, it } from "vitest";
 import { combatTuning } from "../src/data/combat";
+import { isSecret } from "../src/data/fields";
 import { forms, getForm } from "../src/data/forms";
 import { endFight, startFight } from "../src/game/actions";
 import { newBattle, newFighter, playRound, sulkChance } from "../src/game/combat/battle";
@@ -370,7 +371,7 @@ describe("the wild creature", () => {
         expect(getForm(b.foe.formId).stage, id).toBe(stage);
         seen.add(b.foe.formId);
       }
-      const kin = Object.values(forms).filter((f) => f.stage === stage).length; // (a stage with a single form can only show that one)
+      const kin = Object.values(forms).filter((f) => f.stage === stage && !isSecret(f.id)).length; // (a stage with a single form can only show that one)
       if (kin > 1) expect(seen.size, id).toBeGreaterThan(1);
       else expect(seen.size, id).toBe(1);
     }

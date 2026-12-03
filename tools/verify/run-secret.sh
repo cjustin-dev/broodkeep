@@ -16,8 +16,10 @@ if [ "$1" = "--sheet" ]; then
   node secret-sheet.mjs --base http://127.0.0.1:4180 --out "$VERIFY_OUT/sheet" > "$VERIFY_OUT/secret-sheet.out" 2>&1
   rc=$?
   stop_server "$PID"
-  [ $rc -eq 0 ] && python3 montage-secret.py "$VERIFY_OUT/sheet" >> "$VERIFY_OUT/secret-sheet.out" 2>&1
-  rc=$?
+  if [ $rc -eq 0 ]; then
+    python3 montage-secret.py "$VERIFY_OUT/sheet" >> "$VERIFY_OUT/secret-sheet.out" 2>&1
+    rc=$?
+  fi
   tail -n 5 "$VERIFY_OUT/secret-sheet.out"
   exit $rc
 fi

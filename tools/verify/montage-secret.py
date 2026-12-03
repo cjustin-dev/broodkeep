@@ -30,7 +30,12 @@ def main(d):
     sheet([(f"{s} {v}", d / f"look-{s}-{v}.png") for s in SECRETS for v in VARIANTS], 5, d / "sheet-looks.png")
     sheet([(f"book-{s} {m}", d / f"book-{s}-{m}.png") for m in ("adult", "kid") for s in ("none", "parent", "raised")], 3, d / "sheet-book.png")
     sheet([(s, d / f"forecast-{s}.png") for s in ("odd-none", "odd-one", "odd-both", "odd-over", "plain-young")], 5, d / "sheet-forecast.png")
-    sheet([(f"minute {n}", d / f"grow-{n}.png") for n in range(6)], 6, d / "sheet-grow.png")
+    # The frames secret-sheet.mjs wrote (grow-0.png, grow-1.png, ...), each labelled with when it was taken: the fake clock at T, T + 2 minutes, T + 4 minutes, then real time after that.
+    when = ["T", "T + 2 min", "T + 4 min", "+ 0.4 s", "+ 0.8 s", "+ 1.2 s", "+ 2.4 s"]
+    frames = sorted(d.glob("grow-*.png"), key=lambda p: int(p.stem.split("-")[1]))
+    if len(frames) != len(when):
+        raise SystemExit(f"want {len(when)} grow frames in {d}, found {len(frames)}")
+    sheet([(when[i], p) for i, p in enumerate(frames)], 4, d / "sheet-grow.png")
 
 
 main(sys.argv[1])

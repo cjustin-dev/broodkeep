@@ -9,7 +9,7 @@ import { tuning } from "../src/data/tuning";
 import { formColour } from "../src/art/recolour";
 import { goTo, retireCreature } from "../src/game/actions";
 import { beginFight } from "../src/game/combat/fight";
-import { forceEvolve, setFieldMinutes } from "../src/game/dev";
+import { forceEvolve } from "../src/game/dev";
 import { forecast, whatIf } from "../src/game/forecast";
 import { adultTier, fieldCells, hasShells, isOddYoung, leadingForm, menuOf, nextForm, shellFields } from "../src/game/growth";
 import { cardText, describeForm, nextToFind, recipeOf, recipeText, secretHidden } from "../src/game/recipes";
@@ -68,7 +68,7 @@ describe("the data", () => {
 });
 
 describe("shells: a young's minutes in the fields", () => {
-  it("counts 15 awake minutes in a field as a cell, for a young (29 is none, 30 is two)", () => {
+  it("counts 15 awake minutes in a field as a cell, for a young (29 minutes is one cell, 30 is two, 44 is two, 45 is three)", () => {
     const save = aliveSave("sporeling", t0);
     const c = save.creature!;
     goTo(save, "water", t0);
@@ -76,6 +76,10 @@ describe("shells: a young's minutes in the fields", () => {
     expect([c.counters.fieldMinutes.water, fieldCells(c, "water")]).toEqual([29, 1]);
     simulateTo(save, t0 + 30 * MINUTE);
     expect([c.counters.fieldMinutes.water, fieldCells(c, "water")]).toEqual([30, 2]);
+    simulateTo(save, t0 + 44 * MINUTE);
+    expect([c.counters.fieldMinutes.water, fieldCells(c, "water")]).toEqual([44, 2]);
+    simulateTo(save, t0 + 45 * MINUTE);
+    expect([c.counters.fieldMinutes.water, fieldCells(c, "water")]).toEqual([45, 3]);
   });
 
   it("counts nothing at home, asleep, or away on a job; and nothing for a kid or an adult", () => {
@@ -212,6 +216,8 @@ describe("growing up with shells", () => {
     forceEvolve(save, "pearlbell", t0);
     expect(save.creature!.formId).toBe("pearlbell");
     expect(save.book).toContain("pearlbell");
+    expect(save.log.some((e) => /in secret/.test(e.text)), "a form forced by hand earned nothing, and the log does not say it did").toBe(false);
+    expect(save.perfect).toEqual([]);
   });
 });
 
@@ -254,7 +260,7 @@ describe("the Book", () => {
     expect(describeForm("gravelhorn")).toBe("a tier 1 adult in the Land");
   });
 
-  it("keeps a secret's card to one line until the young it grows from is raised, and the recipe after", () => {
+  it("keeps a secret's card to one line until the young it grows from is raised", () => {
     expect(secretHidden("mossmantle", new Set(["blip"]))).toBe(true);
     expect(secretHidden("mossmantle", new Set(["blip", "pebblin", "sporeling"]))).toBe(false);
     expect(secretHidden("mossmantle", new Set(["mossmantle"]))).toBe(false); // raised: its card is open
@@ -341,11 +347,11 @@ describe("the Forecast", () => {
   });
 
   it("offers a tier 1 rival of the secret to an odd young at tier 2 that has its shells", () => {
-    const c = young("sporeling", { water: 30, sky: 30 }, { hunger: 4 });
-    const rival = forecast(c, now).rivals.find((r) => r.label === "Tier 1")!;
-    expect(rival.becomes).toBe("mossmantle");
-    const noShells = forecast(young("sporeling", { water: 30 }, { hunger: 4 }), now).rivals.find((r) => r.label === "Tier 1")!;
-    expect(noShells.becomes).toBe(planOf("land").adults["sporeling"]![0]);
+    const withShells = forecast(young("sporeling", { water: 30, sky: 30 }, { hunger: 4 }), now).rivals;
+    expect(withShells.map((r) => [r.label, r.becomes]), "the tier 1 rival is the secret, and it is not called tier 1").toEqual([["Secret", "mossmantle"], ["Tier 3", "needlecap"]]);
+    expect(withShells[0]!.text.startsWith("Secret (Mossmantle): ")).toBe(true);
+    const noShells = forecast(young("sporeling", { water: 30 }, { hunger: 4 }), now).rivals;
+    expect(noShells.map((r) => [r.label, r.becomes])).toEqual([["Tier 1", "hollowbloom"], ["Tier 3", "needlecap"]]);
   });
 });
 
@@ -360,7 +366,7 @@ describe("saved games", () => {
     expect(loaded.perfect).toEqual(["pearlbell"]);
   });
 
-  it("still drops an id that is not a form from the star list, and a huge field minute count cannot name a form", () => {
+  it("still drops an id that is not a form from the star list, and tier 4 care names the tier 4 adult whatever the shell minutes are", () => {
     const save = aliveSave("sporeling", t0);
     save.perfect = ["pearlbell", "not-a-form", "constructor"];
     const loaded = migrateSave(JSON.parse(JSON.stringify(save)))!;
@@ -385,7 +391,7 @@ describe("saved games", () => {
     }
   });
 
-  it("keeps a young's shell minutes in the saved game, and a copy left at home earns none (the newest save wins whole, as for every counter)", () => {
+  it("keeps a young's shell minutes in the saved game, and a copy left at home earns none", () => {
     const phone = aliveSave("sporeling", t0);
     goTo(phone, "water", t0);
     const tablet = JSON.parse(JSON.stringify(phone)) as typeof phone;
@@ -397,18 +403,26 @@ describe("saved games", () => {
     expect(back(tablet).counters.fieldMinutes).toEqual({});
   });
 
-  it("retires like any adult, and the gift colour reads its drawing", () => {
+  it("retires like any adult, and the gift colour is the commonest colour inside its drawing", () => {
+    // Literals counted from the first drawing of each form in src/data/forms/secret.ts (pixels with no see-through neighbour, face letters left out): Mossmantle's cream stalk (392 pixels,
+    // ahead of the 329 of its green cap), Pearlbell's body (575), Dawnquill's body (491).
+    const colours: Record<string, string> = { mossmantle: "#e8dcc0", pearlbell: "#3c8d9c", dawnquill: "#f6d4b8" };
     for (const [, , secret] of CASES) {
       const save = aliveSave(secret, t0);
       expect(retireCreature(save, t0), secret).toBe("retired");
-      expect(formColour(secret), secret).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(formColour(secret), secret).toBe(colours[secret]);
     }
   });
 
-  it("loads a young that was saved before shells counted: no minutes, and it plays on", () => {
-    const save = aliveSave("sporeling", t0);
-    const loaded = migrateSave(JSON.parse(JSON.stringify(save)))!;
+  it("loads a young as the build before shells saved it (its field minutes {}: every evolve resets the counters and main counted a baby's minutes only), and it earns shells from then on", () => {
+    // No migration is needed: the saved shape is the same. (A creature saved with no fieldMinutes key at all is not a shape any build wrote: makeCreature and every evolve set it.)
+    const raw = JSON.parse(JSON.stringify(aliveSave("sporeling", t0)));
+    expect(raw.creature.counters.fieldMinutes).toEqual({});
+    const loaded = migrateSave(raw)!;
     expect(loaded.creature!.counters.fieldMinutes).toEqual({});
     expect(hasShells(loaded.creature!)).toBe(false);
+    goTo(loaded, "water", t0);
+    simulateTo(loaded, t0 + 30 * MINUTE);
+    expect(loaded.creature!.counters.fieldMinutes).toEqual({ water: 30 });
   });
 });
