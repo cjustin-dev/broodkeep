@@ -733,5 +733,5 @@ Found while planning and reviewing A1.2, in the game as it is (none are new, non
 - **Mossmantle's gift colour is its cream stalk, not its green cap.** The rule is "the commonest colour inside the first drawing" (`formColour`): 392 stalk pixels against 329 cap pixels. The test pins the literal (`tests/secret.test.ts`).
 - **The Kid Mode compare with `main` does not visit the Book**, so the Kid Secret page is held by the browser checks `book-kid` and `fit-book`, not by the compare.
 - **A creature saved with no `counters.fieldMinutes` key at all would throw in `fieldCells`.** No build wrote that shape (`makeCreature` and every evolve set it) and `migrateSave` reads no counter; the same was true for a baby before this slice, so it is not new.
-- **Bundle: BUNDLE_KB kB of the 650 kB limit** (`vite.config.ts` `chunkSizeWarningLimit`).
+- **Bundle: 636.71 kB of the 650 kB limit** (`vite.config.ts` `chunkSizeWarningLimit`), 13.29 kB left; `origin/main` (8c23c1e) builds to 618.83 kB, so this slice added 17.88 kB. Measured from the build of 2026-12-02 on this tree; `src` has not changed since.
 - **Not tried:** a real phone, a screen reader on the Secret page or the Forecast shell rows, browsers other than Chromium, two real devices.
