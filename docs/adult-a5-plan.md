@@ -221,3 +221,5 @@ Review 6 read the delta of the review 5 fixes (1773ac9..590a072): 4 findings (0 
 2. LOW, the PASS text of `card-texts` said "63 names" (68 less the 2 raised is 66): accepted, the number is computed from `names.length - raisedNames.size`.
 3. LOW, the checker's header still said a check never crashes the run: accepted, one sentence names the `ScriptError` exception (exit 2).
 4. LOW, progress.md said 12 "of 65 creatures raised" strings (it was 13, counted from `1773ac9:tools/verify/recipes-browser.mjs`): accepted, corrected.
+
+Review 7 read the edit that review 6 caused in the older recipes checker (590a072..a32bb5b): 1 finding (0 high, 0 medium, 1 low); report text scratch-only in `a5/review-old-checker-1.md`. Accepted: the messages and the PASS text of `card-touch` said the cells were "at the end of the panel", but only the Secret cell is on the last row (the panel is scrolled to its end before each tap). They now say what is measured. That wording fix (three strings, commit eeab0a3) was not reviewed again: it changes no code path (`node --check` passes, the diff is the strings only).
