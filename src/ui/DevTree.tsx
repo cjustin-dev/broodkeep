@@ -6,7 +6,7 @@ import { forms } from "../data/forms";
 import { specialId } from "../data/special";
 import { tuning } from "../data/tuning";
 import { setCareCounter, setFieldMinutes, setPlace, setServings } from "../game/dev";
-import { fieldCells, foodCells, leadingForm, stageHours, tierOf } from "../game/growth";
+import { fieldCells, foodCells, isOddYoung, leadingForm, shellFields, stageHours, tierOf } from "../game/growth";
 import type { Place } from "../game/types";
 import type { Game } from "./game";
 
@@ -68,11 +68,11 @@ export function DevTree({ game }: { game: Game }) {
         </select>
       </label>
 
-      {stage === "baby" &&
-        openFieldIds.map((id) => (
+      {(stage === "baby" || isOddYoung(c)) &&
+        (stage === "baby" ? openFieldIds : shellFields(c)).map((id) => (
           <label class="slider">
             <span>
-              {fields[id].name} minutes ({fieldCells(c, id)} cells)
+              {fields[id].name} {stage === "baby" ? "minutes" : "shell minutes"} ({fieldCells(c, id)} cells)
             </span>
             {numberInput(c.counters.fieldMinutes[id] ?? 0, 999, (n) => game.act((s) => setFieldMinutes(s, id, n)))}
           </label>

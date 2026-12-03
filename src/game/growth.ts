@@ -6,6 +6,7 @@
 //   kid    after 24 hours the food eaten most (2 servings make 1 cell, whole cells compared) gives the young.
 //   (special) a baby or a kid with no care for 4 awake hours becomes the special creature instead, at once, and it stays that.
 //   young  after 48 hours the care gives the adult: tier 1 for 5 hunger cells, 5 happy cells and no mistakes, else by mistakes.
+//          The field's fourth young (youngOther) with tier 1 care and 2 cells in EACH of the other two fields grows into the field's secret adult instead.
 //   adult  stays.
 
 import { eggField } from "../data/eggs";
@@ -33,8 +34,9 @@ export function tierOf(c: Creature): Tier {
   return 4;
 }
 
-// The tier of a form that is one of the tiers of an adult in the tree, or null.
+// The tier of a form that is one of the tiers of an adult in the tree, or null. A secret adult is tier 1: it needs tier 1 care.
 export function adultTier(formId: string): Tier | null {
+  for (const id of openFieldIds) if (planOf(id).secret === formId) return 1;
   for (const id of openFieldIds) {
     for (const tiers of Object.values(planOf(id).adults)) {
       const at = tiers.indexOf(formId);
@@ -53,10 +55,11 @@ export function menuOf(c: Creature): FoodId[] {
 
 // ---- counting (the callers are the simulation and the actions) ----
 
-// One awake minute of a baby in a field. Away on a job, asleep, at home and every other stage count nothing.
+// One awake minute of a baby or a young in a field (a baby's decide its kid; a young's are its shells, see `hasShells`). Away on a job, asleep, at home and every other stage count nothing.
 export function countFieldMinute(c: Creature): void {
   if (c.place === "home" || c.sleep !== null || c.job) return;
-  if (getForm(c.formId).stage !== "baby") return;
+  const stage = getForm(c.formId).stage;
+  if (stage !== "baby" && stage !== "young") return;
   c.counters.fieldMinutes[c.place] = (c.counters.fieldMinutes[c.place] ?? 0) + 1;
 }
 
@@ -134,9 +137,28 @@ function pickYoung(c: Creature): string | null {
   return plan.young[top[0]!.food] ?? plan.youngOther;
 }
 
+// The two fields a young has not grown up in: the ones whose cells are its shells.
+export function shellFields(c: Creature): FieldId[] {
+  const own = fieldOfForm(c.formId);
+  return openFieldIds.filter((id) => id !== own);
+}
+
+// True for a field's fourth young: the only young that can grow into a secret.
+export function isOddYoung(c: Creature): boolean {
+  const own = fieldOfForm(c.formId);
+  return own !== null && getForm(c.formId).stage === "young" && planOf(own).youngOther === c.formId;
+}
+
+// True when the creature is an odd young with the cells in both other fields.
+export function hasShells(c: Creature): boolean {
+  return isOddYoung(c) && shellFields(c).every((id) => fieldCells(c, id) >= g.shellCells);
+}
+
 function pickAdult(c: Creature): string | null {
   const field = fieldOfForm(c.formId);
-  return field ? (planOf(field).adults[c.formId]?.[tierOf(c) - 1] ?? null) : null;
+  if (!field) return null;
+  if (tierOf(c) === 1 && hasShells(c)) return planOf(field).secret;
+  return planOf(field).adults[c.formId]?.[tierOf(c) - 1] ?? null;
 }
 
 // The form that would win if the time were up right now (for the dev tree viewer), or null for an adult.

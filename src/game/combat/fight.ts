@@ -2,6 +2,7 @@
 // These functions work on a save that is already caught up to "now" (actions.ts does that first).
 
 import { combatTuning } from "../../data/combat";
+import { isSecret } from "../../data/fields";
 import { forms, getForm } from "../../data/forms";
 import { specialId } from "../../data/special";
 import { spotIds, spots } from "../../data/habitat";
@@ -41,7 +42,7 @@ export function beginFight(save: Save, c: Creature, nowMs: number, timed = false
   const rng = makeRng(save.rngState);
   const stage = getForm(c.formId).stage;
   const rung = rungOf(c);
-  const kin = Object.values(forms).filter((f) => f.stage === stage && f.id !== specialId); // the special is a rare leftover, not a wild kid
+  const kin = Object.values(forms).filter((f) => f.stage === stage && f.id !== specialId && !isSecret(f.id)); // the special is a rare leftover, not a wild kid, and a secret is never a wild creature
   const wild = rng.pick(kin);
   const scale = (timed ? combatTuning.adultLadder : combatTuning.ladder)[rung - 1]!;
   const wildStats = Object.fromEntries(STATS.map((s) => [s, Math.max(1, Math.round(wild.baseStats[s] * scale))])) as Record<CombatStat, number>;

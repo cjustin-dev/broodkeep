@@ -23,7 +23,7 @@ const g = tuning.growth;
 
 describe("a recipe for every creature of the Book", () => {
   it("is one step for each form of its family line, in order, and the last step makes the form", () => {
-    expect(bookIds()).toHaveLength(65);
+    expect(bookIds()).toHaveLength(68); // 65 ordinary creatures and the three secrets
     for (const id of bookIds()) {
       const recipe = recipeOf(id);
       expect(recipe, id).not.toBeNull();
@@ -338,14 +338,14 @@ describe("the cell's words", () => {
     expect(cellLabel(false, "Blip", false)).toBe("???, not raised yet");
     expect(cellLabel(false, "Blip", true)).toBe("???, not raised yet");
     expect(cellLabel(true, "Blip", true).endsWith(perfectText.star)).toBe(true);
-    expect(cardText).toEqual({ notRaised: "Not raised yet", raised: "Raised", done: "Done", close: "Close", hidden: "???" });
+    expect(cardText).toEqual({ notRaised: "Not raised yet", raised: "Raised", done: "Done", close: "Close", hidden: "???", secretHidden: "A secret form. It grows from a creature you have not raised yet." });
   });
 });
 
 describe("no word of loss or failure (the copy rule of Spec 8)", () => {
   const banned = /\b(sacrifice|release|lose|lost|loss|delete|die|death|forever|gone|fail|failed|failure|wrong|bad|poor|worse|ruined|miss|missed)\b/i;
 
-  it("none of this slice's strings, for any of the 65 creatures, holds one", () => {
+  it("none of this slice's strings, for any of the 68 creatures of the Book, holds one", () => {
     const strings: string[] = [recipeText.hatch, recipeText.special, recipeText.note, recipeText.youngOther(), nextText.lead, nextText.all, ...Object.values(cardText)];
     for (const tier of [1, 2, 3, 4] as const) strings.push(recipeText.adult(tier));
     for (const id of bookIds()) {

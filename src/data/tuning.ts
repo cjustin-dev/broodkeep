@@ -101,6 +101,8 @@ export const tuning = {
     // Awake minutes in a field that make one cell, and how many cells in one field end the baby stage.
     fieldCellMinutes: 15,
     fieldCellsToKid: 4,
+    // The secret adults (docs/adult-a5-plan.md): the cells a young needs in EACH of the two other fields, on top of tier 1 care. [tune]
+    shellCells: 2,
     // A baby that has not reached that grows up anyway after this long (into the field with the most cells).
     babyHours: 6,
     kidHours: 24,

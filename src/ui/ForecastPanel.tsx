@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { faceSprite } from "../art/face";
 import { colourKey, legacyColour } from "../art/recolour";
+import { isSecret } from "../data/fields";
 import { getForm } from "../data/forms";
 import { specialId } from "../data/special";
 import { tuning } from "../data/tuning";
@@ -35,7 +36,7 @@ function Lead({ f, c }: { f: Forecast; c: Creature }) {
   const rc = legacyColour(c); // the creature keeps its gift into the next stage
   const sprite = faceSprite(form, "open", 0, null, rc);
   const kicker = f.stage === "adult" ? "Final form" : f.stage === "special" ? "Special form" : "Grows into, if the time were up now";
-  const sub = f.tier ? `${stageWord(shown)} · tier ${f.tier} of 4` : stageWord(shown);
+  const sub = isSecret(shown) ? `${stageWord(shown)} · secret` : f.tier ? `${stageWord(shown)} · tier ${f.tier} of 4` : stageWord(shown);
   return (
     <section class="fc-lead" aria-label="Leading form">
       <Pic sprite={sprite} id={`forecast:${shown}${colourKey(rc)}`} px={Math.min(96, Math.round(sprite.rows.length * 3))} />
@@ -125,7 +126,7 @@ export function ForecastPanel({ game, onClose }: { game: Game; onClose: () => vo
 
             {f.rows.length > 0 && (
               <section class="fc-block">
-                <h3>{f.stage === "baby" ? "Field cells" : f.stage === "kid" ? "Food cells" : "Care"}</h3>
+                <h3>{f.stage === "baby" ? "Field cells" : f.stage === "kid" ? "Food cells" : f.rows.some((r) => r.id.startsWith("shell:")) ? "Care and shells" : "Care"}</h3>
                 <ul class="fc-rows">
                   {f.rows.map((row) => (
                     <RowItem row={row} taps={taps[row.id] ?? 0} onTaps={(n) => setTaps({ ...taps, [row.id]: n })} />
@@ -137,7 +138,7 @@ export function ForecastPanel({ game, onClose }: { game: Game; onClose: () => vo
                   ) : out ? (
                     <p>
                       With these changes: <strong>{out.leader ? getForm(out.leader).name : "nothing"}</strong>
-                      {out.tier ? ` (tier ${out.tier})` : ""}. {out.leader === f.leader ? "That is the same as now." : "That is different from now."}
+                      {out.tier && !(out.leader && isSecret(out.leader)) ? ` (tier ${out.tier})` : ""}. {out.leader === f.leader ? "That is the same as now." : "That is different from now."}
                       {out.growsNow && f.confidence?.kind !== "now" ? " It would grow up right away." : ""}
                     </p>
                   ) : (

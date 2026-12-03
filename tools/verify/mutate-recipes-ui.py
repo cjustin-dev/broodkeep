@@ -86,7 +86,7 @@ CARD_BLOCK = (
     "                  <RecipeCard id={open} found={found.has(open)} perfect={found.has(open) && starred.has(open)} raised={found} onClose={() => close(open)} />\n"
     "                )}\n"
 )
-UL_OPEN = '              <>\n                <ul class={row.length === 1 ? "book-row single" : "book-row"}>\n'
+UL_OPEN = '              <>\n                <ul class={row.length === 1 ? "book-row single" : row.length === 3 ? "book-row triple" : "book-row"}>\n'
 LEAD_STAR_ON_SUB = (
     '        <p class="fc-name">{form.name}</p>\n'
     '        <p class="fc-sub">\n'
@@ -132,7 +132,7 @@ MUTANTS = [
     m("second-tap-keeps-the-card-open", ["card-toggle"], "a second tap on the same cell does not close its card", [(BOOK, "onToggle={() => setOpen(open === id ? null : id)}", "onToggle={() => setOpen(id)}")]),
     m("close-button-does-nothing", ["card-toggle"], "the card's Close button does nothing", [(BOOK, "onClose={() => close(open)}", "onClose={() => undefined}")]),
     m("card-has-no-role", ["card-toggle", "card-texts"], "the card is not a group", [(BOOK, 'id={cardId(id)} role="group" aria-label={name}', "id={cardId(id)} aria-label={name}")]),
-    m("card-above-its-row", ["card-toggle", "layout-cards"], "the card is drawn above its row, not under it", [(BOOK, CARD_BLOCK, ""), (BOOK, UL_OPEN, "              <>\n" + CARD_BLOCK + '                <ul class={row.length === 1 ? "book-row single" : "book-row"}>\n')]),
+    m("card-above-its-row", ["card-toggle", "layout-cards"], "the card is drawn above its row, not under it", [(BOOK, CARD_BLOCK, ""), (BOOK, UL_OPEN, "              <>\n" + CARD_BLOCK + '                <ul class={row.length === 1 ? "book-row single" : row.length === 3 ? "book-row triple" : "book-row"}>\n')]),
     m("cell-out-of-the-tab-order", ["card-keys"], "the cell cannot be reached with Tab", [(BOOK, 'class="book-cell-btn" id={cellId(id)}', 'class="book-cell-btn" tabIndex={-1} id={cellId(id)}')]),
     m("cell-opens-on-pointerdown", ["card-keys"], "the cell opens on pointerdown, so the keyboard (which sends a click) opens nothing", [(BOOK, "onClick={onToggle}>", "onPointerDown={onToggle}>")]),
     # the card's words

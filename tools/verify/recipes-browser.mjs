@@ -542,10 +542,10 @@ const checks = {
     await openBook(page);
     const f = await page.evaluate(cellFacts);
     if (f.problems.length > 0) throw new Error(f.problems.join("; "));
-    expectEq([f.cells, f.ids, f.found], [65, 65, 2], "cells, distinct buttons, raised");
+    expectEq([f.cells, f.ids, f.found], [68, 68, 2], "cells, distinct buttons, raised");
     expectEq(f.named, ["Blip, raised", "Pebblin, raised"], "the names of the two raised creatures");
     expectEq(await pageSection(page, "Baby").locator(".book-cell-btn").count(), 1, "cells on the Baby page");
-    return "65 cells, each one li with one button (65 distinct ids), the name starting with the word shown, closed with no aria-controls and no aria-pressed; Blip and Pebblin are the two raised";
+    return "68 cells, each one li with one button (68 distinct ids), the name starting with the word shown, closed with no aria-controls and no aria-pressed; Blip and Pebblin are the two raised";
   },
 
   "card-toggle": async (open) => {
@@ -620,7 +620,7 @@ const checks = {
     await openBook(page);
     // every form's name, from the repo's own data (written by gen-saves-recipes), and the two that the "kid" save has raised
     const names = JSON.parse(readFileSync(join(SAVES, "recipes-names.json"), "utf8"));
-    if (names.length !== 65) throw new Error(`the names file holds ${names.length} names, not 65`);
+    if (names.length !== 68) throw new Error(`the names file holds ${names.length} names, not 68`);
     const raisedNames = new Set(["Blip", "Pebblin"]);
     const read = async (title, n) => {
       await tapCell(page, title, n);
@@ -643,7 +643,7 @@ const checks = {
     expectCard(await read("Land", 5), { name: "Not raised yet", raised: null, star: null, steps: [HATCH, babyStep("Land"), KID_MEAT, TIER[1]], notes: [NOTE] }, "a Land tier 1 adult's card");
     expectCard(await read("Water", 20), { name: "Not raised yet", raised: null, star: null, steps: [HATCH, babyStep("Water"), KID_OTHER, TIER[4]], notes: [NOTE] }, "a Water tier 4 adult's card");
     expectCard(await read("Special", 0), { name: "Not raised yet", raised: null, star: null, steps: [HATCH, SPECIAL], notes: [] }, "the special's card");
-    return "seven cards read literally (baby, Land kid, a young, the fourth young, a tier 1 and a tier 4 adult, the special), the note only where the plan says, and none of the 63 names of creatures that are not raised in the open Book's text with any of them open";
+    return `seven cards read literally (baby, Land kid, a young, the fourth young, a tier 1 and a tier 4 adult, the special), the note only where the plan says, and none of the ${names.length - raisedNames.size} names of creatures that are not raised in the open Book's text with any of them open`;
   },
 
   "card-done": async (open) => {
@@ -687,11 +687,11 @@ const checks = {
     const star = ", 5 with a Perfect star";
     const adult = env.mode === "adult";
     const want = {
-      egg: "0 of 65 creatures raised",
-      kid: "2 of 65 creatures raised",
-      stars: `43 of 65 creatures raised${adult ? star : ""}`,
-      full: `65 of 65 creatures raised${adult ? star : ""}`,
-      "growing-mistake": "3 of 65 creatures raised",
+      egg: "0 of 68 creatures raised",
+      kid: "2 of 68 creatures raised",
+      stars: `43 of 68 creatures raised${adult ? star : ""}`,
+      full: `68 of 68 creatures raised${adult ? star : ""}`,
+      "growing-mistake": "3 of 68 creatures raised",
     };
     for (const [scenario, text] of Object.entries(want)) {
       const { page } = await open(scenario);
@@ -705,7 +705,7 @@ const checks = {
     const { page } = await open("stars");
     await openBook(page);
     const f = await page.evaluate(bookFacts);
-    expectEq(f.strips, 65, "star strips (one for each cell)");
+    expectEq(f.strips, 68, "star strips (one for each cell)");
     expectEq(f.starred.length, 5, "stars on the cells");
     for (const label of f.starred) if (!/^.+, raised, Perfect star$/.test(label)) throw new Error(`a starred cell is named "${label}"`);
     // the four tier 1 adults of the Land page and the Water kid
@@ -734,8 +734,8 @@ const checks = {
     const { page } = await open("stars");
     await openBook(page);
     const f = await page.evaluate(bookFacts);
-    expectEq([f.plainCells, f.adultCells, f.buttons, f.strips, f.next, f.cards, f.starred], [65, 0, 0, 0, null, 0, []], "Kid Mode's Book (cells, Adult cells, buttons, star strips, Next line, cards, stars)");
-    expectEq(f.count, "43 of 65 creatures raised", "Kid Mode's count line");
+    expectEq([f.plainCells, f.adultCells, f.buttons, f.strips, f.next, f.cards, f.starred], [68, 0, 0, 0, null, 0, []], "Kid Mode's Book (cells, Adult cells, buttons, star strips, Next line, cards, stars)");
+    expectEq(f.count, "43 of 68 creatures raised", "Kid Mode's count line");
     // a tap on a cell does nothing
     await pageSection(page, "Land").locator("li.book-cell").nth(5).click({ timeout: 5000 });
     await page.waitForTimeout(250);
@@ -746,7 +746,7 @@ const checks = {
     const hints = (await kid.page.evaluate(bookFacts)).hints;
     if (hints.length === 0) throw new Error("no hint in Kid Mode's Book");
     if (!hints.includes("Leave a baby or kid alone for hours")) throw new Error(`the special's hint is missing from ${JSON.stringify(hints)}`);
-    return "Kid Mode's Book keeps 65 plain cells with their hints: no button, star strip, Next line, card or star, and a tap does nothing";
+    return "Kid Mode's Book keeps 68 plain cells with their hints: no button, star strip, Next line, card or star, and a tap does nothing";
   },
 
   "lives-star": async (open, env) => {
@@ -790,9 +790,9 @@ const checks = {
 
   "grow-star": async (open) => {
     const cases = {
-      "growing-perfect": { perfect: true, past: 0, count: "4 of 65 creatures raised, 1 with a Perfect star", label: "Hollowbloom, raised, Perfect star" },
-      "growing-mistake": { perfect: false, past: 1, count: "4 of 65 creatures raised", label: "Hollowbloom, raised" },
-      "growing-unknown": { perfect: false, past: undefined, count: "4 of 65 creatures raised", label: "Hollowbloom, raised" },
+      "growing-perfect": { perfect: true, past: 0, count: "4 of 68 creatures raised, 1 with a Perfect star", label: "Hollowbloom, raised, Perfect star" },
+      "growing-mistake": { perfect: false, past: 1, count: "4 of 68 creatures raised", label: "Hollowbloom, raised" },
+      "growing-unknown": { perfect: false, past: undefined, count: "4 of 68 creatures raised", label: "Hollowbloom, raised" },
     };
     for (const [scenario, w] of Object.entries(cases)) {
       const { page } = await open(scenario);
@@ -814,9 +814,9 @@ const checks = {
     // the Book left open while it grows up shows the star without being opened again
     const watching = await open("growing-perfect");
     await openBook(watching.page);
-    expectEq((await watching.page.evaluate(bookFacts)).count, "3 of 65 creatures raised", "the count line before it grows, Book open");
+    expectEq((await watching.page.evaluate(bookFacts)).count, "3 of 68 creatures raised", "the count line before it grows, Book open");
     await advance(watching.page, 2 * MIN);
-    expectEq((await watching.page.evaluate(bookFacts)).count, "4 of 65 creatures raised, 1 with a Perfect star", "the count line, the Book left open while it grew up");
+    expectEq((await watching.page.evaluate(bookFacts)).count, "4 of 68 creatures raised, 1 with a Perfect star", "the count line, the Book left open while it grew up");
     expectEq(await cellBtn(watching.page, "Land", 8).getAttribute("aria-label"), "Hollowbloom, raised, Perfect star", "the adult's cell, the Book left open while it grew up");
     return "a young a minute from growing up becomes a tier 1 adult in the real game loop, in a Book that was open too: with a clean record it gets the flag, the Book's list entry, a log line and a star in the Book; with one earlier mistake, or no record, it grows up with none of them";
   },
@@ -849,14 +849,14 @@ const checks = {
     const { page } = await open("stars");
     await openBook(page);
     const first = await page.evaluate(bookFacts);
-    expectEq(first.count, "43 of 65 creatures raised, 5 with a Perfect star", "the count line before the reload");
+    expectEq(first.count, "43 of 68 creatures raised, 5 with a Perfect star", "the count line before the reload");
     await page.reload();
     await bookButton(page).waitFor({ timeout: 20000 }); // (an egg has no Habitat button, every game has the Book)
     await page.waitForTimeout(300);
     await openBook(page);
     const second = await page.evaluate(bookFacts);
     expectEq([second.count, second.starred], [first.count, first.starred], "the count line and the stars after a reload");
-    expectEq(second.count, "43 of 65 creatures raised, 5 with a Perfect star", "the count line after the reload");
+    expectEq(second.count, "43 of 68 creatures raised, 5 with a Perfect star", "the count line after the reload");
     expectEq(second.starred.length, 5, "stars after a reload");
     const saved = await savedGame(page);
     expectEq([...saved.perfect].sort(), [...seed.perfect].sort(), "the saved star list after a reload (the one for a form not in the Book is kept)");
@@ -872,7 +872,7 @@ const checks = {
       await openBook(page);
       const f = await page.evaluate(cellFit);
       if (f.problems.length > 0) throw new Error(`${scenario}: ${f.problems.join("; ")}`);
-      expectEq(f.cells, 65, `${scenario}: cells measured`);
+      expectEq(f.cells, 68, `${scenario}: cells measured`);
       cells += f.cells;
       stars += f.stars;
       lines += f.lines;
@@ -919,16 +919,16 @@ const checks = {
     lines += starred.lines;
     const bottom = await open("bottom");
     await openBook(bottom.page);
-    for (const [title, n] of [["Sky", 20], ["Special", 0]]) {
+    for (const [title, n] of [["Sky", 20], ["Special", 0], ["Secret", 0]]) {
       await bottom.page.evaluate(() => (document.querySelector(".panel").scrollTop = document.querySelector(".panel").scrollHeight));
       await tapCell(bottom.page, title, n);
       const last = await bottom.page.evaluate(cardFit);
-      if (last.problems.length > 0) throw new Error(`the card of ${title} cell ${n} (a row at the end of the panel): ${last.problems.join("; ")}`);
+      if (last.problems.length > 0) throw new Error(`the card of ${title} cell ${n} (the panel was scrolled to its end first; the Secret page is the last page, so only its cell is on the last row): ${last.problems.join("; ")}`);
       cards += 1;
       lines += last.lines;
     }
     if (lines === 0 || elements === 0) throw new Error("nothing was measured");
-    return `${cards} cards: under their own row, ${lines} text lines inside their boxes, no element of the panel past the window, Close at least 44 px, Done marks inside their steps, and the card's top on screen (the rows at the end of the panel too)`;
+    return `${cards} cards: under their own row, ${lines} text lines inside their boxes, no element of the panel past the window, Close at least 44 px, Done marks inside their steps, and the card's top on screen (each of the last cells tapped after the panel was scrolled to its end, the Secret page's cell on the last row included)`;
   },
 
   // Opening a card by a finger (docs/adult-a4-plan.md 14.3 item 11): the same measures as layout-cards, in a window that has touch, with real taps. The shop's list once passed with a mouse and
@@ -989,7 +989,7 @@ const checks = {
     cards += 1;
     lines += needCard.lines;
     if (env.h <= 640 && needed === 0) throw new Error("the baby's card in the kid game was wholly in view before it opened, so the app's own scroll was never needed (measured at 320x568, 360x640, 740x360 and 844x390: it is needed in each)");
-    // the rows at the very end of the panel: the panel is scrolled there by a finger, and the card must be brought into the window
+    // the rows at and near the very end of the panel (the Secret page is the last): the panel is scrolled there by a finger, and the card must be brought into the window
     const { page } = await open("bottom");
     await touchWindow(page);
     const cdp = await page.context().newCDPSession(page);
@@ -1023,19 +1023,19 @@ const checks = {
       if ((await scrollTop()) < g.max - 1) throw new Error(`60 finger drags did not bring the panel to its end (${Math.round(await scrollTop())} of ${Math.round(g.max)} px)`);
     };
     let end = 0;
-    for (const [title, n] of [["Sky", 20], ["Special", 0]]) {
+    for (const [title, n] of [["Sky", 20], ["Special", 0], ["Secret", 0]]) {
       await scrollToEnd();
       await counted(page, `the cell ${title} ${n}`, () => tapCell(page, title, n, "tap"));
       fingers += 1;
       cellTaps += 1;
       end += 1;
       const last = await page.evaluate(cardFit);
-      if (last.problems.length > 0) throw new Error(`the card of ${title} cell ${n} by a finger (a row at the end of the panel): ${last.problems.join("; ")}`);
+      if (last.problems.length > 0) throw new Error(`the card of ${title} cell ${n} by a finger (the panel was scrolled to its end first; the Secret page is the last page, so only its cell is on the last row): ${last.problems.join("; ")}`);
       cards += 1;
       lines += last.lines;
     }
     if (endDrags === 0) throw new Error("the control drag already took the panel to its end, so no finger drag was needed to get there");
-    return `a finger drag moved the panel ${Math.round(moved)} px (control); ${fingers} finger steps each sent exactly one touchstart; ${cards} cards opened by ${cellTaps} real cell taps; of the cards measured for it, ${inView} were wholly in view before the tap and did not move the panel and ${needed} were not wholly in view before it and are in the window after it (the window needs at least one of them when it is 640 px high or less); ${end} at the end of the panel (${endDrags} finger drags took it there) brought into the window, ${lines} lines measured`;
+    return `a finger drag moved the panel ${Math.round(moved)} px (control); ${fingers} finger steps each sent exactly one touchstart; ${cards} cards opened by ${cellTaps} real cell taps; of the cards measured for it, ${inView} were wholly in view before the tap and did not move the panel and ${needed} were not wholly in view before it and are in the window after it (the window needs at least one of them when it is 640 px high or less); ${end} tapped after the panel was scrolled to its end (${endDrags} finger drags took it there, the last one on the last row) brought into the window, ${lines} lines measured`;
   },
 
   "layout-forecast": async (open) => {

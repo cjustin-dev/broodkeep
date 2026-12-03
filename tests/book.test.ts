@@ -28,9 +28,10 @@ describe("the pages of the book", () => {
     expect(bookTotal()).toBe(Object.keys(forms).length);
   });
 
-  it("are the baby, then one page for each open field (the kid, the four young, and under each young its four adults from tier 1 down), then the special", () => {
-    expect(bookPages().map((page) => page.title)).toEqual(["Baby", ...openFieldIds.map((id) => fields[id].name), "Special"]);
-    expect(bookPages().at(-1)!.rows).toEqual([[specialId]]);
+  it("are the baby, then one page for each open field (the kid, the four young, and under each young its four adults from tier 1 down), then the special, then the secrets", () => {
+    expect(bookPages().map((page) => page.title)).toEqual(["Baby", ...openFieldIds.map((id) => fields[id].name), "Special", "Secret"]);
+    expect(bookPages().at(-2)!.rows).toEqual([[specialId]]);
+    expect(bookPages().at(-1)!.rows).toEqual([["mossmantle", "pearlbell", "dawnquill"]]); // one per field, in the order of the fields
     expect(bookPages()[0]!.rows).toEqual([["blip"]]);
     openFieldIds.forEach((id, i) => {
       const plan = planOf(id);

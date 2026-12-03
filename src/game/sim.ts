@@ -4,6 +4,7 @@
 // up the same stretch of time gives the identical result.
 
 import { eggPatterns, hatchTable } from "../data/eggs";
+import { fieldOfForm, fields, isSecret, openFieldIds } from "../data/fields";
 import { getForm } from "../data/forms";
 import { tuning } from "../data/tuning";
 import { discover } from "./book";
@@ -116,7 +117,13 @@ function evolveIfReady(save: Save, t: number): void {
   const next = nextForm(c, t);
   if (!next) return;
   const perfect = isPerfectGrowUp(c, next); // judged before the stage counters are replaced
+  const from = getForm(c.formId).name;
   evolveTo(save, next, t);
+  if (isSecret(next)) {
+    // How a secret is found, in one line (a note next to its recipe card): tier 1 care and the shells of the two other fields. Only this, the real growth, says so: a form forced from the dev panel earned nothing.
+    const others = openFieldIds.filter((id) => id !== fieldOfForm(next)).map((id) => fields[id].name);
+    logEvent(save, t, `${getForm(next).name} grew up in secret from ${from}: tier 1 care and shells from the ${others.join(" and the ")}`);
+  }
   if (perfect) awardPerfect(save, c, t);
 }
 

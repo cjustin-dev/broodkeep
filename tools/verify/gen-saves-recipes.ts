@@ -100,7 +100,7 @@ const scenarios: Record<string, (mode: Mode) => Save> = {
       const landFirsts = Object.values(land.adults).map((tiers) => tiers[0]!);
       save.perfect = [...landFirsts, water.kid, adultsOf(sky, sky.youngOther)[0]!];
     }),
-  // Everything raised but the last tier 4 adult of the Sky: the next creature to find is that one. The Special page is the last page, so its cell is the end of the panel.
+  // Everything raised but the last tier 4 adult of the Sky: the next creature to find is that one. The Secret page is the last page (the Special page is before it), so the Secret cell is the end of the panel.
   bottom: (mode) =>
     living(mode, adultsOf(land, young)[0]!, (c, save) => {
       raiseAll(save, [adultsOf(sky, sky.youngOther)[3]!]);
