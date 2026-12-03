@@ -138,7 +138,7 @@ export function ForecastPanel({ game, onClose }: { game: Game; onClose: () => vo
                   ) : out ? (
                     <p>
                       With these changes: <strong>{out.leader ? getForm(out.leader).name : "nothing"}</strong>
-                      {out.tier ? ` (tier ${out.tier})` : ""}. {out.leader === f.leader ? "That is the same as now." : "That is different from now."}
+                      {out.tier && !(out.leader && isSecret(out.leader)) ? ` (tier ${out.tier})` : ""}. {out.leader === f.leader ? "That is the same as now." : "That is different from now."}
                       {out.growsNow && f.confidence?.kind !== "now" ? " It would grow up right away." : ""}
                     </p>
                   ) : (

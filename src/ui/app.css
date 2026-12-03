@@ -1017,6 +1017,12 @@ output {
   justify-content: center;
 }
 
+/* A row of three (the secrets) sits in the middle, its cells as wide as in a row of four. */
+.book-row.triple {
+  grid-template-columns: repeat(3, calc((100% - 18px) / 4));
+  justify-content: center;
+}
+
 .book-cell[data-found="false"] {
   background: transparent;
   box-shadow: inset 0 0 0 1px var(--line);

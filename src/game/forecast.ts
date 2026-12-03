@@ -194,7 +194,10 @@ function rowsOf(c: Creature, leader: string | null, owned: Owned): Row[] {
             label: `${fields[id].name} shells`,
             value: Math.min(g.shellCells, fieldCells(c, id)),
             pips: g.shellCells,
-            note: `${(c.counters.fieldMinutes[id] ?? 0) % g.fieldCellMinutes} of ${g.fieldCellMinutes} awake minutes toward the next cell. The secret needs ${g.shellCells} here`,
+            note:
+              fieldCells(c, id) >= g.shellCells
+                ? `Enough: the secret needs ${g.shellCells} here`
+                : `${(c.counters.fieldMinutes[id] ?? 0) % g.fieldCellMinutes} of ${g.fieldCellMinutes} awake minutes toward the next cell. The secret needs ${g.shellCells} here`,
             leads: leader === secret,
             unit: "minutes",
             perTap: g.fieldCellMinutes,

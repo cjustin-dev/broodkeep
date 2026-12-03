@@ -309,7 +309,7 @@ export function BookPanel({ game, onClose }: { game: Game; onClose: () => void }
             <h3>{page.title}</h3>
             {page.rows.map((row) => (
               <>
-                <ul class={row.length === 1 ? "book-row single" : "book-row"}>
+                <ul class={row.length === 1 ? "book-row single" : row.length === 3 ? "book-row triple" : "book-row"}>
                   {row.map((id) =>
                     adult ? (
                       <AdultCell id={id} found={found.has(id)} perfect={found.has(id) && starred.has(id)} open={open === id} onToggle={() => setOpen(open === id ? null : id)} />

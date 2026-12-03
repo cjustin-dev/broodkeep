@@ -309,6 +309,8 @@ describe("the Forecast", () => {
     const rows = forecast(young("sporeling", { water: 45, sky: 90 }), now).rows.filter((r) => r.id.startsWith("shell:"));
     expect(rows.map((r) => [r.value, r.pips, r.maxTaps])).toEqual([[2, 2, 0], [2, 2, 0]]);
     expect(forecast(young("sporeling", { water: 15 }), now).rows.find((r) => r.id === "shell:water")!.maxTaps).toBe(1);
+    expect(rows.map((r) => r.note)).toEqual(["Enough: the secret needs 2 here", "Enough: the secret needs 2 here"]);
+    expect(forecast(young("sporeling", { water: 29 }), now).rows.find((r) => r.id === "shell:water")!.note).toBe("14 of 15 awake minutes toward the next cell. The secret needs 2 here");
   });
 
   it("previews the secret when the taps give both shells, and keeps the ordinary adult for one", () => {
