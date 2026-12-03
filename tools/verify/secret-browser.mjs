@@ -3,7 +3,8 @@
 //
 // Run: node secret-browser.mjs --base http://127.0.0.1:4180 [--only id1,id2] [--sizes 320x568@1,360x640@2] [--modes kid,adult]
 // Exit: 0 when no check failed and at least one ran; 1 when any FAIL; 2 when the script broke (a requested --only id ran zero times, an unknown id, a bad flag, or a crash outside a check).
-// A check that throws or times out prints a FAIL line, never a crash. Each check says which windows it runs in (META).
+// A check that throws or times out prints a FAIL line, never a crash, with one exception: a ScriptError (a saved game that cannot be read: gen-saves-secret.sh was not run) leaves the run and exits 2.
+// Each check says which windows it runs in (META).
 // The saves come from gen-saves-secret (saves/secret-<scenario>-<mode>.json, written beforehand). Expected values are literals here (the words from the plan, the colours from the palettes in
 // src/data/forms); the page's own functions are never used to compute them. Real input throughout: mouse clicks on the real buttons.
 import { readFileSync } from "node:fs";

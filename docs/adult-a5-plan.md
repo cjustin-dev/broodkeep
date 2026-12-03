@@ -214,3 +214,10 @@ Review 5 read the two new mutation runners and the edited scripts at 1773ac9: 9 
 7. LOW, a missing or unreadable saved game printed FAIL (exit 1) in the checker: accepted, a `ScriptError` now exits 2.
 8. LOW, the old-save test title promised "earns shells": accepted, retitled to "counts field minutes from then on", which it asserts.
 9. LOW, `--equivalents` on the UI runner reported RUN OK with an empty list: accepted, it stops with exit 2. (One difference from the legacy runner's machinery, noted in the runner's docstring.)
+
+Review 6 read the delta of the review 5 fixes (1773ac9..590a072): 4 findings (0 high, 1 medium, 3 low); report text scratch-only in `a5/review-delta-1.md`. All 4 accepted:
+
+1. MEDIUM, the older recipes checker's "end of the panel" loops still ended on the Special page, which is no longer the last (the Secret page is): accepted. Both loops (`layout-cards` and `card-touch`) now also tap the Secret page's cell 0, their messages say "at or near the end", and the comment in `gen-saves-recipes.ts` is corrected.
+2. LOW, the PASS text of `card-texts` said "63 names" (68 less the 2 raised is 66): accepted, the number is computed from `names.length - raisedNames.size`.
+3. LOW, the checker's header still said a check never crashes the run: accepted, one sentence names the `ScriptError` exception (exit 2).
+4. LOW, progress.md said 12 "of 65 creatures raised" strings (it was 13, counted from `1773ac9:tools/verify/recipes-browser.mjs`): accepted, corrected.

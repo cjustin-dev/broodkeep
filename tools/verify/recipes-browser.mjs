@@ -643,7 +643,7 @@ const checks = {
     expectCard(await read("Land", 5), { name: "Not raised yet", raised: null, star: null, steps: [HATCH, babyStep("Land"), KID_MEAT, TIER[1]], notes: [NOTE] }, "a Land tier 1 adult's card");
     expectCard(await read("Water", 20), { name: "Not raised yet", raised: null, star: null, steps: [HATCH, babyStep("Water"), KID_OTHER, TIER[4]], notes: [NOTE] }, "a Water tier 4 adult's card");
     expectCard(await read("Special", 0), { name: "Not raised yet", raised: null, star: null, steps: [HATCH, SPECIAL], notes: [] }, "the special's card");
-    return "seven cards read literally (baby, Land kid, a young, the fourth young, a tier 1 and a tier 4 adult, the special), the note only where the plan says, and none of the 63 names of creatures that are not raised in the open Book's text with any of them open";
+    return `seven cards read literally (baby, Land kid, a young, the fourth young, a tier 1 and a tier 4 adult, the special), the note only where the plan says, and none of the ${names.length - raisedNames.size} names of creatures that are not raised in the open Book's text with any of them open`;
   },
 
   "card-done": async (open) => {
@@ -919,11 +919,11 @@ const checks = {
     lines += starred.lines;
     const bottom = await open("bottom");
     await openBook(bottom.page);
-    for (const [title, n] of [["Sky", 20], ["Special", 0]]) {
+    for (const [title, n] of [["Sky", 20], ["Special", 0], ["Secret", 0]]) {
       await bottom.page.evaluate(() => (document.querySelector(".panel").scrollTop = document.querySelector(".panel").scrollHeight));
       await tapCell(bottom.page, title, n);
       const last = await bottom.page.evaluate(cardFit);
-      if (last.problems.length > 0) throw new Error(`the card of ${title} cell ${n} (a row at the end of the panel): ${last.problems.join("; ")}`);
+      if (last.problems.length > 0) throw new Error(`the card of ${title} cell ${n} (a row at or near the end of the panel; the Secret page is the last page): ${last.problems.join("; ")}`);
       cards += 1;
       lines += last.lines;
     }
@@ -989,7 +989,7 @@ const checks = {
     cards += 1;
     lines += needCard.lines;
     if (env.h <= 640 && needed === 0) throw new Error("the baby's card in the kid game was wholly in view before it opened, so the app's own scroll was never needed (measured at 320x568, 360x640, 740x360 and 844x390: it is needed in each)");
-    // the rows at the very end of the panel: the panel is scrolled there by a finger, and the card must be brought into the window
+    // the rows at and near the very end of the panel (the Secret page is the last): the panel is scrolled there by a finger, and the card must be brought into the window
     const { page } = await open("bottom");
     await touchWindow(page);
     const cdp = await page.context().newCDPSession(page);
@@ -1023,14 +1023,14 @@ const checks = {
       if ((await scrollTop()) < g.max - 1) throw new Error(`60 finger drags did not bring the panel to its end (${Math.round(await scrollTop())} of ${Math.round(g.max)} px)`);
     };
     let end = 0;
-    for (const [title, n] of [["Sky", 20], ["Special", 0]]) {
+    for (const [title, n] of [["Sky", 20], ["Special", 0], ["Secret", 0]]) {
       await scrollToEnd();
       await counted(page, `the cell ${title} ${n}`, () => tapCell(page, title, n, "tap"));
       fingers += 1;
       cellTaps += 1;
       end += 1;
       const last = await page.evaluate(cardFit);
-      if (last.problems.length > 0) throw new Error(`the card of ${title} cell ${n} by a finger (a row at the end of the panel): ${last.problems.join("; ")}`);
+      if (last.problems.length > 0) throw new Error(`the card of ${title} cell ${n} by a finger (a row at or near the end of the panel; the Secret page is the last page): ${last.problems.join("; ")}`);
       cards += 1;
       lines += last.lines;
     }
