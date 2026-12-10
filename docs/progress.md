@@ -1357,3 +1357,31 @@ request; (3) check the new deployment succeeds and the live bundle's file name i
   3. **Two facts I wrote into new docs from a glance (caught by the existing rule, by me, before review):** the lullaby's "4.5 s" is its `maxSeconds` ceiling (its notes end at 3.8 s), and "the longest cue is hatch" (the sheet's text says `lights-out`, 3.376 s). Both were fixed by grepping and recomputing; the rule worked and needs no edit.
   4. **Cost: seven cheap-model reviews and two fix rounds before the counted runs.** Reviews 6 and 7 found only wording and one wrong reason, and the counted runs then passed first time (44 checks, 60 of 60, 81 of 81). I do not propose dropping the review (review 6 found a real equivalence error); the proposals above are the part that would have shortened it.
   5. **Scope suggestion, not done:** `tools/verify/README.md` has no entry for the A5 tooling (`run-secret.sh`, `mutate-secret-*.py`; the S1 block was added). An offer: add the A5 block (about 8 lines).
+
+## Sound pass S2 (2026-12-10, branch `adult-sound-2` in ~/broodkeep-a3, off `origin/main` 4f9e7a0, after PR #64 merged; the S2 plan is section 16 of docs/adult-sound-plan.md; authority: the owner's "start the sound pass" and "go ahead with your picks" of 2026-12-09, pick 6 "S2 as a second PR", and the standing orders of 2026-11-25 and 2026-11-28)
+
+- **Where it stands (2026-12-10): the S2 PLAN is written and under review; no S2 code exists.** Plan v1 is commit 0a6d1de, v2 is 16975e1 (the plan is docs only). What S2 is: 23 new cues (arena: `hit`, `crit`, `ouch`, `special`, `guard`, `parry`, `sulk`, `win`, `lose`; graded taps: `perfect`, `good`, `miss`; training: `bug`, `bug-gold`, `topple`, `band-bronze`, `band-silver`, `band-gold`; extras: `level-up`, `offer`, `find`, `gift`, `coin`), 42 in all with S1's 19, plus `hop` at the job start and the fight start. The arena sounds from the Stage frame through a pure `arenaCuesBetween(play, from, to)` (no sink offset). The plan corrects five items of my own S1 outline (no arena "miss"; Early and Late are words only; no cue for the Perfect star, a retire or a secret's reveal; no start offset; Bronze, Silver and Gold are right).
+- **Plan review 1 (cheap-model `reviewer`, commit 0a6d1de): 22 findings (2 high, 6 medium, 14 low); the report text is saved to `sound/review-plan-s2-1.md` in the session scratchpad (scratch-only) and recounted from it (22 numbered findings). Each key claim was checked against the code before I acted (the peak asserts at `sound-plan.test.ts:106-114`, `BurstResult` at `training.ts:285-291`, the effect deps at `Stage.tsx:330`, Settings toggling `adultMode` at `SettingsPanel.tsx:92`, the fixed `battle.timed` at `actions.ts:340`, the Kid screens at `App.tsx:145`). Dispositions (17 fixed, 2 partly, 3 accepted):**
+  1. HIGH PARTLY: the plan mixed two numbers. S1 pins the NOMINAL peak (0.15 to 0.5 and the sum rule, over every id in `cueIds`); the 0.05 to 0.98 bounds are the MEASURED offline peak (S1 edge 19). Wording fixed in 16.2 item 9 and edges 18 and 19; the reviewer's fix (widen S1's asserts) was NOT taken.
+  2. HIGH FIXED: a burst has no band; `finishTraining` checks `"burst" in result` first and a burst ends with no phrase (16.2 item 6, edge 12, mutant `band-burst-voiced`).
+  3. FIXED: 16.2 item 2 names the two `hop`s as the Kid Mode change; edge 15 checks both modes.
+  4. FIXED: the pad cue, the band phrase and the paid-request `coin` are gated on `isAdultMode` (edge 24; mutants `pad-cue-in-kid`, `band-cue-in-kid`, `coin-request-in-kid`).
+  5. FIXED: the last handled `t` lives in a `useRef` beside the play object (edge 23; mutant `arena-from-in-closure`).
+  6. FIXED: `offer` also needs dev speed 1 (edge 14; mutant `offer-dev-speed-voiced`).
+  7. FIXED by narrowing: a Bond level paid by a training result or a burst is silent (edge 13, 16.8).
+  8. FIXED (wording): the sound lags the frame by up to the 0.25 s stale limit after a stall; no sink offset.
+  9. FIXED: only a foe's blow can be parried.
+  10. FIXED: the band phrases begin after a 0.3 s rest (edge 12; mutant `band-no-rest`).
+  11. ACCEPTED: a panel over a round, the sounds go on behind it (edge 25; known-issues when built).
+  12. ACCEPTED with an edge: leaving a fight ends its sounds, a card tapped within 0.25 s of the knock-out loses the end phrase (edge 5).
+  13. ACCEPTED: both creatures guarding in one round play one `guard` (edge 21).
+  14. FIXED: edge 26 (the densest round, counted from the data against the 12-note cap).
+  15. FIXED: edge 11 (Stack pause and resume; sleep during a run).
+  16. FIXED: mutants added to edges 4, 7, 9, 10, 11, 13, 14, 15, 16, 20; edge 17 states why it has none.
+  17. FIXED: one id for the rest-less `level-up`.
+  18. FIXED: edge 18 says which S1 loops already run over every cue and which (the range) will be widened.
+  19. FIXED: citations of the sheet script (comment :5-6, calls :138 and :140).
+  20. PARTLY: S2 has no engine, so it should cost less than S1's 6.98 kB; the plan keeps the estimate, says it leaves out the sites, and measures the data first (16.4). A lazy chunk stays the owner's call.
+  21. FIXED: the gift row and 16.2 item 7 name both sites and the `legacy` condition.
+  22. FIXED: a sparkle tap has `find` and no `hop`.
+- **Next:** plan review 2 (running on 16975e1, the v2 delta); fix its findings; then the code in the order data file (measure its bundle cost first), planner and tables, sites, then the contact sheet, the scripts' review, the counted runs, docs and the PR. The owner merges. Still waiting for the owner's yes: the two proposed `~/CLAUDE.md` edits (S1 reflect entry) and the `CLAUDE.md` 7.8 and Phase 7 edit.
