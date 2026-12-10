@@ -49,6 +49,7 @@ const META = {
   "warning-line": { sizes: PHONE },
   "signed-out-free": { sizes: PHONE },
   "gate-refresh": { sizes: PHONE },
+  "fit-pad": { sizes: [...PHONES, ...SIDEWAYS] },
 };
 const ALL_IDS = Object.keys(META);
 
@@ -189,10 +190,11 @@ async function readKv(key) {
   return JSON.parse(JSON.stringify(value === undefined ? null : value));
 }
 
-// One window of the game on a signed in device, with the requests the checks read counted. `window` is the viewport; `signedIn` false writes a device that is signed out.
-async function openWindow(browser, size, { context = null, init = null, clock = false } = {}) {
+// One window of the game on a signed in device, with the requests the checks read counted. `size` is the viewport and the pixel ratio; `mobile` makes it a phone (touch, and a page that
+// overflows widens the window the page sees).
+async function openWindow(browser, size, { context = null, init = null, clock = false, mobile = false } = {}) {
   const [width, height, ratio] = size;
-  const ownContext = context ?? (await browser.newContext({ viewport: { width, height }, deviceScaleFactor: ratio, serviceWorkers: "block" }));
+  const ownContext = context ?? (await browser.newContext({ viewport: { width, height }, deviceScaleFactor: ratio, isMobile: mobile, hasTouch: mobile, serviceWorkers: "block" }));
   const page = await ownContext.newPage();
   const seen = { saves: 0, lists: 0, errors: [] };
   page.on("request", (request) => {
@@ -997,6 +999,185 @@ check("gate-refresh", async ({ browser, size }) => {
     await settingsPanel(page).waitFor({ state: "visible", timeout: 8000 });
   }
   return "the pad follows the list: released, cleared, changed, one request per visible event, a dead request does not block, a kid's Settings pad follows too";
+});
+
+// ---------- the layout of the pad and the Lock part ----------
+
+// Run in the page. Everything wrong with the pad at a window of W x H, as text ([] when nothing). The measures are the boxes the page drew (getBoundingClientRect, and a Range around
+// what is written in a key), never scrollWidth alone: the pad scrolls and clips, which scrollWidth does not show. `cancel` and `waiting` say what the state should show, so a pad
+// that lost its Cancel key or its seconds fails here and is not measured as another state.
+function padProblems({ W, H, cancel, waiting }) {
+  const problems = [];
+  const pad = document.querySelector(".pad");
+  if (!pad) return ["no pad on screen"];
+  const rect = (el) => el.getBoundingClientRect();
+  const at = (r) => `${r.left.toFixed(1)},${r.top.toFixed(1)} ${r.width.toFixed(1)}x${r.height.toFixed(1)}`;
+  const label = (el) => el.getAttribute("aria-label") ?? ((el.textContent ?? "").trim().slice(0, 12) || el.tagName);
+  if (document.documentElement.scrollWidth > W) problems.push(`page scrollWidth ${document.documentElement.scrollWidth} is past ${W}`);
+  const p = rect(pad);
+  if (Math.abs(p.left) > 1 || Math.abs(p.top) > 1 || Math.abs(p.width - W) > 1 || Math.abs(p.height - H) > 1) problems.push(`the pad is ${at(p)}, not the ${W}x${H} window`);
+  if (pad.scrollHeight > pad.clientHeight + 1 || pad.scrollWidth > pad.clientWidth + 1) problems.push(`the pad scrolls: content ${pad.scrollWidth}x${pad.scrollHeight} in ${pad.clientWidth}x${pad.clientHeight}`);
+  for (const el of pad.querySelectorAll("*")) {
+    if (el.closest(".pad-status")) continue; // the line for a screen reader is one clipped pixel
+    const r = rect(el);
+    if (r.left < -0.5 || r.top < -0.5 || r.right > W + 0.5 || r.bottom > H + 0.5) problems.push(`${el.tagName} "${label(el)}" at ${at(r)} is past the window`);
+  }
+  const keys = [...pad.querySelectorAll(".pad-keys button")];
+  const cancelKey = pad.querySelector(".pad-cancel");
+  if (keys.length !== 11) problems.push(`${keys.length} keys in the grid, not 11`);
+  if ((cancelKey !== null) !== cancel) problems.push(`Cancel is ${cancelKey ? "there" : "missing"}, expected ${cancel ? "there" : "missing"}`);
+  const waitText = (pad.querySelector(".pad-wait")?.textContent ?? "").trim();
+  if ((waitText !== "") !== waiting) problems.push(`the seconds are ${waitText === "" ? "missing" : `"${waitText}"`}, expected ${waiting ? "a number" : "none"}`);
+  const touchable = cancelKey ? [...keys, cancelKey] : keys;
+  for (const key of touchable) {
+    const r = rect(key);
+    if (r.width < 44 || r.height < 44) problems.push(`key "${label(key)}" is ${r.width.toFixed(1)} x ${r.height.toFixed(1)}, under 44`);
+    const inside = (inner, what) => {
+      if (inner.width > 0 && (inner.left < r.left - 0.5 || inner.right > r.right + 0.5 || inner.top < r.top - 0.5 || inner.bottom > r.bottom + 0.5)) problems.push(`${what} of key "${label(key)}" at ${at(inner)} is outside the key ${at(r)}`);
+    };
+    const range = document.createRange();
+    range.selectNodeContents(key);
+    inside(range.getBoundingClientRect(), "the content");
+    const drawn = key.querySelector("svg");
+    if (drawn) inside(rect(drawn), "the drawing");
+  }
+  const parts = [["lock picture", pad.querySelector(".pad-top > img")], ["dots", pad.querySelector(".pad-dots")], ...touchable.map((key) => [`key "${label(key)}"`, key])];
+  if (waiting) parts.push(["seconds", pad.querySelector(".pad-wait")]);
+  if (parts.some(([, el]) => el === null)) return [...problems, "a part of the pad is missing"];
+  for (let a = 0; a < parts.length; a++) {
+    for (let b = a + 1; b < parts.length; b++) {
+      const x = rect(parts[a][1]);
+      const y = rect(parts[b][1]);
+      const w = Math.min(x.right, y.right) - Math.max(x.left, y.left);
+      const h = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top);
+      if (w > 0.5 && h > 0.5) problems.push(`${parts[a][0]} and ${parts[b][0]} overlap (${w.toFixed(1)} x ${h.toFixed(1)})`);
+    }
+  }
+  const wait = pad.querySelector(".pad-wait");
+  if (waiting && wait) {
+    const range = document.createRange();
+    range.selectNodeContents(wait);
+    const t = range.getBoundingClientRect();
+    const w = rect(wait);
+    if (t.left < w.left - 0.5 || t.right > w.right + 0.5 || t.top < w.top - 0.5 || t.bottom > w.bottom + 0.5) problems.push(`the seconds at ${at(t)} are outside their box ${at(w)}`);
+  }
+  return problems;
+}
+
+// Run in the page. The Lock part of Settings at window width W: its words (each line of each text, by Range), its buttons and its box, against the panel and the window. `buttons` is
+// the list of button names it must show, `status` the status line (or ""), `warning` whether the line about kids shows: a part in another state fails here.
+function lockProblems({ W, buttons, status, warning }) {
+  const problems = [];
+  const panel = document.querySelector('[role="dialog"][aria-label="Settings"]');
+  if (!panel) return ["no Settings panel on screen"];
+  const part = [...panel.querySelectorAll("fieldset")].find((f) => (f.querySelector("legend")?.textContent ?? "").trim() === "Lock");
+  if (!part) return ["no Lock part in Settings"];
+  const at = (r) => `${r.left.toFixed(1)},${r.top.toFixed(1)} ${r.width.toFixed(1)}x${r.height.toFixed(1)}`;
+  const pr = panel.getBoundingClientRect();
+  const box = part.getBoundingClientRect();
+  const right = Math.min(pr.right, W) + 0.5;
+  if (document.documentElement.scrollWidth > W) problems.push(`page scrollWidth ${document.documentElement.scrollWidth} is past ${W}`);
+  if (box.left < pr.left - 0.5 || box.right > right) problems.push(`the Lock part ${at(box)} is past the panel ${at(pr)} or the window`);
+  const names = [...part.querySelectorAll("button")].map((b) => (b.textContent ?? "").trim());
+  if (JSON.stringify(names) !== JSON.stringify(buttons)) problems.push(`buttons ${JSON.stringify(names)}, expected ${JSON.stringify(buttons)}`);
+  const lines = [...part.querySelectorAll("p")].map((e) => (e.textContent ?? "").trim());
+  if (!lines.some((line) => line.startsWith("Dad has"))) problems.push("the hint line is missing");
+  const kidsLine = "Kids can open a grown-up player that has no PIN.";
+  const others = lines.filter((line) => !line.startsWith("Dad has") && line !== kidsLine);
+  if (JSON.stringify(others) !== JSON.stringify(status === "" ? [] : [status])) problems.push(`status lines ${JSON.stringify(others)}, expected ${JSON.stringify(status)}`);
+  if (lines.includes(kidsLine) !== warning) problems.push(`the line about kids is ${warning ? "missing" : "there"}`);
+  const walker = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
+  let texts = 0;
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if ((node.textContent ?? "").trim() === "") continue;
+    texts += 1;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    for (const r of range.getClientRects()) {
+      if (r.left < box.left - 0.5 || r.right > box.right + 0.5 || r.right > right) problems.push(`text "${(node.textContent ?? "").trim().slice(0, 20)}" line ${at(r)} is past the Lock part ${at(box)}`);
+    }
+  }
+  if (texts < 3) problems.push(`only ${texts} texts read in the Lock part`);
+  for (const button of part.querySelectorAll("button")) {
+    const r = button.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(button);
+    const t = range.getBoundingClientRect();
+    if (t.left < r.left - 0.5 || t.right > r.right + 0.5 || t.top < r.top - 0.5 || t.bottom > r.bottom + 0.5) problems.push(`the words of "${(button.textContent ?? "").trim()}" ${at(t)} are outside the button ${at(r)}`);
+    if (r.right > right) problems.push(`button "${(button.textContent ?? "").trim()}" ${at(r)} is past the window`);
+  }
+  return problems;
+}
+
+check("fit-pad", async ({ browser, size }) => {
+  const [W, H] = size;
+  const done = [];
+  const pad = async (page, what, state) => {
+    expectEq(await page.evaluate(padProblems, { W, H, ...state }), [], `${what}`);
+    done.push(what);
+  };
+  const lock = async (page, what, state) => {
+    expectEq(await page.evaluate(lockProblems, { W, ...state }), [], `${what}`);
+    done.push(what);
+  };
+  const options = { mobile: true, clock: true };
+  // 1. the start pad of an account with two players (Cancel), then the same pad in a wait
+  {
+    const dev = await signedInDevice(browser, size, [{ name: "Dad", kind: "adult", pin: "1234" }, MIA], options);
+    const { page } = dev;
+    await waitPicker(page);
+    await tile(page, "Dad").click();
+    await waitPad(page);
+    await pad(page, "start pad with Cancel", { cancel: true, waiting: false });
+    for (let n = 1; n <= 5; n++) await wrongEntry(page, "0000");
+    expectEq(await waitNumber(page), "60", "seconds shown after the fifth wrong entry");
+    await pad(page, "start pad in a wait", { cancel: true, waiting: true });
+  }
+  // 2. the start pad of an account with one player: no Cancel
+  {
+    const dev = await signedInDevice(browser, size, [{ name: "Dad", kind: "adult", pin: "1234" }], options);
+    await waitPad(dev.page);
+    await pad(dev.page, "start pad without Cancel", { cancel: false, waiting: false });
+  }
+  // 3. a kid taps Settings: the pad asks for a grown-up's PIN; the page behind it (the game) is measured first
+  {
+    const dev = await signedInDevice(browser, size, [{ name: "Dad", kind: "adult", pin: "1234" }, MIA], options);
+    const { page } = dev;
+    await enterAs(dev, "Mia");
+    const before = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(before <= W, `the game behind the pad is ${before} wide in a ${W} window`);
+    await openSettings(page);
+    await waitPad(page);
+    await pad(page, "Settings pad", { cancel: true, waiting: false });
+  }
+  // 4. a grown-up's seventh tap on the version: the developer pad
+  {
+    const dev = await signedInDevice(browser, size, [{ name: "Dad", kind: "adult", pin: "1234" }, MIA], options);
+    const { page } = dev;
+    await enterAs(dev, "Dad", "1234");
+    await openSettings(page);
+    await tapVersion(page, 7);
+    await waitPad(page);
+    await pad(page, "developer pad", { cancel: true, waiting: false });
+  }
+  // 5. the Lock part of a grown-up with no PIN, the Set pad over Settings, and the part again once the PIN is saved
+  {
+    const dev = await signedInDevice(browser, size, [{ name: "Dad", kind: "adult" }, MIA], options);
+    const { page } = dev;
+    await enterAs(dev, "Dad");
+    await openSettings(page);
+    await lockPart(page).scrollIntoViewIfNeeded({ timeout: 5000 });
+    await lock(page, "Lock part with no PIN", { buttons: ["Set a PIN"], status: "", warning: true });
+    await lockButton(page, "Set a PIN").click();
+    await waitPad(page);
+    await clickKeys(page, "123");
+    await pad(page, "Set pad over Settings", { cancel: true, waiting: false });
+    await clickKeys(page, "41234");
+    await settingsPanel(page).locator('p[role="status"]', { hasText: "PIN saved." }).waitFor({ state: "visible", timeout: 8000 });
+    await lockPart(page).scrollIntoViewIfNeeded({ timeout: 5000 });
+    await lock(page, "Lock part with a PIN and its status", { buttons: ["Change PIN", "Remove PIN"], status: "PIN saved.", warning: false });
+  }
+  return `${done.length} states measured at ${W}x${H}: ${done.join("; ")}`;
 });
 
 // ---------- the runner ----------

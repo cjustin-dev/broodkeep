@@ -1,7 +1,7 @@
 #!/bin/bash
 # The PIN lock (profiles slice 2, docs/profiles-plan.md section 11) in a browser, against the built game (dist/) and its real routes: wrangler serves dist/ and functions/ with a
 # fresh local D1 (all migrations applied) that this script makes each run, so every run starts with no accounts.
-#   ./run-pins.sh --sheet            takes the contact-sheet pictures (pins-sheet.mjs) into $VERIFY_OUT/pins-sheet; no assertions
+#   ./run-pins.sh --sheet            takes the contact-sheet pictures (pins-sheet.mjs) into $VERIFY_OUT/pins-sheet and stitches one picture per window (stitch-pins.py); no assertions
 #   ./run-pins.sh [checker flags]    runs the checks of pins-browser.mjs; flags: --only id1,id2  --sizes 320x568@1  (see the head of that file)
 # Environment: PINS_PORT (default 4186) is the port; PINS_ROOT is the tree to serve (default this repo: the mutation runner points it at its copy).
 # The exit code is the script's: 0 all passed, 1 a check failed, 2 the run could not start. Output: $VERIFY_OUT/pins-browser.out
@@ -28,6 +28,7 @@ if [ "$1" = "--sheet" ]; then
   node pins-sheet.mjs --base "http://127.0.0.1:$PORT" --code "$CODE" --out "$VERIFY_OUT/pins-sheet" > "$VERIFY_OUT/pins-sheet.out" 2>&1
   rc=$?
   tail -n 5 "$VERIFY_OUT/pins-sheet.out"
+  [ "$rc" -eq 0 ] && { python3 stitch-pins.py; rc=$?; }
   exit $rc
 fi
 node pins-browser.mjs --base "http://127.0.0.1:$PORT" --code "$CODE" "$@" > "$VERIFY_OUT/pins-browser.out" 2>&1
