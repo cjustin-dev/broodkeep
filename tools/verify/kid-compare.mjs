@@ -268,7 +268,7 @@ async function loadPage(browser, base, save, [w, h], screen, inject, expectHome 
       const label = await page.locator('[role="img"][aria-label]').first().getAttribute("aria-label");
       if (!label || !label.includes(wanted)) throw new Error(`the seeded save was not loaded: the room's picture says "${label}", expected it to name ${wanted}`);
     }
-    if (inject) await page.addStyleTag({ content: `${INJECT_CSS}\n${INJECT_BOOK_CSS}` + (expectHome ? `\n${INJECT_STAGE_CSS}` : "") });
+    if (inject) await page.addStyleTag({ content: INJECT_CSS + (expectHome ? `\n${INJECT_STAGE_CSS}` : `\n${INJECT_BOOK_CSS}`) });
     if (screen === "room-feed") {
       await page.locator('button[aria-label="Feed"]').click();
       await page.locator('.tray[aria-label="Choose food"]').waitFor({ state: "visible", timeout: 5000 });
