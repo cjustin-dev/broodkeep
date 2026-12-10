@@ -12,7 +12,8 @@
 // in only one build is a DIFF. For a save with a creature the room's picture must name it, so a save the app could not read is an ERROR.
 // SUMMARY styles = computed style values dumped from the old build, summed over all pages.
 // --selftest runs the comparison once more with INJECT_CSS added to the NEW build's pages only, and requires differences > 0 on EVERY
-// non-egg page and no ERROR line in that run (an egg page may show none).
+// non-egg page and no ERROR line in that run (an egg page may show none). Without --expect-home, its INJECT_BOOK_CSS matches only inside the Creature Book's panel, and the Book page of every save (an egg's too) must
+// report it (with --expect-home there are no Book pages and the rule is not injected): the room under the open panel shows the other injected change, so without this a Book page that never opened would still pass.
 // --expect-home (the Home slice H1, where the room is meant to change in Kid Mode too): a difference listed in expectedHome() is counted as expected=N and is not a
 // difference; every other one is, as before. It also needs the expected ones to be THERE: the stage's centring and the picture's grid cell on every page, the keyboard and touch settings
 // of the room's picture on every room page and, where a creature is in the home, the room's name in its words (missing=N otherwise), so a build that lost the change cannot pass by showing no difference. With --selftest the injected change also
@@ -36,6 +37,7 @@ const IGNORED_PROPS = [];
 
 // The selftest's deliberate Kid-visible change, added to the new build's pages only.
 const INJECT_CSS = ".care{gap:7px !important}\n.dock{padding-left:9px !important}";
+const INJECT_BOOK_CSS = ".book-page h3{letter-spacing:2px !important}"; // inside the Book's panel only: the selftest needs it on every Book page
 const INJECT_STAGE_CSS = ".stage{padding-left:3px !important}"; // with --expect-home --selftest: a change to the stage that the list of expected differences must not swallow
 
 // Game time 2026-11-22T15:00:00Z (frozen), in ms.
@@ -102,15 +104,16 @@ function loadSave(name) {
   return save;
 }
 
-// room always; room with the Feed tray when the creature is awake and at home; habitat and arena for a living creature.
-// An egg has only the room (no Nav buttons).
-function screensFor(save) {
-  if (save.phase === "egg") return ["room"];
+// room always; room with the Feed tray when the creature is awake and at home; habitat and arena for a living creature; the Creature Book (the panel over the room) for every save, an egg's too,
+// unless `withBook` is false (--expect-home keeps its old pages). An egg has no Nav buttons.
+function screensFor(save, withBook) {
+  const book = withBook ? ["book"] : [];
+  if (save.phase === "egg") return ["room", ...book];
   if (save.phase !== "alive") throw new Error(`unexpected phase ${save.phase}`);
   const screens = ["room"];
   const c = save.creature;
   if (c && c.sleep == null && c.job == null) screens.push("room-feed");
-  screens.push("habitat", "arena");
+  screens.push("habitat", "arena", ...book);
   return screens;
 }
 
@@ -265,7 +268,7 @@ async function loadPage(browser, base, save, [w, h], screen, inject, expectHome 
       const label = await page.locator('[role="img"][aria-label]').first().getAttribute("aria-label");
       if (!label || !label.includes(wanted)) throw new Error(`the seeded save was not loaded: the room's picture says "${label}", expected it to name ${wanted}`);
     }
-    if (inject) await page.addStyleTag({ content: INJECT_CSS + (expectHome ? `\n${INJECT_STAGE_CSS}` : "") });
+    if (inject) await page.addStyleTag({ content: INJECT_CSS + (expectHome ? `\n${INJECT_STAGE_CSS}` : `\n${INJECT_BOOK_CSS}`) });
     if (screen === "room-feed") {
       await page.locator('button[aria-label="Feed"]').click();
       await page.locator('.tray[aria-label="Choose food"]').waitFor({ state: "visible", timeout: 5000 });
@@ -273,6 +276,9 @@ async function loadPage(browser, base, save, [w, h], screen, inject, expectHome 
       const label = screen === "habitat" ? "Habitat" : "Arena";
       await page.locator(`button[aria-label="${label}"]`).click();
       await page.locator(`button[aria-label="${label}"][aria-pressed="true"]`).waitFor({ state: "attached", timeout: 5000 });
+    } else if (screen === "book") {
+      await page.locator('button[aria-label="Creature Book"]').click();
+      await page.locator('section.panel[role="dialog"][aria-label="Creature Book"]').waitFor({ state: "visible", timeout: 5000 });
     }
     await page.waitForTimeout(SETTLE_MS);
     // Freeze every CSS animation and transition at its start, so a build caught mid-movement cannot differ from one at rest by timing alone.
@@ -289,7 +295,7 @@ async function loadPage(browser, base, save, [w, h], screen, inject, expectHome 
 // ---------- the comparison over every page ----------
 
 async function runComparison(browser, cfg, print) {
-  const tot = { pages: 0, elements: 0, styles: 0, differences: 0, ignored: 0, errors: 0, zeroDiffPages: [], expected: 0, missing: 0, stageUnswallowed: 0 };
+  const tot = { pages: 0, elements: 0, styles: 0, differences: 0, ignored: 0, errors: 0, zeroDiffPages: [], expected: 0, missing: 0, stageUnswallowed: 0, bookPages: 0, bookUnseen: 0 };
   const counters = { ignored: 0 };
   const out = (line) => {
     if (print) console.log(line);
@@ -297,7 +303,7 @@ async function runComparison(browser, cfg, print) {
   for (const name of SAVE_NAMES) {
     const save = loadSave(name);
     for (const size of SIZES) {
-      for (const screen of screensFor(save)) {
+      for (const screen of screensFor(save, !cfg.expectHome)) {
         const sizeText = `${size[0]}x${size[1]}`;
         const id = `${name} ${screen} ${sizeText}`;
         try {
@@ -336,6 +342,10 @@ async function runComparison(browser, cfg, print) {
             }
           }
           if (cfg.expectHome && cfg.inject && diffs.some((d) => d.key.endsWith("|div|stage") && d.prop === "padding-left")) tot.stageUnswallowed++;
+          if (screen === "book" && cfg.inject) {
+            tot.bookPages++; // the Book's own headings must show the injected letter-spacing: the panel was opened and dumped
+            if (!diffs.some((d) => d.prop === "letter-spacing" && d.key.includes("|h3|"))) tot.bookUnseen++;
+          }
           tot.expected += expected;
           if (diffs.length === 0 && save.phase !== "egg") tot.zeroDiffPages.push(id); // the selftest needs every non-egg page to show its injected change
           for (const d of diffs.slice(0, MAX_DIFF_LINES)) {
@@ -374,11 +384,12 @@ async function main() {
       const st = await runComparison(browser, { old: args.old, new: args.new, inject: true, expectHome: args.expectHome }, false);
       // The injected CSS (.care gap, .dock padding) must show on EVERY page that is not an egg, and the selftest run must have no ERROR.
       const stageOk = !args.expectHome || st.stageUnswallowed === st.pages; // every page, an egg's too: the stage is padded on all of them
-      if (st.differences > 0 && st.zeroDiffPages.length === 0 && st.errors === 0 && stageOk) {
-        console.log(`SELFTEST ok: ${st.differences} differences found, on all ${st.pages} pages compared (egg pages may show none)${args.expectHome ? `; the stage's padding reported on ${st.stageUnswallowed} of ${st.pages}` : ""}`);
+      const bookOk = args.expectHome || (st.bookPages > 0 && st.bookUnseen === 0); // every Book page shows the change made inside the Book's panel
+      if (st.differences > 0 && st.zeroDiffPages.length === 0 && st.errors === 0 && stageOk && bookOk) {
+        console.log(`SELFTEST ok: ${st.differences} differences found, on all ${st.pages} pages compared (egg pages may show none)${args.expectHome ? `; the stage's padding reported on ${st.stageUnswallowed} of ${st.pages}` : `; the Book's headings reported on ${st.bookPages - st.bookUnseen} of ${st.bookPages} Book pages`}`);
       } else {
         selftestOk = false;
-        console.log(`SELFTEST FAILED: ${st.differences} differences, ${st.errors} ERROR line(s), pages with no difference: ${st.zeroDiffPages.join("; ") || "none"}${args.expectHome ? `, the stage's padding reported on ${st.stageUnswallowed} of ${st.pages}` : ""}`);
+        console.log(`SELFTEST FAILED: ${st.differences} differences, ${st.errors} ERROR line(s), pages with no difference: ${st.zeroDiffPages.join("; ") || "none"}${args.expectHome ? `, the stage's padding reported on ${st.stageUnswallowed} of ${st.pages}` : `, the Book's headings reported on ${st.bookPages - st.bookUnseen} of ${st.bookPages} Book pages`}`);
       }
     }
     const tot = await runComparison(browser, { old: args.old, new: args.new, inject: false, expectHome: args.expectHome }, true);
