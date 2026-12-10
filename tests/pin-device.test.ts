@@ -144,7 +144,8 @@ describe("the list the page holds and the open profile", () => {
       expect(written).toEqual([]);
     });
 
-    it("says only that the server cannot be reached when it is offline (the offline text of cloud.ts talks about the game)", async () => {
+    // (the offline text of cloud.ts, "Your game is still saved on this device.", is about the game, which a PIN is not)
+    it("says only that the server cannot be reached when it is offline", async () => {
       api.setPin.mockReturnValue(Promise.resolve({ ok: false as const, error: { kind: "offline" as const, message: "Cannot reach the server. Your game is still saved on this device." } }));
       const roster = make("ann", LIST);
       expect(await roster.setPin(4, HASH)).toBe("Cannot reach the server.");

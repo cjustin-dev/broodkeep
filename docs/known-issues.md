@@ -785,5 +785,11 @@ Found while planning and reviewing A1.2, in the game as it is (none are new, non
 - **A hung hash check leaves the pad on "checking"** (no timeout, plan 11.2 item 11), and **a right entry can wipe a wait that another window set while this
   one was hashing.** Both accepted.
 - **The shake and the pulse of the dots are not checked.** The browser script reads `data-shaking`, not the movement.
+- **Escape on a pad that has a Cancel is not checked.** `pad-keys` presses Escape on the single player's pad (no Cancel), where a way past the lock would be
+  at stake; a build whose Escape cancelled a start pad with a Cancel would pass, and gains nothing the Cancel key does not already give.
+- **A signed in device with no list is not a browser case.** The Lock part's guard has three overlapping tests (signed out, no list, no open profile), so no single
+  one can be mutated alone; the browser checks the signed out and the kid cases.
+- **Two older tools do not compare `tsconfig.json`** (the JSX settings come from it): `BUILD_INPUTS` of `tools/verify/mutate-secret-ui.py` and `require_dist` in
+  `tools/verify/lib.sh`. The PIN runner (`mutate-pins-ui.py`) does. Not fixed: those belong to merged slices.
 - **The PIN write ran on wrangler's local D1 only.** The live database's `pin_hash` column and the `changes` count of the update are the owner's live check
   (`SELECT pin_hash FROM profiles;` in the D1 Console, plan 11.5).

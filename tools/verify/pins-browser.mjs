@@ -101,6 +101,14 @@ const sizeFilter =
 
 // ---------- small helpers ----------
 
+// The uncaught errors of every page a check opened (one list per window); the runner fails the check that raised one.
+const PAGE_ERRORS = [];
+// The windows a check opened; the runner closes them when the check ends, so a long run is not slowed by the canvases of the ones before.
+const OPEN_CONTEXTS = [];
+
+// How long a read of "nothing opened" waits. pad-pick prints how long an opening takes (the game on screen and its first save request, from the last key); this is several times that.
+const QUIET_MS = 2000;
+
 const oneLine = (text) => String(text).replace(/\s+/g, " ").slice(0, 600);
 
 function expect(condition, what) {
@@ -195,11 +203,16 @@ async function readKv(key) {
 async function openWindow(browser, size, { context = null, init = null, clock = false, mobile = false } = {}) {
   const [width, height, ratio] = size;
   const ownContext = context ?? (await browser.newContext({ viewport: { width, height }, deviceScaleFactor: ratio, isMobile: mobile, hasTouch: mobile, serviceWorkers: "block" }));
+  if (context === null) OPEN_CONTEXTS.push(ownContext); // (a window of a context the caller made is closed with that context)
   const page = await ownContext.newPage();
-  const seen = { saves: 0, lists: 0, errors: [] };
+  const seen = { saves: 0, saveQueries: [], lists: 0, errors: [] };
+  PAGE_ERRORS.push(seen.errors);
   page.on("request", (request) => {
-    const { pathname } = new URL(request.url());
-    if (pathname === "/api/save") seen.saves += 1;
+    const { pathname, search } = new URL(request.url());
+    if (pathname === "/api/save") {
+      seen.saves += 1;
+      seen.saveQueries.push(search);
+    }
     if (pathname === "/api/profiles" && request.method() === "GET") seen.lists += 1;
   });
   page.on("pageerror", (error) => seen.errors.push(error.message));
@@ -243,7 +256,6 @@ const padOn = async (page) => (await dialog(page).count()) > 0;
 const pickerOn = async (page) => (await page.locator(".picker-grid").count()) > 0;
 const gameOn = async (page) => (await roomCanvas(page).count()) > 0;
 const filled = (page) => page.locator('.pad-dot[data-filled="true"]').count();
-const shaking = (page) => page.locator('.pad-dots[data-shaking="true"]').count();
 
 async function waitFor(page, what, test, ms = 8000) {
   try {
@@ -269,7 +281,7 @@ async function pressKeys(page, text) {
 async function wrongEntry(page, pin, how = "click") {
   if (how === "click") await clickKeys(page, pin);
   else await pressKeys(page, pin);
-  await waitFor(page, "the dots to clear after a wrong entry", () => document.querySelectorAll('.pad-dot[data-filled="true"]').length === 0 && document.querySelector('.pad-dots[data-shaking="true"]') !== null);
+  await waitFor(page, "the dots to shake and clear after a wrong entry (a pad that took the entry as the next step, or as a right one, does neither)", () => document.querySelectorAll('.pad-dot[data-filled="true"]').length === 0 && document.querySelector('.pad-dots[data-shaking="true"]') !== null);
 }
 
 // The visible text of the pad, without the line that is only for a screen reader.
@@ -289,10 +301,11 @@ const MIA = { name: "Mia", kind: "kid" };
 
 // Starts the game for the profile with a PIN, the picker first (two players): the tile is tapped and the pad asked for.
 check("pad-pick", async ({ browser, size }) => {
-  const dev = await signedInDevice(browser, size, [{ name: "Player", kind: "adult", pin: "1234" }, MIA]);
+  // Ben, the second grown-up, holds the PIN: a build that opened the first profile whatever tile was tapped would be seen in the save requests.
+  const dev = await signedInDevice(browser, size, [{ name: "Player", kind: "adult" }, { name: "Ben", kind: "adult", pin: "1234" }, MIA]);
   const { page, seen } = dev;
   await waitPicker(page);
-  await tile(page, "Player").click();
+  await tile(page, "Ben").click();
   await waitPad(page);
   expect(!(await pickerOn(page)), "the picker is still on screen behind the pad");
   expect(!(await gameOn(page)) && seen.saves === 0, "a game opened before the PIN was entered");
@@ -301,11 +314,15 @@ check("pad-pick", async ({ browser, size }) => {
   expect(await padOn(page), "the pad closed after a wrong entry");
   expect(!(await gameOn(page)) && seen.saves === 0, "a wrong entry opened the game");
   await clickKeys(page, "1234");
+  const lastKey = Date.now();
   await waitGame(page);
-  await page.waitForTimeout(500);
+  for (let waited = 0; seen.saves === 0 && waited < 50; waited++) await page.waitForTimeout(100);
+  const openedIn = Date.now() - lastKey;
   expect(seen.saves > 0, "the game opened but no /api/save request followed");
+  const benQuery = `?profile=${dev.idOf("Ben")}`;
+  expect(seen.saveQueries.every((query) => query === benQuery), `the save requests are not all for Ben's profile (${benQuery}): ${seen.saveQueries.join(" ")}`);
   expect(!(await padOn(page)), "the pad is still on screen after a right entry");
-  return "pad, wrong entry stays, right entry opens the game (screen and /api/save request)";
+  return `pad, wrong entry stays, right entry opens Ben's game (screen and /api/save request, ${openedIn} ms after the last key)`;
 });
 
 // After a right entry a reload asks again: nothing is remembered.
@@ -317,6 +334,8 @@ check("pad-reload", async ({ browser, size }) => {
   await waitPad(page);
   await clickKeys(page, "1234");
   await waitGame(page);
+  for (let waited = 0; seen.saves === 0 && waited < 50; waited++) await page.waitForTimeout(100); // (the game's first save is in, so none is on its way when the count restarts)
+  expect(seen.saves > 0, "the game opened but no /api/save request followed");
   seen.saves = 0;
   await page.reload();
   await waitPad(page);
@@ -380,7 +399,7 @@ check("pad-cancel", async ({ browser, size }) => {
   await waitPicker(page);
   // The digits of the right PIN typed after Cancel open nothing.
   await pressKeys(page, "1234");
-  await page.waitForTimeout(800);
+  await page.waitForTimeout(QUIET_MS);
   expect(await pickerOn(page), "the picker went away after digits typed following Cancel");
   expect(!(await gameOn(page)) && seen.saves === 0, "digits typed after Cancel opened a game");
   expect(!(await padOn(page)), "a pad came back after digits typed following Cancel");
@@ -421,7 +440,7 @@ check("pad-late-answers", async ({ browser, size }) => {
   await page.locator(".pad-cancel").click();
   await waitPicker(page);
   release();
-  await page.waitForTimeout(800);
+  await page.waitForTimeout(QUIET_MS);
   expect(await pickerOn(page), "the picker went away when the held answer arrived");
   expect(!(await gameOn(page)) && seen.saves === 0, "a late answer opened a game after Cancel");
   expect(!(await padOn(page)), "a pad came back when the held answer arrived");
@@ -534,7 +553,7 @@ check("pad-no-words", async ({ browser, size }) => {
   return `no word in ${seenStates.join(", ")}; the status line has words`;
 });
 
-// A kid's Settings ask any grown-up's PIN while one exists; with none they open at once (paired).
+// A kid's Settings ask any grown-up's PIN while one exists (with none they open at once: settings-kid-free, the paired check).
 check("settings-kid", async ({ browser, size }) => {
   const dev = await signedInDevice(browser, size, [{ name: "Player", kind: "adult", pin: "1111" }, { name: "Ben", kind: "adult", pin: "2222" }, MIA]);
   const { page } = dev;
@@ -780,7 +799,7 @@ check("lock-flows", async ({ browser, size }) => {
   await lockButton(page, "Change PIN").waitFor({ state: "visible", timeout: 8000 });
   expectEq(patches.length, 1, "requests sent after the first PIN");
   expectEq(Object.keys(patches[0]).sort(), ["id", "pinHash"], "keys of the set request");
-  expect(patches[0].id === playerId && hashMatches(patches[0].pinHash, "3333"), `the set request is not Player's hash of 3333: ${JSON.stringify(patches[0]).slice(0, 80)}`);
+  expect(patches[0].id === playerId && hashMatches(patches[0].pinHash, "3333"), "the set request is not for Player with a hash of the PIN typed twice (the body is not printed: it holds a hash)");
   expect(!hashMatches(patches[0].pinHash, "1111") && !hashMatches(patches[0].pinHash, "2222"), "the set hash is made from an entry of the mismatched round");
   // Changing asks for the current PIN first.
   await lockButton(page, "Change PIN").click();
@@ -793,8 +812,8 @@ check("lock-flows", async ({ browser, size }) => {
   expectEq(patches.length, 1, "requests sent before the new PIN was typed");
   await clickKeys(page, "5555");
   await clickKeys(page, "5555");
-  await waitFor(page, "the second request", () => true);
-  await page.waitForTimeout(800);
+  for (let waited = 0; patches.length < 2 && waited < 80; waited++) await page.waitForTimeout(100); // (the second request, once the hash is made)
+  await page.waitForTimeout(500); // (and no third one)
   expectEq(patches.length, 2, "requests sent after the change");
   expect(hashMatches(patches[1].pinHash, "5555"), "the changed hash is not made from 5555");
   // Removing asks for the current PIN first, and sends null.
@@ -806,7 +825,7 @@ check("lock-flows", async ({ browser, size }) => {
   await clickKeys(page, "5555");
   await lockButton(page, "Set a PIN").waitFor({ state: "visible", timeout: 8000 });
   expectEq(patches.length, 3, "requests sent after the removal");
-  expectEq(patches[2], { id: playerId, pinHash: null }, "the removal request");
+  expect(Object.keys(patches[2]).sort().join() === "id,pinHash" && patches[2].id === playerId && patches[2].pinHash === null, "the removal request is not { id: Player's, pinHash: null } (the body is not printed: it could hold a hash)");
   return "set twice (a mismatch sets nothing), change and remove each ask the current PIN first";
 });
 
@@ -828,7 +847,7 @@ check("lock-part", async ({ browser, size }) => {
   await waitPad(page);
   await clickKeys(page, "1234");
   await lockButton(page, "Set a PIN").waitFor({ state: "visible", timeout: 8000 });
-  expectEq(patches[1]?.pinHash, null, "Remove did not send null");
+  expect(patches[1]?.pinHash === null, "Remove did not send a null pinHash (the body is not printed: it could hold a hash)");
   // offline: the PIN is not saved, and nothing pretends it is
   await context.setOffline(true);
   await lockButton(page, "Set a PIN").click();
@@ -899,9 +918,9 @@ check("signed-out-free", async ({ browser, size }) => {
 // ---------- what the pad does with the account's list ----------
 
 // Holds, never answers, or fails the page's list requests (GET /api/profiles), and counts them.
-function controlList(page) {
+async function controlList(page) {
   const ctl = { mode: "pass", asked: 0, held: [] };
-  page.route("**/api/profiles", async (route) => {
+  await page.route("**/api/profiles", async (route) => {
     if (route.request().method() !== "GET") return route.continue();
     ctl.asked += 1;
     if (ctl.mode === "hold") await new Promise((resolve) => ctl.held.push(resolve));
@@ -927,7 +946,7 @@ check("gate-refresh", async ({ browser, size }) => {
   {
     const dev = await signedInDevice(browser, size, spec, { start: false });
     const { page } = dev;
-    const ctl = controlList(page);
+    const ctl = await controlList(page);
     ctl.mode = "hold";
     await serverPatch(dev, { id: dev.idOf("Player"), pinHash: null });
     await page.goto(`${BASE}/`);
@@ -944,7 +963,6 @@ check("gate-refresh", async ({ browser, size }) => {
   {
     const dev = await signedInDevice(browser, size, spec);
     const { page } = dev;
-    const ctl = controlList(page);
     await waitPicker(page);
     await tile(page, "Player").click();
     await waitPad(page);
@@ -953,14 +971,13 @@ check("gate-refresh", async ({ browser, size }) => {
     expect(await padOn(page) && !(await gameOn(page)), "the pad went away before the page came back to the front");
     await fireVisible(page);
     await waitGame(page);
-    void ctl;
   }
   // 3. changed while the pad is up: the old PIN is a wrong entry, the new one is right, and no list request follows the refresh's own
   // 4. one visibilitychange sends exactly one list request, and a hidden one none
   {
     const dev = await signedInDevice(browser, size, spec);
     const { page } = dev;
-    const ctl = controlList(page);
+    const ctl = await controlList(page);
     await waitPicker(page);
     await tile(page, "Player").click();
     await waitPad(page);
@@ -988,7 +1005,7 @@ check("gate-refresh", async ({ browser, size }) => {
   for (const mode of ["never", "fail"]) {
     const dev = await signedInDevice(browser, size, spec, { start: false });
     const { page } = dev;
-    const ctl = controlList(page);
+    const ctl = await controlList(page);
     ctl.mode = mode;
     await page.goto(`${BASE}/`);
     await waitPicker(page);
@@ -1158,8 +1175,18 @@ check("fit-pad", async ({ browser, size }) => {
     const dev = await signedInDevice(browser, size, [{ name: "Dad", kind: "adult", pin: "1234" }, MIA], options);
     const { page } = dev;
     await enterAs(dev, "Mia");
-    const before = await page.evaluate(() => document.documentElement.scrollWidth);
-    expect(before <= W, `the game behind the pad is ${before} wide in a ${W} window`);
+    // (read until two reads 150 ms apart agree: a page still laying out right after it opened may be wider for a moment; one that stays wider fails)
+    let before = -1;
+    for (let reads = 0; reads < 20; reads++) {
+      const now = await page.evaluate(() => document.documentElement.scrollWidth);
+      if (now === before) break;
+      before = now;
+      await page.waitForTimeout(150);
+    }
+    if (before > W) {
+      const wide = await page.evaluate((limit) => [...document.querySelectorAll("body *")].filter((el) => el.getBoundingClientRect().right > limit + 0.5).slice(0, 3).map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 40)}`), W);
+      throw new Error(`the game behind the pad is ${before} wide in a ${W} window, after the width stopped changing; reaching past it: ${wide.join(", ") || "nothing found"}`);
+    }
     await openSettings(page);
     await waitPad(page);
     await pad(page, "Settings pad", { cancel: true, waiting: false });
@@ -1190,6 +1217,13 @@ check("fit-pad", async ({ browser, size }) => {
     await settingsPanel(page).locator('p[role="status"]', { hasText: "PIN saved." }).waitFor({ state: "visible", timeout: 8000 });
     await lockPart(page).scrollIntoViewIfNeeded({ timeout: 5000 });
     await lock(page, "Lock part with a PIN and its status", { buttons: ["Change PIN", "Remove PIN"], status: "PIN saved.", warning: false });
+    for (const [button, what] of [["Change PIN", "Change pad over Settings"], ["Remove PIN", "Remove pad over Settings"]]) {
+      await lockButton(page, button).click();
+      await waitPad(page);
+      await pad(page, what, { cancel: true, waiting: false });
+      await page.locator(".pad-cancel").click();
+      await dialog(page).waitFor({ state: "hidden", timeout: 5000 });
+    }
   }
   return `${done.length} states measured at ${W}x${H}: ${done.join("; ")}`;
 });
@@ -1202,7 +1236,13 @@ const windowsFor = (id) => {
   return sizeFilter === null ? sizes : sizes.filter((size) => sizeFilter.some((f) => sizeKey(f) === sizeKey(size)));
 };
 
-const browser = await chromium.launch();
+let browser;
+try {
+  browser = await chromium.launch();
+} catch (error) {
+  console.error(`script error: Chromium did not start: ${oneLine(error?.message ?? error)}`);
+  process.exit(2);
+}
 let passed = 0;
 let failed = 0;
 const ranZero = [];
@@ -1213,12 +1253,17 @@ try {
     for (const size of windows) {
       const label = `${id}@${sizeKey(size)}`;
       try {
+        PAGE_ERRORS.length = 0;
         const note = await withTimeout(CHECKS[id]({ browser, size }), CHECK_TIMEOUT_MS);
+        const raised = PAGE_ERRORS.flat();
+        if (raised.length > 0) throw new Error(`the page raised an uncaught error: ${raised.slice(0, 2).join(" | ")}`);
         passed += 1;
         console.log(`PASS ${label}: ${oneLine(note ?? "")}`);
       } catch (error) {
         failed += 1;
         console.log(`FAIL ${label}: ${oneLine(error?.message ?? error)}`);
+      } finally {
+        await Promise.allSettled(OPEN_CONTEXTS.splice(0).map((open) => open.close()));
       }
     }
   }

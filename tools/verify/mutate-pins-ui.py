@@ -16,7 +16,7 @@ Usage:
   python3 mutate-pins-ui.py    --only id1,id2    by hand: only these mutants (with --equivalents: from the EQUIVALENT list), the clean baseline only on the ids they name
 
 Exit codes: 0 every mutant CAUGHT (with --equivalents: every one SURVIVED) and the final checks pass; 1 some mutant not as expected, or a final check
-failed; 2 the run stopped (copy out of sync, clean build failed its own checks, build or serve broke).
+failed; 2 the run stopped (copy out of sync, clean build failed its own checks, build or serve broke); 130 interrupted (Ctrl-C).
 
 Edge cases this runner handles (each is a path in the code, not only a happy path):
   - an `old` text that occurs 0 or 2+ times: that mutant is ERROR and is not applied
@@ -32,7 +32,9 @@ Edge cases this runner handles (each is a path in the code, not only a happy pat
   - a checker exit 1 with no FAIL line at all: ERROR (a crash that looks like a failure); exit 2 (the script broke) is ERROR
   - a checker exit 0 on a mutant: SURVIVED
   - the final clean rebuild must match the first clean build (file names and hashes) and the copy's build inputs must match the real ones (diff -r empty), else the run is not OK
-The machinery below the lists is the one of mutate-secret-ui.py (A5), with wrangler and a database in place of `vite preview`.
+The machinery below the lists is adapted from mutate-secret-ui.py (A5): wrangler and a new database in place of `vite preview`, and these differences: `target_rows` applies a mutant's edits in order
+(each `old` is counted in the text the earlier edits left); `verdict` takes the check id from the part of a FAIL token before the first `@` (`fit-pad@360x640@2` is `fit-pad`); BUILD_INPUTS also holds functions, migrations, wrangler.toml and tsconfig.json; with
+--equivalents every check id must pass (the list's own expects are replaced by ALL_IDS); there is no step that generates saved games.
 """
 
 import argparse
@@ -115,17 +117,21 @@ MUTANTS = [
       [(MAIN, "  const pick = (list: Profile[]): void => {\n    let opening = false;", "  let opening = false;\n  const pick = (list: Profile[]): void => {")]),
     m("cancel-not-done", ["pad-cancel"], "after Cancel the pad's state machine is still live and its key listener stays: the right PIN typed then opens the game",
       [(LOCK, CANCEL_DONE, '{ state, effects: [{ do: "cancel" }] }'), (PAD, '    return () => document.removeEventListener("keydown", onKey);', "    return () => undefined;")]),
+    m("open-first-not-picked", ["pad-pick"], "a right entry opens the first profile's game, whichever tile was tapped",
+      [(MAIN, "        onFinish={() => void open(root, device, remember, profile, list)}", "        onFinish={() => void open(root, device, remember, list[0] ?? profile, list)}")]),
     m("cancel-without-remember", ["pad-cancel"], "the pad has a Cancel when the choice cannot be kept", [(LOCK, "players >= 2 && canRemember;", "players >= 2;")]),
     # ---- late answers ----
     m("late-answer-opens", ["pad-late-answers"], "a list answer that comes after Cancel lets the player in", [(LOCK, '  if (state.phase === "done") return stay(state);\n  switch (event.type) {', "  switch (event.type) {")]),
     # ---- keys ----
     m("keys-ignored", ["pad-keys"], "the keyboard does nothing", [(PAD, '    document.addEventListener("keydown", onKey);', "    void onKey;")]),
+    m("page-error-uncaught", ["pad-keys"], "the pad throws an uncaught error a moment after it opens (the checker must fail the check that was running)",
+      [(PAD, "  const dialog = useRef<HTMLDivElement>(null);", '  const dialog = useRef<HTMLDivElement>(null);\n  useEffect(() => void setTimeout(() => { throw new Error("uncaught in the pad"); }, 0), []);')]),
     m("escape-closes", ["pad-keys"], "Escape cancels the pad", [(PAD, '      if (event.key === "Backspace") dispatch({ type: "backspace" });', '      if (event.key === "Escape") latest.current.onCancel();\n      else if (event.key === "Backspace") dispatch({ type: "backspace" });')]),
     # ---- no words ----
     m("visible-words", ["pad-no-words"], "the wait shows a word beside its number", [(PAD, '{waiting ? seconds : ""}', '{waiting ? `Wait ${seconds}` : ""}')]),
     # ---- Settings and the developer panel (App.tsx, lock.ts) ----
     m("settings-first-adult-only", ["settings-kid"], "only the first grown-up's PIN opens a kid's Settings", [(LOCK, ".map((profile) => profile.pinHash!);", ".map((profile) => profile.pinHash!)\n        .slice(0, 1);")]),
-    m("settings-kid-ungated", ["settings-kid"], "a kid's Settings open with no pad", [(APP, 'const openSettings = (): void => through("settings", () => setPanel("settings"));', 'const openSettings = (): void => setPanel("settings");')]),
+    m("settings-kid-ungated", ["settings-kid"], "Settings open with no pad in every profile (both gears call the one function), a kid's included", [(APP, 'const openSettings = (): void => through("settings", () => setPanel("settings"));', 'const openSettings = (): void => setPanel("settings");')]),
     m("settings-always-asks", ["settings-kid-free"], "a kid's Settings ask with no grown-up PIN to ask for", [(LOCK, "return hashes.length === 0 ? FREE : {", "return {")]),
     m("settings-adult-asks", ["settings-adult-free"], "a grown-up's Settings ask the grown-up's own PIN", [(LOCK, "      if (!kid) return FREE;", "      if (!kid) return own === undefined ? FREE : ask([own]);")]),
     m("dev-ungated", ["dev-adult"], "the seventh tap opens the developer panel with no pad", [(APP, 'onDev={() => through("dev", () => setPanel("dev"))}', 'onDev={() => setPanel("dev")}')]),
@@ -171,8 +177,8 @@ MUTANTS = [
     m("refresh-not-applied", ["gate-refresh"], "a look at the list when the page comes back is made but its answer is ignored",
       [(PAD, "    return watchVisible(document, follow);", "    return watchVisible(document, () => void latest.current.refresh?.());")]),
     m("visibility-refresh-dropped", ["gate-refresh"], "the pad does not listen for the page coming back", [(PAD, FOLLOW_AT_OPEN, "    follow();\n    return () => undefined;")]),
-    m("settings-refresh-not-applied", ["gate-refresh"], "the Settings pad of a kid has no look at the list of its own", [(APP, "          refresh={() => roster.refresh()}", "          refresh={null}")]),
-    m("refresh-blocks-entry", ["gate-refresh"], "the pad takes no digits until its first look at the list has answered",
+    m("settings-refresh-not-applied", ["gate-refresh"], "the one pad of App.tsx (the Settings pad of a kid, and the developer pad too) has no look at the list of its own", [(APP, "          refresh={() => roster.refresh()}", "          refresh={null}")]),
+    m("refresh-blocks-entry", ["gate-refresh"], "no pad takes digits until its first look at the list has answered (a pad with no look, the Set pad, never does)",
       [(PAD, "  const dialog = useRef<HTMLDivElement>(null);", "  const dialog = useRef<HTMLDivElement>(null);\n  const answered = useRef(false);"),
        (PAD, "        if (list === null) return;", "        answered.current = true;\n        if (list === null) return;"),
        (PAD, "    const next = padStep(live.current, event);", "    if (event.type === \"digit\" && !answered.current) return;\n    const next = padStep(live.current, event);")]),
@@ -181,6 +187,7 @@ MUTANTS = [
       [(ROSTER, 'if (roster === null || roster.username !== username) return { kind: "open", profile: null, list: null };', 'if (roster === null) return { kind: "open", profile: null, list: null };'),
        (MAIN, ENTER_PIN_CHECK, 'if (gate.answer !== "ask" || list === null) {')]),
     # ---- the layout (app.css) ----
+    m("lock-pads-no-cancel", ["fit-pad"], "the Change and Remove pads of the Lock part have no Cancel", [(LOCKUI, "          cancelable\n          refresh={pad.mode", '          cancelable={pad.mode === "set"}\n          refresh={pad.mode')], size=PORTRAIT),
     m("key-too-small", ["fit-pad"], "the keys are 43 px high", [(CSS, "  min-height: 60px;\n  font-size: 1.5rem;", "  min-height: 43px;\n  font-size: 1.5rem;")], size=PORTRAIT),
     m("key-too-small-sideways", ["fit-pad"], "the keys are 43 px high in a window on its side", [(CSS, "    min-height: 48px;\n    font-size: 1.3rem;", "    min-height: 43px;\n    font-size: 1.3rem;")], size=SIDEWAYS),
     m("cancel-too-small", ["fit-pad"], "the Cancel key is 43 px high", [(CSS, "  min-height: 48px;\n  width: 96px;", "  min-height: 43px;\n  width: 96px;")], size=PORTRAIT),
@@ -290,7 +297,7 @@ def ensure_copy():
 
 
 # What the build and the server read. The copy is made once, so each of these must still equal the real one before and after a run.
-BUILD_INPUTS = ["src", "public", "functions", "migrations", "index.html", "vite.config.ts", "pwa-manifest.ts", "package.json", "wrangler.toml"]
+BUILD_INPUTS = ["src", "public", "functions", "migrations", "index.html", "vite.config.ts", "pwa-manifest.ts", "package.json", "wrangler.toml", "tsconfig.json"]  # (tsconfig.json: esbuild takes the JSX settings from it)
 
 
 def copy_matches_real():

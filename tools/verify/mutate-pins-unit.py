@@ -15,7 +15,7 @@
 #   python3 mutate-pins-unit.py --only id1,id2   the same, for these mutants only
 #   python3 mutate-pins-unit.py --equivalents    runs the EQUIVALENT list (the mutants argued to change nothing) instead: exit 0 only when every one of them leaves every test passing
 #
-# Exit: 0 every mutant CAUGHT; 1 some mutant not CAUGHT (or an occurrence count is not 1); 2 baseline failed, the copy differs at the end, or an unknown or empty --only id.
+# Exit: 0 every mutant CAUGHT; 1 some mutant not CAUGHT (or an occurrence count is not 1); 2 baseline failed, the copy differs at the end, an unknown or empty --only id, or --equivalents with an empty EQUIVALENT list.
 # With --equivalents the codes are reversed for the mutants: 0 when every one of them SURVIVED (changed nothing), 1 when one is caught or fails any test; 2 as above.
 # The machinery below the lists is the one of mutate-secret-unit.py (A5), unchanged but for the names.
 import argparse
@@ -320,7 +320,9 @@ MUTANTS = [
     mut("entries-after-right", F_LOCK, r'''  if (state.phase === "done") return stay(state);
   switch (event.type) {''', r'''  switch (event.type) {''', PAD_RIGHT, T_LOCK),
     mut("late-answer-opens", F_LOCK, r'''{ state: { ...state, phase: "done" }, effects: [{ do: "cancel" }] }''', r'''{ state: { ...state }, effects: [{ do: "cancel" }] }''', CANCEL_ALL, T_LOCK),
+    # The same edit as late-answer-opens, run against the other test that must catch it (a hash result that arrives after Cancel): 131 ids, 130 distinct edits.
     mut("late-result-after-cancel", F_LOCK, r'''{ state: { ...state, phase: "done" }, effects: [{ do: "cancel" }] }''', r'''{ state: { ...state }, effects: [{ do: "cancel" }] }''', PAD_AFTER_CANCEL, T_LOCK),
+    # `through()` is what a right entry and a `free` end in, so this is a hash result that arrives after one of those (after Cancel: late-result-after-cancel).
     mut("late-result-applied", F_LOCK, r'''  const done = { ...state, phase: "done" as const };''', r'''  const done = { ...state };''', PAD_RIGHT, T_LOCK),
     mut("stale-check-result-applied", F_LOCK, r'''if (state.phase !== "checking" || event.attempt !== state.attempt) return stay(state);''', r'''if (state.phase !== "checking") return stay(state);''', PAD_OLDER, T_LOCK),
     mut("late-result-while-idle", F_LOCK, r'''if (state.phase !== "checking" || event.attempt !== state.attempt) return stay(state);''', r'''if (event.attempt !== state.attempt) return stay(state);''', PAD_OLDER, T_LOCK),
@@ -353,6 +355,7 @@ MUTANTS = [
     mut("setpin-sends-wrong-body", F_CLOUD, r'''isProfile, { id, pinHash }))''', r'''isProfile, { id, pin: pinHash }))''', D_BODY, T_DEV),
     # ---- the roster (sync/roster.ts) ----
     mut("setpin-late-answer-kept", F_ROSTER, r'''if (this.username !== username || this.list === null) return "The account changed while the PIN was being saved. Please check it.";''', r'''if (this.list === null) return "The account changed while the PIN was being saved. Please check it.";''', R_LATE, T_DEV),
+    # `change()` is the one guard of add, rename and setPin, so this edit removes it for all three; the test it names reads setPin's.
     mut("setpin-concurrent", F_ROSTER, r'''    if (this.busy) return "One moment, the last change is still being saved.";
 ''', "", R_ONE, T_DEV),
     mut("setpin-offline-text", F_ROSTER, r'''return reply.error.kind === "offline" ? "Cannot reach the server." : reply.error.message;''', r'''return reply.error.message;''', R_OFFLINE, T_DEV),
@@ -370,6 +373,7 @@ MUTANTS = [
 ''', "", C_KID, T_CPIN),
     mut("other-account-writes", F_DB, r'''.prepare("UPDATE profiles SET pin_hash = ? WHERE id = ? AND account_id = ? AND kind = 'adult'").bind(pinHash, id, accountId)''', r'''.prepare("UPDATE profiles SET pin_hash = ? WHERE id = ? AND kind = 'adult'").bind(pinHash, id)''', C_404, T_CPIN,
         also=[(r'''"SELECT id, name, kind, pin_hash FROM profiles WHERE id = ? AND account_id = ?").bind(id, accountId)''', r'''"SELECT id, name, kind, pin_hash FROM profiles WHERE id = ?").bind(id)''')]),
+    # `> 3` lets { id, name, pinHash } through (the fault the id names) and also a body with fewer keys: the named test checks each bad shape.
     mut("both-keys-accepted", F_VALID, r'''Object.keys(body).length !== 2''', r'''Object.keys(body).length > 3''', C_SHAPE, T_CPIN),
     mut("clear-refused", F_VALID, r'''if (body.pinHash !== null && !isPinHash(body.pinHash))''', r'''if (!isPinHash(body.pinHash))''', C_CLEAR, T_CPIN),
     mut("bad-hash-accepted-by-server", F_VALID, r'''if (body.pinHash !== null && !isPinHash(body.pinHash))''', r'''if (body.pinHash !== null && typeof body.pinHash !== "string")''', C_BADHASH, T_CPIN),
@@ -609,6 +613,9 @@ def main():
     if args.equivalents:
         EQUIV_MODE = True
         MUTANTS[:] = EQUIVALENT
+        if not MUTANTS:
+            print("the EQUIVALENT list is empty: there is nothing to run")  # (a run of zero mutants must not read as a pass)
+            return 2
     if args.only is not None:
         ids = [i.strip() for i in args.only.split(",")]
         known = {m["id"] for m in MUTANTS}

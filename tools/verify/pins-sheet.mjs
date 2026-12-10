@@ -117,16 +117,21 @@ async function seedKv(records) {
 // A mobile window with an account made on the server and a device that is signed in to it; the game is started on it.
 async function device(browser, [width, height, ratio], spec) {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: ratio, isMobile: true, hasTouch: true, serviceWorkers: "block" });
-  const page = await context.newPage();
-  const username = `u${randomBytes(5).toString("hex")}`;
-  const stub = `${BASE}/blank`;
-  await page.route(stub, (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>blank</title>" }));
-  await page.goto(stub);
-  const list = await page.evaluate(makeAccount, { username, code: CODE, spec: spec.map((p) => ({ name: p.name, kind: p.kind, pinHash: p.pin ? hashOf(p.pin) : null })) });
-  await page.evaluate(seedKv, { cloud: { username, signedIn: true, revision: 0, savedAt: 0, dirty: false }, profiles: { username, list } });
-  await page.unroute(stub);
-  await page.goto(`${BASE}/`);
-  return { context, page };
+  try {
+    const page = await context.newPage();
+    const username = `u${randomBytes(5).toString("hex")}`;
+    const stub = `${BASE}/blank`;
+    await page.route(stub, (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>blank</title>" }));
+    await page.goto(stub);
+    const list = await page.evaluate(makeAccount, { username, code: CODE, spec: spec.map((p) => ({ name: p.name, kind: p.kind, pinHash: p.pin ? hashOf(p.pin) : null })) });
+    await page.evaluate(seedKv, { cloud: { username, signedIn: true, revision: 0, savedAt: 0, dirty: false }, profiles: { username, list } });
+    await page.unroute(stub);
+    await page.goto(`${BASE}/`);
+    return { context, page };
+  } catch (error) {
+    await context.close(); // (the caller has no handle on it yet)
+    throw error;
+  }
 }
 
 const dialog = (page) => page.locator('[role="dialog"][aria-label="PIN"]');
@@ -201,8 +206,14 @@ const SCENARIOS = {
   },
 };
 
-mkdirSync(OUT, { recursive: true });
-const browser = await chromium.launch();
+let browser;
+try {
+  mkdirSync(OUT, { recursive: true });
+  browser = await chromium.launch();
+} catch (error) {
+  console.error(`script error: could not make ${OUT} or start Chromium: ${String(error?.message ?? error).replace(/\s+/g, " ").slice(0, 300)}`);
+  process.exit(2);
+}
 let taken = 0;
 const failed = [];
 for (const size of sizes) {

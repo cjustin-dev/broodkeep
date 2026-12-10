@@ -450,7 +450,7 @@ describe("the pad: following the list", () => {
     expect(idle.effects).toEqual([]);
   });
 
-  it("replaces the hashes with another list's for the next entry only: a check already running keeps the ones it started with", () => {
+  it("replaces the hashes with another list's for the next entry only: a check already running keeps the ones it started with, and its result still counts", () => {
     const first = play(pad("unlock", [hA]), ...digits("1234"));
     const swapped = play(first.state, { type: "gate", gate: { answer: "ask", hashes: [hB] } });
     expect(first.effects).toEqual([{ do: "check", pin: "1234", attempt: 1, hashes: [hA] }]);
