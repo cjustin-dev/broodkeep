@@ -155,7 +155,7 @@ const scenarios: Record<string, Scenario> = {
   },
 };
 
-// Proof: play the rules two game minutes (none for the egg that one tap must hatch, five for the evolve) on a copy, and ask what the scenario is for.
+// Proof: play the rules two game minutes (none for the egg that one tap must hatch, five for the evolve) on a copy, and ask what the scenario is for; a scenario with atStart (the care saves, used at once) is asked on the saved game as it opens too.
 function prove(name: string, mode: Mode, s: Scenario): void {
   const copy: Save = JSON.parse(JSON.stringify(s.build(mode)));
   const to = copy.lastSimulatedAt + (name === "egg-ready" ? 0 : name === "evolve-soon" ? 5 : 2) * MINUTE;

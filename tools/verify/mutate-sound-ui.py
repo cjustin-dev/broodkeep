@@ -21,7 +21,7 @@ failed; 2 the run stopped (copy out of sync, clean build failed its own checks, 
 Edge cases this runner handles (each is a path in the code, not only a happy path):
   - an `old` text that occurs 0 or 2+ times: that mutant is ERROR and is not applied
   - a build that breaks for one mutant: ERROR for that mutant, the file is restored
-  - a checker that hangs: killed by process group after 4 minutes, ERROR
+  - a checker that hangs: killed by process group after MUTANT_TIMEOUT (600 s; BASELINE_TIMEOUT for --equivalents), ERROR
   - a served page that is not the build just made: the run refuses to count that mutant (ERROR)
   - a server already answering on the port before ours starts: the run stops (exit 2) instead of testing the wrong server
   - the clean-build baseline runs every check id at ONE size (390x844@1, both modes where a check has both; settings-fit has more windows in the full run of run-sound.sh); a mutant runs only the ids it
@@ -170,7 +170,7 @@ MUTANTS = [
     m("sound-checkbox-no-label", ["settings-fit"], "the checkbox has no words, so no name", [(SETTINGS, "              />\n              Sound effects\n            </label>", "              />\n            </label>")]),
     m("sound-hint-words-changed", ["settings-fit"], "the hint under the checkbox says something else", [(SETTINGS, "Short bleeps for taps, meals, calls and bedtime.", "Short bleeps for taps, meals and calls.")]),
     m("sound-hint-nowrap", ["settings-fit"], "the hint does not wrap and runs out of the panel", [(SETTINGS, '<p class="hint">Short bleeps for taps', '<p class="hint" style="white-space: nowrap">Short bleeps for taps')], size=SMALL),
-    m("sound-checkbox-small", ["settings-fit"], "a check's label has no minimum height and is its content's 28 px, under the 44 px target", [(CSS, ".check {\n  justify-content: flex-start;\n  min-height: 44px;\n}", ".check {\n  justify-content: flex-start;\n  min-height: 20px;\n}")]),
+    m("sound-checkbox-small", ["settings-fit"], "a check's label has a 20 px minimum height, under its content's 28 px (measured), so it is 28 px tall, under the 44 px target", [(CSS, ".check {\n  justify-content: flex-start;\n  min-height: 44px;\n}", ".check {\n  justify-content: flex-start;\n  min-height: 20px;\n}")]),
     # the dev list
     m("dev-list-wrong-cue", ["dev-list"], "every dev button plays the poke", [(DEV, "onClick={() => cue(id, voiceOf(save))}", 'onClick={() => cue("poke", voiceOf(save))}')]),
     m("dev-list-unvoiced", ["dev-list"], "the dev buttons play the young creature's voice at every stage", [(DEV, "onClick={() => cue(id, voiceOf(save))}", "onClick={() => cue(id)}")]),
@@ -194,7 +194,7 @@ MUTANTS = [
 #  - hidden-flag-ignored: the engine's own "hidden" test is off, but a hidden page's context is suspended, and the engine drops a cue while the context is not running (the unit mutant hidden-still-plays).
 #  - pointerdown-not-unlocking: a press (mouse or finger) sends pointerdown and pointerup, and pointerup unlocks; which of the two counts on a phone is not something Chromium here can tell.
 #  - later-touch-no-resume: a later touch does not wake a context that is not running; the checks wake it by showing the page, and never touch a suspended context (the unit mutant later-gesture-no-resume).
-#  - first-snapshot-before-catchup: the game's first look is taken before its catch-up tick, but the catch-up runs when the page loads, before any touch, and no audio context exists until the first touch: nothing it raises can sound (the unit mutant first-listen-voices has a Game made with sound on).
+#  - first-snapshot-before-catchup: the game's first look is taken before its catch-up tick. Equivalent for the CHECKS only: a page load's catch-up runs before any touch, when no audio context exists, and no check opens the profile Picker, where a Game is made after a tap (src/main.tsx onPick); in the game the mutant would voice a catch-up of two minutes or less there, and the unit mutant first-listen-voices holds it (the real code is silent because `heard` is null during the constructor's tick).
 #  - no-audio-guard-removed: makeContext builds `new Ctor()` with no check that it exists; the engine's try and catch in unlock() leaves silence (a throw inside is the same as no context).
 EQUIVALENT = [
     m("hidden-flag-ignored", ["quiet"], "the engine's hidden test is off", [(INDEX, '    hidden: () => document.visibilityState === "hidden",', "    hidden: () => false,")]),
