@@ -4,7 +4,7 @@
 #   ./run-pins.sh --sheet            takes the contact-sheet pictures (pins-sheet.mjs) into $VERIFY_OUT/pins-sheet and stitches one picture per window (stitch-pins.py); no assertions
 #   ./run-pins.sh [checker flags]    runs the checks of pins-browser.mjs; flags: --only id1,id2  --sizes 320x568@1  (see the head of that file)
 # Environment: PINS_PORT (default 4186) is the port; PINS_ROOT is the tree to serve (default this repo: the mutation runner points it at its copy).
-# The exit code is the checker's for a checks run (the Exit line at the head of pins-browser.mjs) and that of pins-sheet.mjs, or of stitch-pins.py when it runs, for --sheet; 2 when the run could not start; 130 on Ctrl-C and 143 on TERM (the traps below); the shell's own code (127) when node or python3 is missing. Output: $VERIFY_OUT/pins-browser.out for a checks run; $VERIFY_OUT/pins-sheet.out and the pictures in $VERIFY_OUT/pins-sheet for --sheet
+# Exit code: a checks run exits with the checker's code (the Exit line at the head of pins-browser.mjs); the other exits and the traps are below. Output: the redirections below.
 . "$(dirname "$0")/lib.sh"
 PORT=${PINS_PORT:-4186}
 TREE=${PINS_ROOT:-$ROOT}
