@@ -140,7 +140,7 @@ MUTANTS = [
     mut("start-twice", F_GAME, 'if (this.decor || this.screen !== "room"', 'if (this.screen !== "room"', G_REFUSE, T_GAME),
     mut("end-leaves-the-creature-still", F_GAME, "    this.decor = null;\n    this.view.still = false;\n", "    this.decor = null;\n", G_END, T_GAME),
     mut("leaving-the-room-keeps-the-mode", F_GAME, "    this.screen = screen;\n    this.dropDecor();\n", "    this.screen = screen;\n", G_LEAVE, T_GAME),
-    mut("a-new-game-keeps-the-mode", F_GAME, "    this.save = save;\n    this.dropDecor();\n", "    this.save = save;\n", G_LEAVE, T_GAME),
+    mut("a-new-game-keeps-the-mode", F_GAME, "    this.dropDecor();\n    this.seenDone = save.board.done; // a game put in from the account is not announced\n", "    this.seenDone = save.board.done; // a game put in from the account is not announced\n", G_LEAVE, T_GAME),
     mut("select-wakes-for-the-same-piece", F_GAME, "if (!this.decor || (this.decor.selected === kind && this.decor.wall === null)) return;", "if (!this.decor) return;", G_SELECT, T_GAME),
     mut("selected-piece-put-away-elsewhere-still-counts", F_GAME, "return kind !== null && layoutOfSave(this.save)[kind] !== null ? kind : null;", "return kind;", G_GONE, T_GAME),
     mut("set-layout-writes-nothing", F_GAME, "save.home = homeOf(layout, save.home?.walls);", "void homeOf(layout, save.home?.walls);", G_OUT, T_GAME),

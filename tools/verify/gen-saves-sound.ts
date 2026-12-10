@@ -56,7 +56,8 @@ const answers = (after: Save, wanted: Array<[string, string, string]>): string |
   return said.length === 0 ? null : said.join("; ");
 };
 
-type Scenario = { build: (mode: Mode) => Save; proof: (after: Save) => string | null; tap?: "tapped" | "hatched" };
+// atStart: the proof must also hold for the saved game as the browser opens it (the care scenarios are used at once, with no game minute played).
+type Scenario = { build: (mode: Mode) => Save; proof: (after: Save) => string | null; tap?: "tapped" | "hatched"; atStart?: true };
 const calls = (kind: string) => (after: Save): string | null => (after.creature?.call === kind ? null : `call is ${after.creature?.call}, wanted ${kind}`);
 const none = (): string | null => null;
 
@@ -75,11 +76,13 @@ const scenarios: Record<string, Scenario> = {
         ["medicine", asked(after, (s, now) => giveMedicine(s, now)), "not-sick"],
         ["the lights", asked(after, (s, now) => toggleLights(s, now)), "not-tired"],
       ]),
+    atStart: true,
   },
   // Tired enough to nap (energy under 90, tuning.napBelowEnergy): the lights button puts it down.
   tired: {
     build: (m) => living(m, "young", DAY, (c) => { c.stats.energy = 50; }),
     proof: (after) => answers(after, [["the lights", asked(after, (s, now) => toggleLights(s, now)), "napping"]]),
+    atStart: true,
   },
   "dirty-sick": {
     build: (m) => living(m, "young", DAY, (c) => {
@@ -93,6 +96,7 @@ const scenarios: Record<string, Scenario> = {
         ["cleaning", asked(after, (s, now) => clean(s, now)), "cleaned"],
         ["medicine", asked(after, (s, now) => giveMedicine(s, now)), "cured"],
       ]),
+    atStart: true,
   },
   // Each call starts within the two game minutes the proof plays (the browser check reads the first one: nothing at 30 s, the call by 70 s).
   "call-hungry": { build: (m) => living(m, "young", DAY, (c) => { c.stats.hunger = NEED; }), proof: calls("hungry") },
@@ -149,19 +153,15 @@ const scenarios: Record<string, Scenario> = {
     }),
     proof: (after) => (after.creature && forms[after.creature.formId]?.stage === "adult" ? null : `form is ${after.creature?.formId}`),
   },
-  // Three hours behind: the page's catch-up on load hungers, tires and may call. Nothing of that is heard. (Hungry enough that a call starts inside the catch-up.)
-  "behind-3h": {
-    build: (m) => living(m, "young", DAY - 3 * HOUR, (c) => { c.stats.hunger = 40; }),
-    proof: (after) => (after.creature?.call === "hungry" ? null : `call is ${after.creature?.call}`),
-  },
 };
 
 // Proof: play the rules two game minutes (none for the egg that one tap must hatch, five for the evolve) on a copy, and ask what the scenario is for.
 function prove(name: string, mode: Mode, s: Scenario): void {
   const copy: Save = JSON.parse(JSON.stringify(s.build(mode)));
-  const to = name === "behind-3h" ? DAY : copy.lastSimulatedAt + (name === "egg-ready" ? 0 : name === "evolve-soon" ? 5 : 2) * MINUTE;
+  const to = copy.lastSimulatedAt + (name === "egg-ready" ? 0 : name === "evolve-soon" ? 5 : 2) * MINUTE;
   simulateTo(copy, to);
   let why = s.proof(copy);
+  if (!why && s.atStart) why = s.proof(JSON.parse(JSON.stringify(s.build(mode))) as Save);
   if (!why && s.tap) {
     const result = tapEgg(copy, copy.lastSimulatedAt);
     if (result !== s.tap) why = `a tap on the egg gives ${result}, wanted ${s.tap}`;

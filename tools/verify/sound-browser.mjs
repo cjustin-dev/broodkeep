@@ -47,6 +47,7 @@ const ALL_IDS = Object.keys(META);
 const SOUND_LABEL = "Sound effects";
 const SOUND_HINT = "Short bleeps for taps, meals, calls and bedtime. Nothing in the game needs sound. It is saved on this device only.";
 const DEV_HINT = "Sound effects are off in Settings, so these stay silent."; // the line the dev list shows while sound is off (src/ui/DevPanel.tsx)
+const WALK_BUDGET_MS = 1400; // a sleeping creature walks 20 game pixels a second from the page's first frame, and the page's clock runs on in real time: past this the touch of touch-asleep may be off the creature
 const FLAG = "broodkeep-sound"; // the localStorage key of the mute switch, and the value "off" (plan section 2.2)
 
 // ---------- small helpers ----------
@@ -186,7 +187,11 @@ const checks = {
     await press(g, at);
     expectHeard(await since(g, n), [["poke", "young"]], "a tap once the context runs");
     expectEq(await g.page.evaluate(() => window.__sound.contexts.length), 1, "audio contexts after the second touch");
-    return "no context before a touch, one running context after it, and the next tap plays";
+    const k = await open("stage-young", { still: true });
+    expectEq(await k.page.evaluate(() => window.__sound.contexts.length), 0, "audio contexts before a key press");
+    await gesture(k); // (a key press alone: the context is made and runs)
+    expectEq(await k.page.evaluate(() => window.__sound.contexts.length), 1, "audio contexts after a key press");
+    return "no context before a touch, one running context after it, and the next tap plays; a key press alone makes one too";
   },
 
   // Edges 12 (no), 16, 20, 22: a tap, three quick taps and a held pet at every stage, in both modes.
@@ -228,6 +233,7 @@ const checks = {
       ["a tap", 60, [["poke", "young"]]],
       ["a 2.2 s hold", 2200, [["pet", "young"], ["pet", "young"], ["pet", "young"]]],
     ];
+    const ages = [];
     for (const [what, ms, wanted] of touches) {
       const awake = await open("stage-young", { still: true });
       await gesture(awake);
@@ -238,11 +244,14 @@ const checks = {
       await gesture(g);
       const words = await g.page.locator("canvas.room").getAttribute("aria-label");
       if (!/ is asleep\. In the living room\.$/.test(words ?? "")) throw new Error(`the picture says "${words}", wanted the creature asleep in the living room, under the touch`);
+      const age = await g.page.evaluate(() => performance.now());
+      if (age > WALK_BUDGET_MS) throw new Error(`the page is ${Math.round(age)} ms old at ${what}, over the ${WALK_BUDGET_MS} ms a creature walking at 20 px a second needs to stay under the touch: the run is too slow for this check`);
+      ages.push(Math.round(age));
       await press(g, await creaturePoint(g), ms);
       await frames(g, 1000);
       expectEq(await heardCount(g), 0, `cues for ${what} on a sleeping creature`);
     }
-    return "no cue for a tap and a 2.2 s hold on a creature asleep in the living room, where the same touches on an awake creature play a poke and three pets";
+    return `no cue for a tap and a 2.2 s hold on a creature asleep in the living room (the touches came ${ages.join(" and ")} ms into the page, limit ${WALK_BUDGET_MS}), where the same touches on an awake creature play a poke and three pets`;
   },
 
   // Edge 14 and the care sites: a meal, a cleaning and the medicine, each plays its cue once.
@@ -373,13 +382,17 @@ const checks = {
     return "lights-out at 20:00, wake at 07:00, died once";
   },
 
-  // Edges 8 and 9: time the player did not watch plays nothing. A game three hours behind, a tick after the page was away (the game clock moved only a minute), a sped-up clock, a hidden page.
+  // Edges 8 and 9: time the player did not watch plays nothing. A dev skip of an hour (the game clock jumps; there is no context at load, so the catch-up of a closed game cannot be heard here: the unit
+  // tests hold that rule), a tick after the page was away (the game clock moved only a minute), a sped-up clock, a hidden page.
   quiet: async (open) => {
-    let g = await open("behind-3h", { still: true });
+    let g = await open("call-hungry", { still: true });
     await gesture(g);
-    await advance(g, 70);
-    expectEq(await heardCount(g), 0, "cues for a game that caught up three hours on load");
-    expectEq((await savedGame(g)).creature.call, "hungry", "the call the catch-up raised (proof that something happened)");
+    await openDev(g);
+    await devPanel(g.page).getByRole("group", { name: "Skip ahead", exact: true }).getByRole("button", { name: "+1h", exact: true }).click({ timeout: 5000 });
+    await devPanel(g.page).getByRole("button", { name: "Close", exact: true }).click({ timeout: 5000 });
+    await frames(g, 300);
+    expectEq((await savedGame(g)).creature.call, "hungry", "the call raised in the skipped hour (proof that something happened)");
+    expectEq(await heardCount(g), 0, "cues for a call raised in a skipped hour");
 
     g = await open("call-hungry", { still: true });
     await gesture(g);
@@ -407,7 +420,7 @@ const checks = {
     await advance(g, 10);
     expectEq((await savedGame(g)).creature.call, "hungry", "the call raised while hidden (proof that something happened)");
     expectEq(await heardCount(g), 0, "cues for a call raised while the page was hidden, now or when it came back");
-    return "silent: a 3 hour catch-up, an away tick (90 s), 100x, a hidden page; each time the call did start";
+    return "silent: a skipped hour, an away tick (90 s), 100x, a hidden page; each time the call did start";
   },
 
   // Decision 6 and the cut: hiding the page suspends the context and stops the notes still to come, so a lullaby does not finish when the page returns.
@@ -434,7 +447,7 @@ const checks = {
 
   // Edge 5: the switch. Off by default means on; unchecking it plays nothing more, saves "off" on this device, survives a reload, and checking it plays again. A cue in the air is cut.
   mute: async (open) => {
-    const g = await open("stage-young", { still: true });
+    const g = await open("stage-young", { still: true, sound: "render" }); // (the offline probe: its clock is the script's, so the lullaby is still sounding at the switch on any machine)
     await openSettings(g);
     expectEq(await soundLabel(g.page).locator("input").isChecked(), true, "the Sound checkbox on a new device");
     expectEq(await localFlag(g.page), null, "the saved flag on a new device");
@@ -448,7 +461,6 @@ const checks = {
     await openSettings(g);
     await soundLabel(g.page).click({ timeout: 5000 });
     const mutedAt = await g.page.evaluate(() => window.__sound.contexts[0].currentTime);
-    if (mutedAt - started > 3.5) throw new Error(`the switch was clicked ${(mutedAt - started).toFixed(1)} s into the 4.5 s lullaby, too late to see it cut: the run is too slow for this check`);
     expectEq(await soundLabel(g.page).locator("input").isChecked(), false, "the Sound checkbox after unchecking it");
     expectEq(await localFlag(g.page), "off", "the saved flag after unchecking");
     const calls = await g.page.evaluate(() => window.__sound.gains[0]);

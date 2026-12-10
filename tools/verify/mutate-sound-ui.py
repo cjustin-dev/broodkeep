@@ -12,7 +12,7 @@ Usage:
   python3 mutate-sound-ui.py    --check-targets   verify each `old` occurs exactly once in the copy; print the table
   python3 mutate-sound-ui.py    --check-targets --equivalents   the same for the EQUIVALENT list (a displaced one is only found this way)
   python3 mutate-sound-ui.py                      clean baseline, every mutant, final clean rebuild
-  python3 mutate-sound-ui.py    --equivalents     clean baseline, then the EQUIVALENT mutants: every check must still pass (SURVIVED) for the run to be OK
+  python3 mutate-sound-ui.py    --equivalents     clean baseline, then the EQUIVALENT mutants, each run against EVERY check id (both modes, one window): all must still pass (SURVIVED) for the run to be OK
   python3 mutate-sound-ui.py    --only id1,id2    by hand: only these mutants (with --equivalents: from the EQUIVALENT list), the clean baseline only on the ids they name
 
 Exit codes: 0 every mutant CAUGHT (with --equivalents: every one SURVIVED) and the final checks pass; 1 some mutant not as expected, or a final check
@@ -63,7 +63,8 @@ SIZE = "390x844@1"
 SMALL = "320x568@1"  # the window where a text that is too wide for its box shows
 BUILD_TIMEOUT = 600
 BASELINE_TIMEOUT = 2400
-MUTANT_TIMEOUT = 300
+MUTANT_TIMEOUT = 600  # one check times out at 240 s (sound-browser.mjs CHECK_TIMEOUT_MS) and a mutant may name two ids in two modes
+EQUIV_RUN = False  # set by run() for --equivalents: an equivalent mutant is run against EVERY check id, not only its own
 
 ALL_IDS = [
     "unlock", "touch", "touch-asleep", "care-eat-clean-cure", "care-refuse", "care-hop-lights", "scenes", "calls", "time-cues", "quiet", "hide", "mute", "settings-fit", "dev-list",
@@ -98,7 +99,7 @@ MUTANTS = [
       [(INDEX, '  for (const type of ["pointerdown", "pointerup", "keydown"]) window.addEventListener(type, wake, { capture: true });', "  void wake;")]),
     m("context-before-gesture", ["unlock"], "the context is made when the engine is installed, before any touch", [(INDEX, "  const wake = (): void => made.unlock();", "  const wake = (): void => made.unlock();\n  made.unlock();")]),
     m("context-per-touch", ["unlock"], "every touch makes a new context", [(ENGINE, "        if (!ctx) {\n          const made = env.makeContext();", "        if (true) {\n          const made = env.makeContext();")]),
-    m("keydown-not-unlocking", ["touch-asleep"], "a key press does not wake the engine (the check's first touch is a key)", [(INDEX, '["pointerdown", "pointerup", "keydown"]', '["pointerdown", "pointerup"]')]),
+    m("keydown-not-unlocking", ["unlock"], "a key press does not wake the engine", [(INDEX, '["pointerdown", "pointerup", "keydown"]', '["pointerdown", "pointerup"]')]),
     m("install-removed", ["mute", "settings-fit"], "the engine is never installed: no Sound switch, no cue", [(MAIN, "  installSound(); // sound is silent until the player first touches the page", "")]),
     # taps on the creature: the cue, its voice, the three taps, the hold
     m("poke-silent", ["touch"], "a tap plays nothing", [(STAGE, '      triggerPose(game.view, "startle");\n      cue("poke", voiceOf(game.save));', '      triggerPose(game.view, "startle");')]),
@@ -143,9 +144,7 @@ MUTANTS = [
     m("away-gate-off", ["quiet"], "a call raised while the page was away is voiced", [(GAME, "this.quiet = elapsed > soundTuning.awayMs || this.devSpeed > 1;", "this.quiet = this.devSpeed > 1;")]),
     m("away-gate-loose", ["quiet"], "a tick 90 s after the last is not away (the gate is 500 s)", [(GAME, "this.quiet = elapsed > soundTuning.awayMs || this.devSpeed > 1;", "this.quiet = elapsed > soundTuning.awayMs * 100 || this.devSpeed > 1;")]),
     m("dev-speed-voiced", ["quiet"], "a call raised at 100x is voiced", [(GAME, "this.quiet = elapsed > soundTuning.awayMs || this.devSpeed > 1;", "this.quiet = elapsed > soundTuning.awayMs;")]),
-    m("catchup-voiced", ["quiet"], "a call raised in a 3 hour catch-up is voiced (the first look moves above the catch-up and the game-time gate is off)",
-      [(GAME, "    this.tick(); // catch up on any time the app was closed\n    this.heard = snapOf(save); // what the catch-up did was not watched, so it is not voiced: the first thing heard is the next change\n", "    this.heard = snapOf(save);\n    this.tick(); // catch up on any time the app was closed\n"),
-       (LISTEN, "if (moved < 0 || moved > soundTuning.liveJumpMinutes * MINUTE) return null;", "if (moved < 0) return null;")]),
+    m("jump-gate-off", ["quiet"], "a call raised in a skipped hour (a big step in game time) is voiced", [(LISTEN, "if (moved < 0 || moved > soundTuning.liveJumpMinutes * MINUTE) return null;", "if (moved < 0) return null;")]),
     m("hidden-not-suspended", ["hide", "quiet"], "the page being hidden does not reach the engine", [(INDEX, '  document.addEventListener("visibilitychange", () => made.onVisibility(document.visibilityState === "hidden"));\n', "")]),
     m("hidden-never-suspends", ["hide"], "a hidden page stops its notes but never suspends the context", [(ENGINE, "          ctx.suspend().catch(() => undefined);\n        } else wake();", "        } else wake();")]),
     m("hidden-keeps-notes", ["hide"], "a hidden page suspends the context with the lullaby's notes still to come", [(ENGINE, "          for (const osc of sounding) osc.stop(t);\n          sounding.clear();\n          ctx.suspend()", "          ctx.suspend()")]),
@@ -171,7 +170,7 @@ MUTANTS = [
     m("sound-checkbox-no-label", ["settings-fit"], "the checkbox has no words, so no name", [(SETTINGS, "              />\n              Sound effects\n            </label>", "              />\n            </label>")]),
     m("sound-hint-words-changed", ["settings-fit"], "the hint under the checkbox says something else", [(SETTINGS, "Short bleeps for taps, meals, calls and bedtime.", "Short bleeps for taps, meals and calls.")]),
     m("sound-hint-nowrap", ["settings-fit"], "the hint does not wrap and runs out of the panel", [(SETTINGS, '<p class="hint">Short bleeps for taps', '<p class="hint" style="white-space: nowrap">Short bleeps for taps')], size=SMALL),
-    m("sound-checkbox-small", ["settings-fit"], "a check's label is 20 px tall, under the 44 px target", [(CSS, ".check {\n  justify-content: flex-start;\n  min-height: 44px;\n}", ".check {\n  justify-content: flex-start;\n  min-height: 20px;\n}")]),
+    m("sound-checkbox-small", ["settings-fit"], "a check's label has no minimum height and is its content's 28 px, under the 44 px target", [(CSS, ".check {\n  justify-content: flex-start;\n  min-height: 44px;\n}", ".check {\n  justify-content: flex-start;\n  min-height: 20px;\n}")]),
     # the dev list
     m("dev-list-wrong-cue", ["dev-list"], "every dev button plays the poke", [(DEV, "onClick={() => cue(id, voiceOf(save))}", 'onClick={() => cue("poke", voiceOf(save))}')]),
     m("dev-list-unvoiced", ["dev-list"], "the dev buttons play the young creature's voice at every stage", [(DEV, "onClick={() => cue(id, voiceOf(save))}", "onClick={() => cue(id)}")]),
@@ -195,15 +194,13 @@ MUTANTS = [
 #  - hidden-flag-ignored: the engine's own "hidden" test is off, but a hidden page's context is suspended, and the engine drops a cue while the context is not running (the unit mutant hidden-still-plays).
 #  - pointerdown-not-unlocking: a press (mouse or finger) sends pointerdown and pointerup, and pointerup unlocks; which of the two counts on a phone is not something Chromium here can tell.
 #  - later-touch-no-resume: a later touch does not wake a context that is not running; the checks wake it by showing the page, and never touch a suspended context (the unit mutant later-gesture-no-resume).
-#  - first-snapshot-before-catchup: the game's first look is taken before its catch-up tick, but a 3 hour catch-up is silenced by the game-time gate (the unit mutant first-listen-voices needs a 90 s one).
-#  - jump-gate-off: the game-time gate is off, but the first look is after the catch-up and no check moves the game clock by more than a minute in one step (the unit mutant jump-gate-off).
+#  - first-snapshot-before-catchup: the game's first look is taken before its catch-up tick, but the catch-up runs when the page loads, before any touch, and no audio context exists until the first touch: nothing it raises can sound (the unit mutant first-listen-voices has a Game made with sound on).
 #  - no-audio-guard-removed: makeContext builds `new Ctor()` with no check that it exists; the engine's try and catch in unlock() leaves silence (a throw inside is the same as no context).
 EQUIVALENT = [
     m("hidden-flag-ignored", ["quiet"], "the engine's hidden test is off", [(INDEX, '    hidden: () => document.visibilityState === "hidden",', "    hidden: () => false,")]),
     m("pointerdown-not-unlocking", ["unlock"], "pointerdown does not wake the engine (pointerup and keydown do)", [(INDEX, '["pointerdown", "pointerup", "keydown"]', '["pointerup", "keydown"]')]),
     m("later-touch-no-resume", ["hide"], "a later touch does not wake a stopped context", [(ENGINE, "          ctx = made;\n          master = out;\n        }\n        wake();", "          ctx = made;\n          master = out;\n          wake();\n        }")]),
     m("first-snapshot-before-catchup", ["quiet"], "the game's first look is taken before its catch-up", [(GAME, "    this.tick(); // catch up on any time the app was closed\n    this.heard = snapOf(save); // what the catch-up did was not watched, so it is not voiced: the first thing heard is the next change\n", "    this.heard = snapOf(save);\n    this.tick(); // catch up on any time the app was closed\n")]),
-    m("jump-gate-off", ["quiet"], "a big step in game time is voiced", [(LISTEN, "if (moved < 0 || moved > soundTuning.liveJumpMinutes * MINUTE) return null;", "if (moved < 0) return null;")]),
     m("no-audio-guard-removed", ["safe-load"], "makeContext builds a context without checking that the browser has one", [(INDEX, "return Ctor ? (new Ctor() as unknown as ContextLike) : null;", "return new Ctor!() as unknown as ContextLike;")]),
 ]
 
@@ -467,7 +464,8 @@ def run_mutant(m):
         verify_serving(server.base, dist)
         modes = "kid" if m["kid_only"] else None
         log_path = os.path.join(LOGS, f"check-{m['id']}.log")
-        rc, text = run_checker(server.base, m["expect"], modes, MUTANT_TIMEOUT, log_path, m["size"])
+        ids = ALL_IDS if EQUIV_RUN else m["expect"]
+        rc, text = run_checker(server.base, ids, modes, BASELINE_TIMEOUT if EQUIV_RUN else MUTANT_TIMEOUT, log_path, m["size"])
         return verdict(rc, text, m["expect"])
     except Infra as e:
         return "ERROR", str(e)
@@ -510,6 +508,8 @@ def run(args):
         if not EQUIVALENT:
             raise Stop("the EQUIVALENT list is empty: there is nothing for --equivalents to run (it would report RUN OK with no mutant checked)")
         MUTANTS[:] = EQUIVALENT  # (the coverage check above ran on the real list)
+        global EQUIV_RUN
+        EQUIV_RUN = True
     baseline_ids = ALL_IDS
     if args.only:
         wanted = args.only.split(",")

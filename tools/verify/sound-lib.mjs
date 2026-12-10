@@ -36,8 +36,6 @@ export function seedOf(scenario, mode) {
     throw new ScriptError(`cannot read the saved game ${file}: ${err.message}`);
   }
 }
-// The game time a scenario opens at: the save's own, except the one that is three hours behind the clock it opens on (gen-saves-sound.ts, behind-3h).
-export const clockOf = (scenario, save) => (scenario === "behind-3h" ? save.lastSimulatedAt + 3 * HOUR : save.lastSimulatedAt);
 
 export function expectEq(actual, expected, what) {
   const a = JSON.stringify(actual);
@@ -97,7 +95,7 @@ export const READY = 'button[aria-label^="Creature Book"]'; // the game has load
 export async function openGame(env, scenario, mode, track, opts = {}) {
   const { sound = "real", still = false, storage = {}, renderSeconds = 150 } = opts;
   const save = seedOf(scenario, mode);
-  const t = clockOf(scenario, save);
+  const t = save.lastSimulatedAt; // the game time a scenario opens at is the save's own
   const context = await env.browser.newContext({
     viewport: { width: env.w, height: env.h },
     deviceScaleFactor: env.dpr,
