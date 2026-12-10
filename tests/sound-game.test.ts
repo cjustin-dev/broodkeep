@@ -103,6 +103,14 @@ describe("time the player did not watch", () => {
     expect(heard).toEqual([]);
   });
 
+  it("plays nothing for a call raised in the minute or two a closed game had to catch up (the game-time gate does not cover it: the first look must come after the catch-up)", () => {
+    const game = new Game(hungrySoon(at(10) - 90_000)); // saved 90 s ago: one game minute to catch up, and the call rises in it
+    expect(game.save.creature!.call).toBe("hungry");
+    expect(heard).toEqual([]);
+    watch(game, 60);
+    expect(heard).toEqual([]);
+  });
+
   it("plays nothing for the tick after the page was away for hours", () => {
     const game = new Game(hungrySoon());
     awayFor(game, 180 * MINUTE);
@@ -116,6 +124,16 @@ describe("time the player did not watch", () => {
     expect(heard).toEqual([]);
     game.tick();
     expect(game.save.creature!.call).not.toBeNull(); // four hours of catching up raised a call
+    expect(heard).toEqual([]);
+  });
+
+  it("plays nothing when the same creature is put in with a call it did not have, in the same minute", () => {
+    const game = new Game(aliveSave("blip", at(10)));
+    const other = aliveSave("blip", at(10)); // the same creature (same birth), and a hungry call that began on the other device
+    other.creature!.call = "hungry";
+    game.replaceSave(other);
+    expect(heard).toEqual([]);
+    watch(game, 5);
     expect(heard).toEqual([]);
   });
 

@@ -2,12 +2,13 @@
 // Expected pitches are the standard equal-temperament table, and times and levels are written out, not read back from the data.
 import { afterEach, describe, expect, it } from "vitest";
 import { createEngine, readMuted } from "../src/audio/engine";
-import type { ContextLike } from "../src/audio/engine";
 import { cue, setSink } from "../src/audio/cue";
 import { FakeContext, brokenStorage, memoryStorage, setup } from "./soundFake";
 
 const G5 = 783.9909;
+const A5 = 880;
 const C6 = 1046.502;
+const E6 = 1318.51;
 const C4 = 261.6256;
 
 // An engine that has had its first touch and has a running fake context.
@@ -61,6 +62,7 @@ describe("a cue on a running context", () => {
     const first = ctx.oscillators[0]!;
     expect(first.type).toBe("sine");
     expect(first.frequency.calls).toEqual([["set", expect.closeTo(G5, 2), expect.closeTo(5.01, 9)]]);
+    [G5, A5, C6, E6].forEach((hz, i) => expect(ctx.oscillators[i]!.frequency.calls[0]![1], `note ${i}`).toBeCloseTo(hz, 2)); // G, A, C, E of the sparkle
     expect(first.started[0]).toBeCloseTo(5.01, 9);
     expect(first.stopped[0]).toBeCloseTo(5.01 + 0.1 + 0.02, 9); // the note ends 0.1 s in; the oscillator runs 0.02 s longer
     const gain = ctx.gains[1]!; // gains[0] is the master volume
@@ -179,6 +181,19 @@ describe("a page that is hidden", () => {
     engine.onVisibility(false);
     expect(ctx.resumes).toBe(2);
   });
+
+  it("cuts the notes still to come when it is hidden, so a lullaby does not finish when the page comes back", async () => {
+    const { engine, ctx } = ready();
+    await Promise.resolve();
+    ctx.currentTime = 2;
+    expect(engine.play("lights-out")).toBe(true);
+    expect(engine.voices()).toBe(4);
+    ctx.currentTime = 3; // one second in, the page is hidden
+    engine.onVisibility(true);
+    expect(ctx.oscillators.map((o) => o.stopped[o.stopped.length - 1])).toEqual([3, 3, 3, 3]); // every note's last stop is now, not its own end
+    expect(engine.voices()).toBe(0);
+    expect(ctx.suspends).toBe(1);
+  });
 });
 
 describe("the same cue twice, and too many notes at once", () => {
@@ -186,12 +201,12 @@ describe("the same cue twice, and too many notes at once", () => {
     const { engine, now } = ready();
     await Promise.resolve();
     const plays: Array<[number, boolean]> = [];
-    for (const ms of [1000, 1069, 1070, 1139, 1140, 1141]) {
+    for (const ms of [1000, 1069, 1070, 1139, 1140, 1141, 1211]) {
       now.ms = ms;
       plays.push([ms, engine.play("poke")]);
     }
-    // 1069 is 69 after the play at 1000; 1139 is 69 after the play at 1070 (a dropped repeat does not restart the gap)
-    expect(plays).toEqual([[1000, true], [1069, false], [1070, true], [1139, false], [1140, true], [1141, false]]);
+    // 1069 is 69 after the play at 1000; 1139 is 69 after the play at 1070 (a dropped repeat does not restart the gap); 1211 is 71 after the play at 1140
+    expect(plays).toEqual([[1000, true], [1069, false], [1070, true], [1139, false], [1140, true], [1141, false], [1211, true]]);
   });
 
   it("does not make one cue's gap hold up another cue", async () => {
@@ -322,12 +337,5 @@ describe("cue(), the door the game uses", () => {
     setSink(null);
     cue("poke");
     expect(n).toBe(1);
-  });
-});
-
-describe("the engine as a ContextLike", () => {
-  it("accepts any object that has the small interface", () => {
-    const context: ContextLike = new FakeContext();
-    expect(context.state).toBe("suspended");
   });
 });

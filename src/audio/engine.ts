@@ -159,8 +159,13 @@ export function createEngine(env: EngineEnv): Engine {
     onVisibility(hidden) {
       try {
         if (!ctx) return;
-        if (hidden) ctx.suspend().catch(() => undefined);
-        else wake();
+        if (hidden) {
+          // A suspended context keeps the notes it was given and plays them when it wakes: a lullaby cut by a hidden page would finish at the next touch.
+          const t = ctx.currentTime;
+          for (const osc of sounding) osc.stop(t);
+          sounding.clear();
+          ctx.suspend().catch(() => undefined);
+        } else wake();
       } catch {
         // nothing to do: the next touch wakes it
       }

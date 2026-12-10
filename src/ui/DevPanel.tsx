@@ -1,5 +1,6 @@
 // Developer mode: bend time and rules so the whole game can be tested in minutes.
 import { useEffect, useRef, useState } from "preact/hooks";
+import { soundEngine } from "../audio";
 import { cue } from "../audio/cue";
 import { voiceOf } from "../audio/listen";
 import { combatTuning } from "../data/combat";
@@ -193,6 +194,7 @@ export function DevPanel({ game, onClose }: { game: Game; onClose: () => void })
 
         <fieldset>
           <legend>Sounds (play each one)</legend>
+          {soundEngine()?.muted() && <p class="hint">Sound effects are off in Settings, so these stay silent.</p>}
           <div class="row" role="group" aria-label="Sounds">
             {cueIds.map((id) => (
               <button class="btn small" onClick={() => cue(id, voiceOf(save))}>

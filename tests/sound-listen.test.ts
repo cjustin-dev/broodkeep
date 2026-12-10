@@ -64,7 +64,7 @@ describe("cueBetween: sleep, waking and death", () => {
 });
 
 describe("cueBetween: what is not a sound", () => {
-  it("plays nothing for another creature, a retire, a new egg, a hatch or an erase", () => {
+  it("plays nothing for another creature, a retire, a new egg or a hatch", () => {
     expect(cueBetween(snap(), later(1, { bornAt: 6, call: "hungry", asleep: true }))).toBeNull(); // another creature
     expect(cueBetween(snap(), later(1, { phase: "egg", bornAt: null }))).toBeNull(); // a retire
     expect(cueBetween(snap({ phase: "dead", bornAt: null }), later(1, { phase: "egg", bornAt: null }))).toBeNull(); // a new egg
