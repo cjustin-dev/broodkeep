@@ -792,8 +792,8 @@ Found while planning and reviewing A1.2, in the game as it is (none are new, non
 - **Two older tools do not compare `tsconfig.json`** (the JSX settings come from it): `BUILD_INPUTS` of `tools/verify/mutate-secret-ui.py` and `require_dist` in
   `tools/verify/lib.sh`. The PIN runner (`mutate-pins-ui.py`) does. Not fixed: those belong to merged slices.
 - **Two unexplained reads of `fit-pad` on 2026-12-10, open.** One full run of the browser script failed `fit-pad@740x360@2` and `fit-pad@844x390@2` with click timeouts
-  ("performing click action", 5,000 ms) while both passed alone; another read "the game behind the pad is 373 wide in a 360 window" once at 360x640@2. Neither came back
-  in later runs (a rerun of that window three times, and a full run of 28 of 28). The causes are **not established**. Closing each check's windows when it ends and waiting for
+  ("performing click action", 5,000 ms); a rerun of those two windows then passed 2 of 2 (observed live; the saved `pins-shake2.txt` has the summary only and names no window); another read "the game behind the pad is 373 wide in a 360 window" once at 360x640@2. Neither came back
+  in later runs (three reruns of that window, observed live, outputs not saved, and a full run of 28 of 28, `pins-shake4-full.txt`, which has `PASS fit-pad@360x640@2`). The causes are **not established**. Closing each check's windows when it ends and waiting for
   the width to settle were changes made for them, not proven fixes; a failing read now names the elements past the window. The game behind the Settings pad is read by `scrollWidth` against the window's width (a scan of element rects runs only to name what reaches past it); the Settings panel's rect is not compared with the page behind it (accepted, review 2B-18).
 - **The PIN write ran on wrangler's local D1 only.** The live database's `pin_hash` column and the `changes` count of the update are the owner's live check
   (`SELECT pin_hash FROM profiles;` in the D1 Console, plan 11.5).

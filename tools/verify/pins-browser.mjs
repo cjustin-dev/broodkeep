@@ -2,7 +2,7 @@
 // the wait after five wrong entries, the Lock part of Settings, what follows the account's list, and the layout of the pad. Real clicks and keys throughout.
 //
 // Run: node pins-browser.mjs --base http://127.0.0.1:4186 --code family-code [--only id1,id2] [--sizes 320x568@1,360x640@2]   (run-pins.sh starts the server and the database)
-// Exit: 0 when no check failed and at least one ran; 1 when any FAIL; 2 when the script broke (a requested --only id ran zero times, an unknown id, a bad flag, no Playwright, Chromium did not start, the browser failed to close).
+// Exit: 0 when no check failed and at least one ran; 1 when any FAIL; 2 when the script broke (a requested --only id ran zero times, an unknown id, a bad flag, no Playwright, Chromium did not start, the browser failed to close); 2 wins over 1 when both happen.
 // A check that throws or times out prints a FAIL line, never a crash. Each check names the windows it runs in (META).
 // The accounts are made through the real sign up route of the server the run script started (a fresh local database each run), and the device's record is written into
 // IndexedDB the way a signed in device holds it. Expected values are literals or come from Node's own PBKDF2 (hashOf below), never from the game's code.
@@ -1177,7 +1177,7 @@ check("fit-pad", async ({ browser, size }) => {
     const dev = await signedInDevice(browser, size, [{ name: "Dad", kind: "adult", pin: "1234" }, MIA], options);
     const { page } = dev;
     await enterAs(dev, "Mia");
-    // (read until two reads 150 ms apart agree: a page still laying out right after it opened may be wider for a moment; one that stays wider fails)
+    // (read until two reads 150 ms apart agree: a page still laying out right after it opened may be wider for a moment; one that stays wider fails, and so does one that never agrees in 20 reads)
     let before = -1;
     let settled = false;
     for (let reads = 0; reads < 20 && !settled; reads++) {
