@@ -2,7 +2,7 @@
 
 Started 2026-11-22 on the owner's "move to the next phase", read as the next item in the order I gave them: kid profiles and PINs.
 (Sound and the desktop layout, the rest of Phase 7, come later.) Branch `profiles`, off `main` b743968, worktree ~/broodkeep-profiles.
-Status: **slice 1 is merged and live; slice 2 (PINs) has its plan in section 11 (its own version 3, 2026-12-10; the "Version 3" above is the plan of sections 1 to 10)** (the gates are in section 7, the slice 1 review at the end of section 10). Version 3 of the plan: two cheap-model reviews found 25 problems in version 1 and 15 in version 2
+Status: **slice 1 is merged and live; slice 2 (PINs) has its plan in section 11 (slice 2's own version 3, 2026-12-10)** (the gates are in section 7, the slice 1 review at the end of section 10). Version 3 of the slice 1 plan (sections 1 to 10): two cheap-model reviews found 25 problems in version 1 and 15 in version 2
 (section 10 says what changed each time). On 2026-11-22 the owner said "we are good then commit and push" after asking how accounts
 work; read as accepting the plan and my defaults for questions 1 to 5 of section 8. Question 6 and the proposed CLAUDE.md edits were
 not answered and stay open.
