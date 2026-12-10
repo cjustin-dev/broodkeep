@@ -60,6 +60,7 @@ export const soundTuning = {
   minGapMs: 70, // the same cue within this many milliseconds of its last play is ignored
   maxVoices: 12, // notes sounding or waiting at once; a cue that would go past this is dropped
   liveJumpMinutes: 2, // a step that moves the game clock by more than this many minutes is a catch-up, a skip or a synced save, and plays nothing
+  awayMs: 5000, // a tick that comes this much real time after the last one means the page was away (a phone in a pocket): what the clock did meanwhile plays nothing
   firstNoteSec: 0.01, // a cue starts this long after the call, so the first note can fade in
 } as const;
 

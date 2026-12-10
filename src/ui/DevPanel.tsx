@@ -1,6 +1,9 @@
 // Developer mode: bend time and rules so the whole game can be tested in minutes.
 import { useEffect, useRef, useState } from "preact/hooks";
+import { cue } from "../audio/cue";
+import { voiceOf } from "../audio/listen";
 import { combatTuning } from "../data/combat";
+import { cueIds } from "../data/sounds";
 import { forms } from "../data/forms";
 import { startNewEgg } from "../game/actions";
 import {
@@ -185,6 +188,17 @@ export function DevPanel({ game, onClose }: { game: Game; onClose: () => void })
             <button class="btn small" disabled={save.phase !== "dead"} onClick={() => act((s, n) => startNewEgg(s, n))}>
               Egg after death
             </button>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Sounds (play each one)</legend>
+          <div class="row" role="group" aria-label="Sounds">
+            {cueIds.map((id) => (
+              <button class="btn small" onClick={() => cue(id, voiceOf(save))}>
+                {id}
+              </button>
+            ))}
           </div>
         </fieldset>
 

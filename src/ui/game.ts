@@ -9,6 +9,10 @@ import { addEffect, addHeart, createView, reseat, triggerPose } from "../art/idl
 import { sceneDue, shownOf } from "../art/moment";
 import type { Pose, View } from "../art/idle";
 import type { IconName } from "../art/sprites";
+import { cue } from "../audio/cue";
+import { cueBetween, snapOf, voiceOf } from "../audio/listen";
+import type { Snap } from "../audio/listen";
+import { soundTuning } from "../data/sounds";
 import { homeOf, isBuilt, roomsBuilt, wallOfRoom } from "../data/home";
 import type { Layout, PieceKind, RoomId } from "../data/home";
 import { initiativeTuning } from "../data/initiatives";
@@ -104,6 +108,8 @@ export class Game {
   tapRng: (seed: number) => Rng = makeRng; // makes a visit's generator from its seed (a test gives a scripted one that returns chosen values)
   onSave: ((byPlayer: boolean) => void) | null = null; // told each time the game is saved on this device (the cloud sync listens, sync/sync.ts)
   private lastReal = Date.now();
+  private heard: Snap | null = null; // what the sound last looked at (audio/listen.ts); null until the catch-up of a new game is over
+  private quiet = false; // this tick covers time the player did not watch (the page was away, or the dev clock is racing): the sound hears nothing from it
   private listeners = new Set<() => void>();
   private saveTimer: number | undefined;
   private noteTimer: number | undefined;
@@ -124,6 +130,7 @@ export class Game {
     this.seenDone = save.board.done;
     this.view.shown = shownOf(save); // so a hatch or evolution that happens during the catch-up still plays
     this.tick(); // catch up on any time the app was closed
+    this.heard = snapOf(save); // what the catch-up did was not watched, so it is not voiced: the first thing heard is the next change
   }
 
   // The current time in the game (real time plus any dev skips).
@@ -733,6 +740,7 @@ export class Game {
   // Tell the screens something changed, and save soon. byPlayer is false for the clock moving on and for a game put in from the account.
   changed(byPlayer = true): void {
     if (byPlayer) this.playerChanged = true;
+    this.listen();
     if (this.screen !== "room" && this.save.phase !== "alive") this.screen = "room"; // an egg or a death goes back to the room, and stays there when the next creature hatches
     if (this.save.phase !== "alive" || !isAdultMode(this.save)) this.dropNote(); // a note is about the creature that was there, and Adult Mode's
     this.announceRequests();
@@ -753,7 +761,9 @@ export class Game {
     advanceClock(this.save, elapsed, this.devSpeed);
     this.lastReal = real;
     // A sped-up tick covers a stretch of game time much longer than the real second that passed: it reads bedtime from the real clock now (see simulateTo).
+    this.quiet = elapsed > soundTuning.awayMs || this.devSpeed > 1;
     if (simulateTo(this.save, gameNow(this.save, real), this.devSpeed > 1 ? real : undefined) > 0) this.changed(false);
+    this.quiet = false;
     this.stepInitiative(elapsed);
     this.stepTappables(elapsed);
   }
@@ -767,6 +777,7 @@ export class Game {
 
   replaceSave(save: Save): void {
     this.save = save;
+    this.heard = snapOf(save); // a game put in from the account or another profile is not announced
     this.dropDecor();
     this.seenDone = save.board.done; // a game put in from the account is not announced
     this.screen = "room";
@@ -790,6 +801,21 @@ export class Game {
     const { done, waits } = this.save.board;
     if (done > this.seenDone) this.say(paidNote(waits, done - this.seenDone));
     this.seenDone = done;
+  }
+
+  // Sound: what the clock did since the last look (a call began, it fell asleep, it woke, it died) gets its cue. The snapshot is stored FIRST, so a cue the
+  // engine drops (muted, hidden, too soon) is never played late; a big step in game time plays nothing (audio/listen.ts, cueBetween).
+  private listen(): void {
+    try {
+      const now = snapOf(this.save);
+      const before = this.heard;
+      this.heard = now;
+      if (before === null || this.quiet) return;
+      const id = cueBetween(before, now);
+      if (id !== null) cue(id, voiceOf(this.save));
+    } catch {
+      // a sound that fails must never skip the save or the rest of the tick that called changed()
+    }
   }
 
   private scheduleSave(): void {
