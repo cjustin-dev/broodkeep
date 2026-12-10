@@ -57,7 +57,7 @@ describe("setting, replacing and clearing a PIN", () => {
     expect(Object.keys((await list(ann)).body.profiles[0])).toEqual(["id", "name", "kind"]);
   });
 
-  it("accepts the rounds at both ends of the range and no other format", async () => {
+  it("accepts the rounds at both ends of the range and refuses one round either side", async () => {
     const ann = await signUp("ann");
     expect((await patch(ann, { id: 1, pinHash: hashOf("1234", 100_000) })).status).toBe(200);
     expect((await patch(ann, { id: 1, pinHash: hashOf("1234", 1_000_000) })).status).toBe(200);
@@ -157,24 +157,26 @@ describe("what a PIN request is refused for", () => {
     }
   });
 
-  it("is never read as saved when the database does not say how many rows changed", async () => {
+  it("is never read as saved when the database does not say that one row changed (no count, or 0)", async () => {
     const ann = await signUp("ann");
-    const blind = { ...t.env, DB: { ...t.env.DB, prepare: (sql: string) => (/UPDATE profiles SET pin_hash/.test(sql) ? withoutChanges(t.env.DB.prepare(sql)) : t.env.DB.prepare(sql)) } };
-    const sent = await patch(ann, { id: 1, pinHash: HASH }, blind);
-    expect(sent.status).toBe(500);
-    expect(sent.body).toEqual({ error: "Something went wrong. Please try again." });
+    for (const meta of [{}, { changes: 0 }]) {
+      const blind = { ...t.env, DB: { ...t.env.DB, prepare: (sql: string) => (/UPDATE profiles SET pin_hash/.test(sql) ? withMeta(t.env.DB.prepare(sql), meta) : t.env.DB.prepare(sql)) } };
+      const sent = await patch(ann, { id: 1, pinHash: HASH }, blind);
+      expect(sent.status, JSON.stringify(meta)).toBe(500);
+      expect(sent.body).toEqual({ error: "Something went wrong. Please try again." });
+    }
   });
 });
 
-// A statement whose run() fails, and one whose run() answers without saying how many rows changed.
+// A statement whose run() fails, and one whose run() answers with the meta it is given in place of the real one.
 function fail(): never {
   throw new Error("the database is down");
 }
-function withoutChanges(statement: ReturnType<TestDb["env"]["DB"]["prepare"]>): ReturnType<TestDb["env"]["DB"]["prepare"]> {
+function withMeta(statement: ReturnType<TestDb["env"]["DB"]["prepare"]>, meta: { changes?: number }): ReturnType<TestDb["env"]["DB"]["prepare"]> {
   const wrap = (inner: typeof statement): typeof statement => ({
     ...inner,
     bind: (...values: unknown[]) => wrap(inner.bind(...values)),
-    run: async () => ({ ...(await inner.run()), meta: {} }),
+    run: async () => ({ ...(await inner.run()), meta }),
   });
   return wrap(statement);
 }

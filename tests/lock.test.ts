@@ -78,7 +78,7 @@ describe("which door asks for a PIN", () => {
     expect(gateFor("lock", K.id, LIST)).toEqual(free);
   });
 
-  it("an unknown list means the first profile, an adult with no PIN: nothing asks, nothing is refused but the kid-only rule has no kid", () => {
+  it("with no list every action is free, for any open id", () => {
     for (const openId of [null, A.id, K.id]) {
       for (const action of ["enter", "settings", "dev", "lock"] as const) expect(gateFor(action, openId, null), `${action} ${openId}`).toEqual(free);
     }

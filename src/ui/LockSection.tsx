@@ -51,8 +51,8 @@ export function LockSection({ roster }: { roster: Roster }) {
       <legend>Lock</legend>
       <p class="hint">
         {profile.pinHash === undefined
-          ? `A 4 digit PIN keeps kids out of ${profile.name}'s game and out of the grown-up settings.`
-          : `${profile.name} has a PIN. It is asked every time this player is opened.`}
+          ? `${profile.name} has no PIN. A 4 digit PIN is asked when this player is opened.`
+          : `${profile.name} has a PIN. It is asked when this player is opened.`}
       </p>
       <div class="row">
         {profile.pinHash === undefined ? (

@@ -131,7 +131,7 @@ export async function renameProfile(env: Env, accountId: number, id: number, nam
 export async function setProfilePin(env: Env, accountId: number, id: number, pinHash: string | null): Promise<WireProfile> {
   if ((await findProfile(env, accountId, id)).kind !== "adult") throw new HttpError(400, "A kid profile cannot have a PIN.");
   const result = await env.DB.prepare("UPDATE profiles SET pin_hash = ? WHERE id = ? AND account_id = ? AND kind = 'adult'").bind(pinHash, id, accountId).run();
-  if (result.meta.changes === undefined) throw new Error("the database did not say how many profiles got a PIN"); // never read as saved
+  if (result.meta.changes !== 1) throw new Error("the database did not say that one profile got a PIN"); // never read as saved
   return wireProfile(await findProfile(env, accountId, id));
 }
 

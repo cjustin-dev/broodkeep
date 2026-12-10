@@ -14,7 +14,8 @@ const FREE: Gate = { answer: "free" };
 const ask = (hashes: string[]): Gate => ({ answer: "ask", mode: "unlock", hashes });
 
 // `openId` is the profile being opened or open (null: the first one); `list` is the list the page holds (null: not known on this device yet).
-// An unknown list, or an id that is not in it, means the first profile of the account, an adult with no PIN, which asks for nothing.
+// With no list the open profile is the first one of the account, an adult with no PIN, which asks for nothing. An id that is not in a known list
+// is treated the same way (nothing asks and nothing is refused): no profile can be removed yet, so that cannot happen.
 export function gateFor(action: GateAction, openId: number | null, list: readonly Profile[] | null): Gate {
   const open = list === null ? undefined : openId === null ? list[0] : list.find((profile) => profile.id === openId);
   const kid = open?.kind === "kid";

@@ -56,7 +56,9 @@ export function PinPad(props: Props) {
     }
   }, []);
 
-  useEffect(() => dialog.current?.focus(), []);
+  // Focus stays on the pad: at its start, and when a wait disables the key that had it (a disabled key drops focus to the page behind).
+  const waiting = state.waitUntil !== null;
+  useEffect(() => dialog.current?.focus(), [waiting]);
 
   // Keys from a keyboard (desktop browsers, and the browser checks). Escape does nothing: one that closed the start pad would be a way past the lock.
   useEffect(() => {
@@ -101,7 +103,6 @@ export function PinPad(props: Props) {
     return () => window.clearTimeout(timer);
   }, [state.waitUntil, dispatch]);
 
-  const waiting = state.waitUntil !== null;
   const seconds = waiting ? secondsLeft(state.waitUntil!, now) : 0;
   const announced = useMemo(() => (state.waitUntil === null ? 0 : secondsLeft(state.waitUntil, Date.now())), [state.waitUntil]); // (said once, not every second)
   const press = (digit: string) => () => dispatch({ type: "digit", digit });
@@ -114,7 +115,7 @@ export function PinPad(props: Props) {
           <span class="pad-wait" aria-hidden="true">
             {waiting ? seconds : ""}
           </span>
-          <div class="pad-dots" key={state.shakes} data-shaking={state.shakes > 0} data-checking={state.phase === "checking"} aria-hidden="true">
+          <div class="pad-dots" key={state.shakes} data-shaking={state.why !== null} data-checking={state.phase === "checking"} aria-hidden="true">
             {[0, 1, 2, 3].map((place) => (
               <span class="pad-dot" data-filled={place < state.digits.length} />
             ))}

@@ -144,6 +144,13 @@ describe("the list the page holds and the open profile", () => {
       expect(written).toEqual([]);
     });
 
+    it("says only that the server cannot be reached when it is offline (the offline text of cloud.ts talks about the game)", async () => {
+      api.setPin.mockReturnValue(Promise.resolve({ ok: false as const, error: { kind: "offline" as const, message: "Cannot reach the server. Your game is still saved on this device." } }));
+      const roster = make("ann", LIST);
+      expect(await roster.setPin(4, HASH)).toBe("Cannot reach the server.");
+      expect(roster.list).toEqual(LIST);
+    });
+
     it("is one change at a time: a second call while the first is on its way is turned away and sends nothing", async () => {
       const first = later<Reply<Profile>>();
       api.setPin.mockReturnValueOnce(first.promise);
@@ -165,7 +172,7 @@ describe("the list the page holds and the open profile", () => {
       await roster.account("zed"); // signed in as someone else meanwhile: the list is dropped, then the new account's list arrives
       const before = written.length;
       slow.resolve(await ok({ ...ann, pinHash: HASH }));
-      expect(await sending).toBeNull();
+      expect(await sending).toBe("The account changed while the PIN was being saved. Please check it."); // never null: that would read as "PIN saved"
       expect(roster.list).toEqual([{ id: 11, name: "Zed", kind: "adult" }]);
       expect(written).toHaveLength(before);
     });

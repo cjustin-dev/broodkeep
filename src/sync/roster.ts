@@ -192,13 +192,14 @@ export class Roster {
     });
   }
 
-  // Sets the PIN of the open profile's own record, or clears it (null). The list changes only from the server's answer.
+  // Sets the PIN of the profile with this id, or clears it (null). The list changes only from the server's answer, and an answer that comes
+  // back after the account changed is not used and is said so (a PIN that may not have been saved must not read as saved).
   async setPin(id: number, pinHash: string | null): Promise<string | null> {
     return this.change(async () => {
       const username = this.username;
       const reply = await this.api.setPin(id, pinHash);
-      if (this.username !== username || this.list === null) return null;
-      if (!reply.ok) return reply.error.message;
+      if (this.username !== username || this.list === null) return "The account changed while the PIN was being saved. Please check it.";
+      if (!reply.ok) return reply.error.kind === "offline" ? "Cannot reach the server." : reply.error.message; // (the offline text of cloud.ts is about the game)
       const changed = reply.value;
       await this.take(this.list.map((profile) => (profile.id === id ? changed : profile)));
       return null;

@@ -1,0 +1,36 @@
+#!/bin/bash
+# The PIN lock (profiles slice 2, docs/profiles-plan.md section 11) in a browser, against the built game (dist/) and its real routes: wrangler serves dist/ and functions/ with a
+# fresh local D1 (all migrations applied) that this script makes each run, so every run starts with no accounts.
+#   ./run-pins.sh --sheet            takes the contact-sheet pictures (pins-sheet.mjs) into $VERIFY_OUT/pins-sheet; no assertions
+#   ./run-pins.sh [checker flags]    runs the checks of pins-browser.mjs; flags: --only id1,id2  --sizes 320x568@1  (see the head of that file)
+# Environment: PINS_PORT (default 4186) is the port; PINS_ROOT is the tree to serve (default this repo: the mutation runner points it at its copy).
+# The exit code is the script's: 0 all passed, 1 a check failed, 2 the run could not start. Output: $VERIFY_OUT/pins-browser.out
+. "$(dirname "$0")/lib.sh"
+PORT=${PINS_PORT:-4186}
+TREE=${PINS_ROOT:-$ROOT}
+CODE=family-code
+# A Ctrl-C or a kill, even during the wait for the server to answer, must not leave wrangler on the port (it leaves child processes when only its wrapper is killed, so the
+# whole process group goes): the next run would refuse to start.
+SERVER_PID=
+trap '[ -n "$SERVER_PID" ] && stop_server "$SERVER_PID"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+[ -f "$TREE/dist/index.html" ] || { echo "no dist/index.html in $TREE: run npm run build first" >&2; exit 2; }
+if [ "$TREE" = "$ROOT" ]; then require_dist; fi
+DB="$VERIFY_OUT/pins-d1"
+rm -rf "$DB"
+mkdir -p "$DB"
+cd "$TREE" || exit 2
+npx wrangler d1 migrations apply broodkeep --local --persist-to "$DB" > "$VERIFY_OUT/pins-migrate.log" 2>&1 || { echo "migrations failed (see $VERIFY_OUT/pins-migrate.log)" >&2; exit 2; }
+serve "$PORT" "$VERIFY_OUT/pins-wrangler.log" npx wrangler pages dev dist --ip 127.0.0.1 --port "$PORT" --persist-to "$DB" --binding SIGNUP_CODE="$CODE"
+cd "$HERE" || exit 2
+if [ "$1" = "--sheet" ]; then
+  node pins-sheet.mjs --base "http://127.0.0.1:$PORT" --code "$CODE" --out "$VERIFY_OUT/pins-sheet" > "$VERIFY_OUT/pins-sheet.out" 2>&1
+  rc=$?
+  tail -n 5 "$VERIFY_OUT/pins-sheet.out"
+  exit $rc
+fi
+node pins-browser.mjs --base "http://127.0.0.1:$PORT" --code "$CODE" "$@" > "$VERIFY_OUT/pins-browser.out" 2>&1
+rc=$?
+tail -n 3 "$VERIFY_OUT/pins-browser.out"
+exit $rc
