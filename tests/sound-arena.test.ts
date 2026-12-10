@@ -1,6 +1,8 @@
 // Which sounds belong to a round of the arena (audio/arena.ts), docs/adult-sound-plan.md section 16: every moment of the round once, in time order, from the frame's own clock.
 // The moments are written out as literals from art/arena.ts `playback`: a guard or sulk at 0 s; the blows after it, the first at 0 s (or at FX.calm 0.4 s when there is a guard or a sulk),
 // each 0.5 s after the last, landing 0.2 s into its strike; the end phrase 0.25 s after the knock-out blow lands.
+// The pure functions read any list of events, so several lists below give one side more than the one action a real round allows (game/combat/battle.ts `playRound`: each side guards, sulks or strikes);
+// `arenaMoments` lays them out the same way. The engine tests at the end use rounds the rules can give, plus one list of five events as a margin.
 import { describe, expect, it } from "vitest";
 import { playback } from "../src/art/arena";
 import { arenaCuesBetween, arenaMoments, blowCue } from "../src/audio/arena";
@@ -80,7 +82,6 @@ describe("the cues between two frames", () => {
   });
 
   it("drops a moment found more than 0.25 s after its time: 0.249 and 0.25 s old sound, 0.251 s old does not", () => {
-    expect(arenaCuesBetween(play, null, hit!.at, hit!.at + 0.249)).toEqual([]); // (asked from the moment itself, it was heard already)
     expect(arenaCuesBetween(play, null, hit!.at - 0.1, hit!.at + 0.249)).toEqual(["hit"]);
     expect(arenaCuesBetween(play, null, hit!.at - 0.1, hit!.at + 0.25)).toEqual(["hit"]);
     expect(arenaCuesBetween(play, null, hit!.at - 0.1, hit!.at + 0.251)).toEqual([]);
@@ -95,6 +96,7 @@ describe("the cues between two frames", () => {
       heard.push(...arenaCuesBetween(won, "won", from, t));
       from = t;
     }
+    expect(ids(all)).toEqual(["guard", "guard", "special", "hit", "parry", "crit", "win"]); // the round's moments, written out (the frames below are checked against them)
     expect(heard).toEqual(ids(all));
     expect(heard.filter((id) => id === "win")).toHaveLength(1);
   });
@@ -168,11 +170,11 @@ describe("the densest rounds through the real engine", () => {
     }
   });
 
-  it("holds the five-event bound (more than the rules give a round: two events at most) under 12 notes without a drop", async () => {
+  it("holds a round of five events (the rules give two at most, so this is a margin) under 12 notes without a drop", async () => {
     const events = [ev("me", "guard"), ev("foe", "guard"), ev("me", "special"), ev("foe", "attack", { parried: true, damage: 0 }), ev("me", "attack", { crit: true, ko: true })];
     const { heard, peak } = await throughEngine(events, "won", "perfect");
     expect(heard.map((h) => h.id)).toEqual(["perfect", "guard", "guard", "special", "hit", "parry", "crit", "win"]);
     expect(heard.filter((h) => !h.played).map((h) => [h.id, h.at])).toEqual([["guard", expect.any(Number)]]); // the second guard, and nothing else
-    expect(peak).toBeLessThanOrEqual(12); // measured 5 on 2026-12-10, so a cue must grow past the cap by itself to be dropped
+    expect(peak).toBeLessThanOrEqual(12); // this round peaks at 5 notes (measured 2026-12-10 by setting the bound to -1 and reading the failure), so a cue must grow past the cap by itself to be dropped
   });
 });

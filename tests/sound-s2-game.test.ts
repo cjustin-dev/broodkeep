@@ -53,7 +53,7 @@ function adultGame(adult = true): Game {
 }
 
 describe("the arena's timing pad says a word, and the word's cue plays with it", () => {
-  // A fight of a young form, with sulking off so the round is the one asked for; `foe` is the move the wild creature has shown it will make next.
+  // A fight of a kid-stage form (pebblin), with sulking off so the round is the one asked for; `foe` is the move the wild creature has shown it will make next.
   function fightGame(opts: { adult?: boolean; foe?: "attack" | "guard" | "special" } = {}): Game {
     vi.setSystemTime(T0 + 1000);
     const save = aliveSave("pebblin", T0);
@@ -78,13 +78,20 @@ describe("the arena's timing pad says a word, and the word's cue plays with it",
     expect(heard).not.toContain("perfect");
   });
 
-  it("plays nothing for Early, Late, a pad nobody tapped, and a plain round", () => {
+  it("plays nothing for Early, Late and a pad nobody tapped (the blows' cues come from the Stage frame, not from the round)", () => {
     for (const [timing, offset] of [["normal", -200], ["normal", 200], ["normal", null]] as const) {
       const g = fightGame({ foe: "guard" });
       g.round("attack", timing, offset);
-      expect(heard, `${timing} ${offset}`).not.toContain("perfect");
-      expect(heard, `${timing} ${offset}`).not.toContain("good");
+      expect(heard, `${timing} ${offset}`).toEqual([]);
     }
+  });
+
+  it("plays nothing when the creature sulks (the pad's line is a sulk's, whatever the tap was)", () => {
+    const g = fightGame({ foe: "guard" });
+    g.arena!.battle.sulkChance = 1;
+    g.round("attack", "perfect", 0);
+    expect(g.arena!.battle.events.some((e) => e.kind === "sulk")).toBe(true);
+    expect(heard).toEqual([]);
   });
 
   it("plays Perfect for a Perfect guard only when it parried a blow", () => {
@@ -204,7 +211,7 @@ describe("a field's tappables", () => {
     expect(heard).toEqual(["find"]);
   });
 
-  it("plays find for a rustle that found something, and nothing for a moment together", () => {
+  it("plays find for a rustle that found something, and nothing for a rustle that gave only a moment together", () => {
     const found = fieldGame(rngOf(0, RUSTLE, xDraw(100), yDraw(100), 0.999999, 0.49, 0.1));
     run(found, 20);
     found.tapTappable(1);
@@ -252,13 +259,21 @@ describe("an initiative's offer", () => {
     expect(heard).toEqual(["offer"]);
   });
 
-  it("plays nothing when an initiative is dropped, or when the game is blocked and there is nothing to make", () => {
+  it("plays nothing when an initiative is dropped, whether directly or by a step that finds it over, or when the game is blocked and there is nothing to make", () => {
     const g = waiting(1000);
     g.stepInitiative(1000);
     expect(heard).toEqual(["offer"]);
     heard = [];
     g.dropInitiative();
     expect(g.initiative).toBeNull();
+    expect(heard).toEqual([]);
+    const over = waiting(1000);
+    over.stepInitiative(1000);
+    expect(over.initiative).not.toBeNull();
+    heard = [];
+    Object.assign(over, { initiativeClock: (over as unknown as { initiativeClock: number }).initiativeClock + 10_000_000 }); // far past the bubble's life
+    over.stepInitiative(100);
+    expect(over.initiative).toBeNull();
     expect(heard).toEqual([]);
     const blocked = waiting(1000);
     blocked.save.settings.adultMode = false; // Kid Mode has no initiatives: the step drops at once and makes none
@@ -332,6 +347,40 @@ describe("a paid request", () => {
     g.act((s, now) => feed(s, "pellet", now));
     expect(g.save.board.done).toBe(2);
     expect(heard).toEqual(["coin"]);
+  });
+
+  it("plays nothing for a request paid in a step of a sped-up dev clock", () => {
+    const fast = adultGame();
+    fast.save.owned = ["feeding-mat"];
+    fast.save.board.open = [wanted({ type: "buy", target: "feeding-mat", item: "stew" })];
+    fast.save.board.waits = busy(2);
+    Object.assign(fast, { devSpeed: 100 });
+    vi.setSystemTime(T0 + 2000); // two real seconds are 200 game seconds
+    fast.tick();
+    expect(fast.save.board.done).toBe(1);
+    expect(heard).toEqual([]);
+  });
+
+  it("gives the same saved game with the sink off, recording and throwing", () => {
+    const play = (sink: ((id: string) => void) | null): string => {
+      setSink(sink);
+      const g = adultGame();
+      g.save.board.open = [wanted({ type: "feed", target: "pellet", have: 1 })];
+      g.save.board.waits = busy(2);
+      g.act((s, now) => feed(s, "pellet", now)); // pays the request: coin
+      g.initiative = { kind: "gift", bornAt: g.save.creature!.bornAt, at: 0, food: null, gift: { kind: "coins", amount: 2 }, tosses: 0, playFrom: null };
+      g.answerInitiative(); // takes the gift: gift
+      return JSON.stringify(g.save);
+    };
+    const off = play(null);
+    const asked: string[] = [];
+    const recording = play((id) => asked.push(id));
+    expect(asked).toEqual(["coin", "gift"]); // the sink was really asked
+    const throwing = play(() => {
+      throw new Error("sound failed");
+    });
+    expect(recording).toBe(off);
+    expect(throwing).toBe(off);
   });
 
   it("plays nothing for a request that time paid while the page was away; in Kid Mode a request is not paid at all, so there is nothing to sound", () => {

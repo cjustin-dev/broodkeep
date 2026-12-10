@@ -1,6 +1,7 @@
 // Browser checks for the sound pass S2 (docs/adult-sound-plan.md section 16): the arena, the three training games and the Adult Mode extras. sound-browser.mjs runs them with its own
-// (it imports META and the checks from here; the runner, the windows and the report are its). The page runs on a paused fake clock (openGame's `paused`) with the probe in "render" mode:
-// its clock is set from the page's clock before every 8 ms step, so a cue's first note says when the app called it, to within one step. Nothing is read from the game's own audio code:
+// (it imports S2_META and s2Checks from here; the runner, the windows and the report are its). The arena and training checks run on a paused fake clock (openGame's `paused`) with the probe in
+// "render" mode: its clock is set from the page's clock before every 8 ms step, so a cue's first note says when the app called it, to within one step. The extras and quiet-s2 checks run in
+// real mode with the clock running, as the first slice's checks do. Nothing is read from the game's own audio code:
 // the cues of a fight come from sound-arena-expect.json (written by gen-saves-sound.ts from the fight's own events and the numbers of art/arena.ts), the pad's cue from the word on the screen.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -136,7 +137,7 @@ async function startFight(open, scenario) {
   const g = await open(scenario, { sound: "render", still: true, paused: true });
   await tapSel(g, 'button[aria-label="Arena"]');
   await run(g, 200);
-  const before = (await cuesHeard(g)).length;
+  const before = await cueCount(g);
   const t0 = await stamp(g);
   await tapSel(g, 'button[aria-label="Fight a wild creature"]');
   await run(g, 200);
@@ -149,7 +150,7 @@ const BUTTON = { attack: "Attack", guard: "Guard", special: "Special" };
 // Plays one round with real clicks and returns { cues, t0 }: the cues heard in it and the page's clock when it began. Adult Mode (`adult`): the action opens the pad, and a tap `offset` ms after the
 // ring meets the circle (null: no tap, the pad closes by itself) begins the round. Kid Mode: the action begins it at once. `until` is the ms the round gets before it is read.
 async function playRound(g, { choice, offset }, adult, { until = ROUND_MS, during = null } = {}) {
-  const before = (await cuesHeard(g)).length;
+  const before = await cueCount(g);
   const opened = await stamp(g);
   await tapSel(g, `button[aria-label="${BUTTON[choice]}"]`);
   let t0 = opened;
@@ -206,7 +207,7 @@ const click = async (g, x, y) => {
   await g.page.mouse.click(x, y);
   await g.page.waitForTimeout(15);
 };
-const cueCount = async (g) => (await cuesHeard(g)).length;
+const cueCount = async (g) => (await heard(g)).length; // cues, not note groups: the checks index heard() with it
 const bandOfCard = (g) => g.page.evaluate(() => /^(Bronze|Silver|Gold)/.exec(document.querySelector(".train-lines li")?.textContent ?? "")?.[1] ?? null);
 
 // After the run: the result card says a band, and exactly one phrase for it sounded after the run's own last cue.
@@ -244,7 +245,7 @@ function offerNow() {
   const [x, y, w, h] = raw === null ? [0, 0, 0, 0] : raw.split(",").map(Number);
   return { kind: canvas.getAttribute("data-initiative"), at: raw === null ? null : [r.left + x + w / 2, r.top + y + h / 2], label: canvas.getAttribute("aria-label") };
 }
-// Game seconds until an offer shows (the first comes 60 to 91 s after the start: initiative.ts), one second at a time as the game's own tick goes.
+// Game seconds until an offer shows (the first comes 60 to 90 s after the start: data/initiatives.ts delayMs), one second at a time as the game's own tick goes.
 async function untilOffer(g, limit = 100) {
   for (let s = 0; s < limit; s++) {
     await advance(g, 1);
@@ -382,8 +383,8 @@ export const s2Checks = {
     return `with Adult Mode off the round sounded ${idsOf(cues).join(", ")} and no pad cue (with it on: ${idsOf(round.cues).join(", ")})`;
   },
 
-  // Edge 9: Bug Catch. A catch sounds `bug` (`bug-gold` for a golden one, by the kind the screen shows), a tap on the empty field `miss`, a second press on a bug already taken nothing, a tap on a
-  // paused field nothing.
+  // Edge 9: Bug Catch. A catch sounds `bug` (`bug-gold` for a golden one, by the kind the screen shows), a tap on the empty field `miss`, a second press on a bug already taken nothing, a press on
+  // the Paused card (it covers the whole field, so no tap reaches the field while paused) nothing. The kind comes from the screen (data-kind); what makes a bug golden is the game tests' business.
   "train-bug": async (open) => {
     const g = await open("stage-adult", { sound: "render", still: true, paused: true });
     await startTrain(g, "Bug Catch");
@@ -423,7 +424,7 @@ export const s2Checks = {
       }
     }
     if (normal < 3 || golden < 1 || !missed) throw new Error(`the run gave ${normal} plain and ${golden} golden catches and ${missed ? "a" : "no"} free spot for a miss: the check needs 3, 1 and a miss`);
-    // paused: the field takes no tap (the Paused card over it takes the first press and goes on; the next press on the running field is a miss again)
+    // paused: the Paused card over the field takes the press and goes on, and no cue sounds (a press on the running field afterwards is not tried)
     await tapSel(g, ".train-buttons .btn");
     await run(g, 200);
     const frozen = await cueCount(g);
@@ -432,10 +433,11 @@ export const s2Checks = {
     await click(g, spot[0], spot[1]);
     expectEq(await cueCount(g), frozen, "cues for a press on a paused field");
     expectEq(await g.page.evaluate(() => document.querySelector(".train-paused") === null), true, "the Paused card after that press (it should have gone on)");
-    return `${normal} plain and ${golden} golden catches, a miss on the empty field, two presses on one bug in a frame (one cue) and a press on the paused field (none): each as the screen's kind says`;
+    return `${normal} plain and ${golden} golden catches, a miss on the empty field, two presses on one bug in a frame (one cue) and a press on the Paused card (none): each as the screen's kind says`;
   },
 
-  // Edge 12: the result phrase. A whole Bug Catch run (every bug caught); then the card's band decides which phrase, and it sounds once, after the last catch, with a rest before its first note.
+  // Edge 12: the result phrase. A whole Bug Catch run (the first bug on the field is pressed every 250 ms, at least ten catches); then the card's band decides which phrase, and it sounds once,
+  // after the run's last cue.
   "train-result": async (open) => {
     const g = await open("stage-adult", { sound: "render", still: true, paused: true });
     await startTrain(g, "Bug Catch");
@@ -462,7 +464,7 @@ export const s2Checks = {
   },
 
   // Edge 10: Rhythm Grove. Notes are tapped on the line (Perfect), a little late (Good), never (a miss) and in the gaps between notes (a stray); every time a cue sounds it is the one the judge on the
-  // screen asks for, once; Pause and Resume say nothing; the run's end brings the card's band phrase.
+  // screen asks for, once; Pause and Resume say nothing; the run's end brings the card's band phrase. The judge is read from the screen: what earns a Perfect or a Good is pinned by tests/rhythm.test.ts.
   "train-rhythm": async (open) => {
     const g = await open("stage-adult", { sound: "render", still: true, paused: true });
     await startTrain(g, "Rhythm Grove");
@@ -526,13 +528,15 @@ export const s2Checks = {
         last = await cueCount(g);
       }
     }
+    if (!paused) throw new Error("the run ended before Pause and Resume were pressed: the check needs one Pause and one Resume");
     for (const j of ["perfect", "good", "stray", "miss"]) if (!seen.has(j)) throw new Error(`the run never showed a "${j}" judge (saw ${[...seen].map(([k, v]) => `${k} x${v}`).join(", ") || "none"}): the check needs all four`);
     const { band } = await expectBandPhrase(g, last, "the Rhythm Grove run");
     return `${[...seen].map(([k, v]) => `${k} x${v}`).join(", ")}: each cue the judge's; Pause and Resume silent; the card said ${band} and ${BAND_CUE[band]} sounded once`;
   },
 
   // Edge 11: Stack & Balance. A drop at the base's middle (Perfect), off to one side (Good), at the far end (the first bad drop is forgiven: a wobble) and again (the stack falls); each cue is the one the
-  // judge on the screen asks for; a press before the next block has come says nothing; the fall is followed by the card's band phrase.
+  // judge on the screen asks for; a press before the next block has come says nothing; the fall is followed by the card's band phrase. The judge is read from the screen: what earns a Perfect or
+  // a Good is pinned by tests/stack.test.ts.
   "train-stack": async (open) => {
     const g = await open("stage-adult", { sound: "render", still: true, paused: true });
     await startTrain(g, "Stack & Balance");

@@ -13,7 +13,7 @@ const EVOLVE_SWAP_SEC = 1.4;
 export const sceneTimes = { mealDrop: MEAL_DROP_SEC, mealBite: MEAL_BITE_SEC, hatchPop: HATCH_POP_SEC, evolveSwap: EVOLVE_SWAP_SEC } as const;
 
 // Copies of art/arena.ts FX.recoil, in seconds (the life of a blow's burst on the screen). A moment of the arena that the frame finds more than `staleSec` after its time is not sounded;
-// the end phrase of a fight starts `koPhraseSec` after the knock-out blow lands, once that blow's own cue is over. tests/sound-plan.test.ts fails if FX.recoil moves.
+// the end phrase of a fight starts `koPhraseSec` after the knock-out blow lands. tests/sound-plan.test.ts fails if FX.recoil moves.
 export const arenaTimes = { staleSec: 0.25, koPhraseSec: 0.25 } as const;
 
 export type CueId =
@@ -177,7 +177,7 @@ export const cues: Record<CueId, CueDef> = {
   wake: { wave: "sine", peak: 0.22, ...tune(1.2, { at: 0, semi: 0, len: 0.3 }, { at: 0.18, semi: 4, len: 0.3 }, { at: 0.36, semi: 7, len: 0.5 }) },
   died: { wave: "sine", peak: 0.2, ...tune(2, { at: 0, semi: 0, len: 0.8 }, { at: 0.5, semi: -5, len: 1.2 }) },
 
-  // The arena (docs/adult-sound-plan.md section 16). Square waves, a little quieter than the sines and triangles. A blow of my creature is `hit` (or `crit`), a blow of the foe is `ouch`.
+  // The arena (docs/adult-sound-plan.md section 16). My creature's blows (`hit`, `crit`) and the special's launch are square waves, at a lower peak than the sine and triangle cues; the foe's blow (`ouch`), the guard and the sulk are triangles, the parry and the two end phrases sines. A blow of my creature is `hit` (or `crit`), a blow of the foe is `ouch`.
   hit: { wave: "square", peak: 0.2, ...tune(0.3, { at: 0, semi: 0, len: 0.08, to: -5 }) },
   crit: { wave: "square", peak: 0.2, ...tune(0.4, { at: 0, semi: 7, len: 0.06 }, { at: 0.06, semi: 12, len: 0.12 }) },
   ouch: { wave: "triangle", peak: 0.35, ...tune(0.4, { at: 0, semi: -8, len: 0.12, to: -12 }) },

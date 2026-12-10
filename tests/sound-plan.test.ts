@@ -177,7 +177,7 @@ describe("the sound keeps time with the picture", () => {
 });
 
 describe("the second slice's cues (the arena, the graded taps, the training games, the Adult Mode extras)", () => {
-  // Each cue as written in the plan: wave, nominal peak, longest it may be, and its notes as at:semitone:length (and >slide target).
+  // Each new cue as built, written out on purpose (a change to a tune, a peak or a length fails here and is made twice by hand): wave, nominal peak, longest it may be, and its notes as at:semitone:length (and >slide target).
   const second: Array<[CueId, string, number, number, string]> = [
     ["hit", "square", 0.2, 0.3, "0:0:0.08>-5"],
     ["crit", "square", 0.2, 0.4, "0:7:0.06 0.06:12:0.12"],
@@ -233,7 +233,7 @@ describe("the second slice's cues (the arena, the graded taps, the training game
     expect(new Set(tunes).size).toBe(cueIds.length);
   });
 
-  it("keeps every note of every cue, at its written pitch, between 110 and 2,800 Hz", () => {
+  it("keeps every note of every cue between 110 and 2,800 Hz", () => {
     for (const id of cueIds) {
       for (const note of planCue(id)) {
         for (const hz of [note.freq, note.freqTo ?? note.freq]) {

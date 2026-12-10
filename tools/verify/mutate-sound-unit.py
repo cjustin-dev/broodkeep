@@ -219,6 +219,8 @@ MUTANTS = [
     mut("gift-silent", F_GAME, 'if (result !== "passed" || !c?.legacy) return result;\n    cue("gift");', 'if (result !== "passed" || !c?.legacy) return result;', "plays when a gift is passed on the card", T_S2),
     mut("tappable-bug-silent", F_GAME, 'cue("bug");\n      this.startBurst();', "this.startBurst();", "plays a bug's cue for a bug on the ground", T_S2),
     mut("coin-on-quiet-request", F_GAME, 'if (!this.quiet) cue("coin");', 'cue("coin");', "plays nothing for a request that time paid while the page was away", T_S2),
+    mut("coin-dev-speed-voiced", F_GAME, "this.quiet = elapsed > soundTuning.awayMs || this.devSpeed > 1;", "this.quiet = elapsed > soundTuning.awayMs;", "plays nothing for a request paid in a step of a sped-up dev clock", T_S2),
+    mut("s2-sink-throws-reaches-action", F_CUE, "  try {\n    sink(id, voice);\n  } catch {\n    // a sound that fails is silence, never an error in the game\n  }", "  sink(id, voice);", "gives the same saved game with the sink off, recording and throwing", T_S2),
     mut("coin-per-request", F_GAME, 'if (!this.quiet) cue("coin");', 'if (!this.quiet) for (let k = 0; k < done - this.seenDone; k++) cue("coin");', "plays one coin, not two, when one meal finishes two requests", T_S2),
 
     # ---- S2: the tunes and the numbers of the cues (data/sounds.ts; tests/sound-plan.test.ts) ----
@@ -232,7 +234,7 @@ MUTANTS = [
     mut("copy-recoil-drifts", F_SOUNDS, "staleSec: 0.25,", "staleSec: 0.3,", "copies the arena's burst time the art uses", T_PLAN),
     mut("s2-cue-off-scale", F_SOUNDS, 'hit: { wave: "square", peak: 0.2, ...tune(0.3, { at: 0, semi: 0, len: 0.08, to: -5 }) },', 'hit: { wave: "square", peak: 0.2, ...tune(0.3, { at: 0, semi: 1, len: 0.08, to: -5 }) },', "keeps every cue that is not free on the pentatonic scale, slides included", T_PLAN),
     mut("s2-peak-too-high", F_SOUNDS, 'hit: { wave: "square", peak: 0.2,', 'hit: { wave: "square", peak: 0.6,', "pins each of the 23 cues by its wave, peak, length limit and notes", T_PLAN),
-    mut("s2-note-out-of-range", F_SOUNDS, "{ at: 0.1, semi: 21, len: 0.12 }", "{ at: 0.1, semi: 40, len: 0.12 }", "keeps every note of every cue, at its written pitch, between 110 and 2,800 Hz", T_PLAN),
+    mut("s2-note-out-of-range", F_SOUNDS, "{ at: 0.1, semi: 21, len: 0.12 }", "{ at: 0.1, semi: 40, len: 0.12 }", "keeps every note of every cue between 110 and 2,800 Hz", T_PLAN),
     mut("s2-cue-voiced", F_SOUNDS, 'hit: { wave: "square", peak: 0.2,', 'hit: { wave: "square", peak: 0.2, voiced: true,', "makes none of them the creature's voice or a free note", T_PLAN),
     mut("s2-cue-free", F_SOUNDS, 'hit: { wave: "square", peak: 0.2,', 'hit: { wave: "square", peak: 0.2, free: true,', "makes none of them the creature's voice or a free note", T_PLAN),
     mut("s2-id-missing", F_SOUNDS, '  coin: { wave: "sine", peak: 0.25, ...tune(0.5, { at: 0, semi: 16, len: 0.06 }, { at: 0.07, semi: 21, len: 0.25 }) },\n', "", "holds the 42 cues (19 of the first slice and 23 of the second)", T_PLAN, also=(('  | "gift"\n  | "coin";', '  | "gift";'),)),

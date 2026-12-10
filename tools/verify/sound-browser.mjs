@@ -1,4 +1,4 @@
-// Browser checks for the sound pass S1 (docs/adult-sound-plan.md sections 5 and 8). The built game runs in Chromium on a fake clock with sound-probe.js in front of Web Audio, and the
+// Browser checks for the sound pass S1 (docs/adult-sound-plan.md sections 5 and 8) and, from sound-s2-checks.mjs, S2 (section 16). The built game runs in Chromium on a fake clock with sound-probe.js in front of Web Audio, and the
 // checks drive it with real mouse clicks and key presses: which cue each site plays (the notes the app really scheduled), silence where a sound must not play (muted, hidden, catch-up,
 // away, dev speed, asleep), the Settings switch and its flag, the dev list, the length, peak and clicks of every cue (rendered offline), and a game with no working Web Audio.
 //

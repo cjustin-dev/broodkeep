@@ -54,8 +54,6 @@ export const SIGNATURE = {
   coin: { wave: "sine", notes: ["E6", "A6"] },
 };
 // The first slice's ids and the second's, so a check can say which slice a cue is from (section 16.3: the table and the dev list hold 42).
-export const FIRST_SLICE = Object.keys(SIGNATURE).slice(0, 19);
-export const SECOND_SLICE = Object.keys(SIGNATURE).slice(19);
 export const CUE_IDS = Object.keys(SIGNATURE);
 
 // The creature's own three cues at each stage (a baby an octave up, a kid two steps up, a young one as written, an adult three steps down, on the pentatonic scale).
@@ -112,7 +110,7 @@ export function wrongCue(notes, wave, names) {
 }
 
 // The most a sample may move from the one before it (plan edge 19): a sine at the cue's highest pitch and the cue's measured peak, with 30 percent over. The peak is the cue's measured peak
-// (after the master volume and the compressor, whose make-up gain lifts a quiet cue: the nominal peak times 0.6 would be too tight, the first sheet showed four calls over it).
+// (after the master volume and the compressor, whose make-up gain lifts a quiet cue: the nominal peak times 0.6 would be too tight, the first sheet run, whose output was not kept, showed four calls over it).
 // A click is a step well past what the notes can make themselves. `notes` are the recorded notes of the cue (hz, hzTo).
 export function stepBound(notes, peak, sampleRate = SAMPLE_RATE) {
   // A square wave steps from one side to the other at every edge, by design: the most one sample can move is the whole swing, twice the peak (5 percent over). The check then only catches a

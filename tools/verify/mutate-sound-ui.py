@@ -277,7 +277,7 @@ MUTANTS = [
       [(DEV, "{cueIds.map((id) => (", "{cueIds.slice(0, 19).map((id) => (")]),
 ]
 
-# Mutants argued to change nothing a CHECK can see (each was applied once with --equivalents and every check passed; the unit runner, mutate-sound-unit.py, has the mutant that guards the code):
+# Mutants argued to change nothing a CHECK can see (each is applied once with --equivalents and every check must pass: the run is recorded in docs/progress.md; the unit runner, mutate-sound-unit.py, has the mutant that guards the code):
 #  - hidden-flag-ignored: the engine's own "hidden" test is off, but a hidden page's context is suspended, and the engine drops a cue while the context is not running (the unit mutant hidden-still-plays).
 #  - pointerdown-not-unlocking: a press (mouse or finger) sends pointerdown and pointerup, and pointerup unlocks; which of the two counts on a phone is not something Chromium here can tell.
 #  - later-touch-no-resume: a later touch does not wake a context that is not running; the checks wake it by showing the page, and never touch a suspended context (the unit mutant later-gesture-no-resume).

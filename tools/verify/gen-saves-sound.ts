@@ -120,7 +120,7 @@ function playFight(mode: Mode, seed: number): { save: Save; rounds: ExpectedRoun
   }
   return b.over ? { save, rounds, seen } : null;
 }
-// What the check is for: a guard, a parried blow, a crit, a plain hit, the foe's blow, a special and the end phrase (Kid Mode has no pad, so no parry).
+// What the check is for: a guard, a parried blow, a crit, a plain hit, the foe's blow, a special, the end phrase and the pad's Perfect and Good. Kid Mode has no pad (no parry, no Perfect or Good) and its fight needs no crit.
 const NEEDED: Record<Mode, string[]> = { adult: ["guard", "parry", "crit", "hit", "ouch", "special", "win", "perfect", "good"], kid: ["guard", "hit", "ouch", "special", "win"] };
 const fights: Partial<Record<Mode, ReturnType<typeof playFight>>> = {};
 function fightFor(mode: Mode): NonNullable<ReturnType<typeof playFight>> {
@@ -277,5 +277,5 @@ for (const [name, scenario] of Object.entries(scenarios)) {
     writeFileSync(`${outDir}sound-${name}-${mode}.json`, JSON.stringify(scenario.build(mode), null, 2) + "\n");
   }
 }
-writeFileSync(`${outDir}sound-arena-expect.json`, JSON.stringify({ kid: { seed: fightFor("kid").save.rngState, rounds: fightFor("kid").rounds }, adult: { seed: fightFor("adult").save.rngState, rounds: fightFor("adult").rounds } }, null, 1) + "\n");
+writeFileSync(`${outDir}sound-arena-expect.json`, JSON.stringify({ kid: { rounds: fightFor("kid").rounds }, adult: { rounds: fightFor("adult").rounds } }, null, 1) + "\n");
 console.log(`wrote ${Object.keys(scenarios).length} scenarios, kid and adult`);
