@@ -126,7 +126,7 @@ MUTANTS = [
 EQUIVALENT = []
 
 # Not mutated, and NOT argued equivalent (no check sees them; they are listed in docs/known-issues.md, section Secret adults, A5):
-#  - the dev panel's shell-minute inputs for an odd young (src/ui/DevTree.tsx): the dev panel needs seven taps on the version and a PIN, and no check here opens it.
+#  - the dev panel's shell-minute inputs for an odd young (src/ui/DevTree.tsx): the dev panel needs seven taps on the version and, in an adult profile that has a PIN, that PIN (a kid's taps do nothing), and no check here opens it.
 #  - the colours of a secret in a gift colour (the hue swap on the three tokens): looked at on the contact sheet, no check reads those pixels.
 #  - the hat on a secret: the same.
 

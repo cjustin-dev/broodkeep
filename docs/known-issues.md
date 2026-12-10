@@ -20,8 +20,10 @@
 
 ## Phase 1 game (accepted for now)
 
-- **Dev mode has no PIN.** Settings, then tap the version line 7 times opens it. The plan wants an adult PIN, but accounts
-  and PINs arrive in Phase 5. Until then a child can open it.
+- **Dev mode asks a PIN only when the grown-up has set one (profiles slice 2).** Settings, then tap the version line 7 times:
+  in an adult profile with a PIN it asks that PIN (no other grown-up's), in an adult profile with no PIN it opens, in a kid
+  profile it does nothing. A kid can still open a grown-up's player that has no PIN, and so its developer panel: the owner's
+  decision 5 (docs/profiles-plan.md section 3), and the Lock part of Settings says so in one line.
 - **Food and medicine are unlimited.** There is no inventory until the habitat and crafting phases.
 - **Bedtime uses the device clock** (`hourOf` uses local time). Travelling or changing timezone moves bedtime. Revisit
   with profiles in Phase 5.
@@ -768,3 +770,20 @@ Found while planning and reviewing A1.2, in the game as it is (none are new, non
 - **Not tried:** the `level-up` of a rustle's burst (it goes through the same `levelBurst` as the toss and the pet, which `extras-init` reaches), the lack of a `hop` on a sparkle tap, and a paused Rhythm Grove field (reachable only by keyboard) staying silent. No test or check reaches these three, and the screen mutation list has no mutant for them.
 - **The Kid compare does not see sound,** and S2's Kid-visible changes are the arena's cues and the job-start and fight-start `hop`s.
 - **Bundle: 647.35 kB of the 650 kB limit** (`vite.config.ts` `chunkSizeWarningLimit`), 2.65 kB left; `origin/main` (4f9e7a0) builds to 643.69 kB, so S2 added 3.66 kB (gzipped 144.90 against 143.89 kB). Both builds were made on 2026-12-10 (S2's from commit 80c0813, with `src` unchanged since d1db583, whose only `src` change was a comment), with no warning line in either build output. The next slice that adds code to the main chunk is likely to go over the limit: it will need a lazy chunk or a raised limit, which is the owner's call.
+
+## PIN lock (profiles slice 2, 2026-12-10)
+
+- **The lock has holes by design** (docs/profiles-plan.md section 3 decision 5 and 11.2 item 6e): a grown-up profile with no PIN opens for anyone, a kid
+  there can set a first PIN and lock the grown-up out, nothing locks again while the game stays open, and the PIN is a screen lock (the server never
+  checks it, and anyone holding a device's storage can try all 10,000 PINs offline). The owner's list in section 11.5 has each one.
+- **No focus trap, and the page behind the pad is not inert.** Focus goes back to the pad when a wait starts or ends (`PinPad.tsx:61`), but Tab can leave
+  the pad for the page behind it. No check reads it.
+- **The last key pressed stays lit.** The pad's keys are `.btn`, and the global `.btn:hover` (`app.css:215`) sets a background, so a key under a pointer that
+  has not moved stays highlighted. Seen on the contact sheet; not fixed on purpose.
+- **The picker does not refresh the list when it opens** (decision 5 asked for it; slice 1 never built it). The list is read at start, when the page
+  comes back to the front and when the start pad opens, so a PIN set on another device can be missed until then.
+- **A hung hash check leaves the pad on "checking"** (no timeout, plan 11.2 item 11), and **a right entry can wipe a wait that another window set while this
+  one was hashing.** Both accepted.
+- **The shake and the pulse of the dots are not checked.** The browser script reads `data-shaking`, not the movement.
+- **The PIN write ran on wrangler's local D1 only.** The live database's `pin_hash` column and the `changes` count of the update are the owner's live check
+  (`SELECT pin_hash FROM profiles;` in the D1 Console, plan 11.5).
