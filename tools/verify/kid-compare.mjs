@@ -12,8 +12,8 @@
 // in only one build is a DIFF. For a save with a creature the room's picture must name it, so a save the app could not read is an ERROR.
 // SUMMARY styles = computed style values dumped from the old build, summed over all pages.
 // --selftest runs the comparison once more with INJECT_CSS added to the NEW build's pages only, and requires differences > 0 on EVERY
-// non-egg page and no ERROR line in that run (an egg page may show none). Its INJECT_BOOK_CSS matches only inside the Creature Book's panel, and the Book page of every save (an egg's too) must
-// report it: the room under the open panel shows the other injected change, so without this a Book page that never opened would still pass.
+// non-egg page and no ERROR line in that run (an egg page may show none). Without --expect-home, its INJECT_BOOK_CSS matches only inside the Creature Book's panel, and the Book page of every save (an egg's too) must
+// report it (with --expect-home there are no Book pages and the rule is not injected): the room under the open panel shows the other injected change, so without this a Book page that never opened would still pass.
 // --expect-home (the Home slice H1, where the room is meant to change in Kid Mode too): a difference listed in expectedHome() is counted as expected=N and is not a
 // difference; every other one is, as before. It also needs the expected ones to be THERE: the stage's centring and the picture's grid cell on every page, the keyboard and touch settings
 // of the room's picture on every room page and, where a creature is in the home, the room's name in its words (missing=N otherwise), so a build that lost the change cannot pass by showing no difference. With --selftest the injected change also
