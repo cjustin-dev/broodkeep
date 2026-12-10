@@ -10,6 +10,7 @@ import { sceneDue, shownOf } from "../art/moment";
 import type { Pose, View } from "../art/idle";
 import type { IconName } from "../art/sprites";
 import { cue } from "../audio/cue";
+import { bandCue, timingCue } from "../audio/sites";
 import { cueBetween, snapOf, voiceOf } from "../audio/listen";
 import type { Snap } from "../audio/listen";
 import { soundTuning } from "../data/sounds";
@@ -291,6 +292,8 @@ export class Game {
       const parried = arena.battle.events.some((e) => e.parried);
       const word = sulked ? "Sulking: discipline too low. Training helps." : timingWord(choice, timing, offsetMs, parried);
       if (word) this.say(word);
+      const padCue = isAdultMode(this.save) ? timingCue(word) : null; // the pad's cue is the word's twin, and silent where the word is
+      if (padCue) cue(padCue);
     }
     arena.play = playback(arena.battle.events, arena.battle.over !== null);
     arena.startedAt = performance.now() / 1000;
@@ -388,6 +391,7 @@ export class Game {
     else {
       t.result = result;
       t.phase = "done";
+      if (!("burst" in result) && result.counted) cue(bandCue[result.band]); // a Bug Catch burst has no band and no phrase
     }
     this.listeners.forEach((listener) => listener());
   }
@@ -447,6 +451,7 @@ export class Game {
     this.initiativeWait -= dt;
     if (this.initiativeWait > 0 || this.initiative) return;
     this.initiative = newInitiative(c, this.initiativeClock, this.rand);
+    if (dtMs <= soundTuning.awayMs && this.devSpeed === 1) cue("offer"); // (tick() has cleared `quiet` by now, so the two parts of its rule are read here)
     this.view.invite = this.inviteOf(this.initiative);
     this.initiativeWait = nextDelay(this.rand); // from this start to the next one
     this.listeners.forEach((listener) => listener());
@@ -466,6 +471,7 @@ export class Game {
       this.clearInitiative(); // (before it pays, so a second tap finds nothing)
       const note = this.act((save, now) => payGift(save, gift, now));
       this.say(note);
+      cue("gift");
       return { kind: "gift", levelUp: null, over: true };
     }
     if (!countToss(i, this.initiativeClock)) {
@@ -548,6 +554,7 @@ export class Game {
     const result = this.act((save, now) => chooseGift(save, kind, now));
     const c = this.save.creature;
     if (result !== "passed" || !c?.legacy) return result;
+    cue("gift");
     if (!c.sleep && !c.job) {
       triggerPose(this.view, "happy");
       addHeart(this.view);
@@ -671,16 +678,20 @@ export class Game {
     if (p.kind === "sparkle") {
       this.say(this.act((save, now) => paySparkle(save, visit.rng, now)));
       this.reactTo(p, "hop", "sparkle");
+      cue("find");
     } else if (p.kind === "rustle") {
       const r = this.act((save, now) => payRustle(save, save.creature!, visit.rng, now));
       levelUp = r.level;
       this.say(r.note);
       this.reactTo(p, "startle", r.found ? "sparkle" : "heart");
+      if (r.found) cue("find");
     } else if (p.kind === "pickup") {
       this.say(this.act((save, now) => payPickup(save, visit.place, now)));
       this.reactTo(p, "happy", "sparkle");
+      cue("find");
     } else {
       this.reactTo(p, "startle", null);
+      cue("bug");
       this.startBurst();
     }
     return { kind: p.kind, levelUp };
@@ -799,7 +810,10 @@ export class Game {
   // after the app was closed too). Only the count is compared: the note itself is said like any other (say() never goes through changed()).
   private announceRequests(): void {
     const { done, waits } = this.save.board;
-    if (done > this.seenDone) this.say(paidNote(waits, done - this.seenDone));
+    if (done > this.seenDone) {
+      this.say(paidNote(waits, done - this.seenDone));
+      if (!this.quiet) cue("coin"); // one cue however many were paid, and none in a step the clock made while the page was away
+    }
     this.seenDone = done;
   }
 

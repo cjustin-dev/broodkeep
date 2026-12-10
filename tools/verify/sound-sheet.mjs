@@ -2,7 +2,7 @@
 // "render" mode: each cue gets its own 6 second slot), then measured and drawn: a waveform and a spectrogram per cue, with the length, the peak, the first and last sound and the largest
 // step between two samples printed under it. This makes pictures and numbers and asserts nothing: it is the first look, before sound-browser.mjs. It cannot say how a cue sounds.
 //
-// Run: node sound-sheet.mjs --base http://127.0.0.1:4190 --out <dir>      Writes <dir>/sheet-cues.png (the 19 cues of a young creature), <dir>/sheet-voices.png (the voiced cues at
+// Run: node sound-sheet.mjs --base http://127.0.0.1:4190 --out <dir>      Writes <dir>/sheet-cues.png (the 42 cues of a young creature: the first slice's 19 and the second's 23), <dir>/sheet-voices.png (the voiced cues at
 // each stage), <dir>/sheet.json (every number) and prints one line per rendered cue. Exit 0 when everything rendered, 2 when the script broke.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -14,7 +14,7 @@ const SLOT = 6; // seconds each cue gets in the long render (the lullaby is 4.5)
 // Plays `ids` one by one at `stage` (the dev list's own buttons, real clicks), renders, and measures. Returns one record per cue.
 async function renderStage(browser, base, stage, ids) {
   const track = [];
-  const g = await openGame({ browser, base, w: 390, h: 844, dpr: 1 }, `stage-${stage}`, "adult", track, { sound: "render" });
+  const g = await openGame({ browser, base, w: 390, h: 844, dpr: 1 }, `stage-${stage}`, "adult", track, { sound: "render", renderSeconds: ids.length * SLOT + SLOT }); // one slot a cue, and one over
   try {
     await openDev(g);
     for (let k = 0; k < ids.length; k++) {

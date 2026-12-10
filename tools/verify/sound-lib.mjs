@@ -89,11 +89,13 @@ export async function readSave() {
 export const READY = 'button[aria-label^="Creature Book"]'; // the game has loaded its save once this button is on screen (both modes have it)
 
 // Opens the built game in a fresh window. `opts`: sound = the probe's mode ("real", "render", "throws", "none"); still = the creature stays where the game put it (Math.random
-// is fixed, as in bond-browser.mjs); storage = localStorage keys written before the game loads; renderSeconds = the length of the offline buffer in "render" mode. Date.now is fixed
+// is fixed, as in bond-browser.mjs); paused = the page's clock stops after the first frames and moves only under runFor, fastForward and jump (the arena checks read a tap's time to the
+// millisecond; see combat-browser.mjs); draws = the numbers the game's own random draws take, in order, once the page is up (as init-browser.mjs does: the page's Math.random reads window.__q
+// and gives 0.99 when it is empty; the game keeps that function and the global is then swapped for a constant 0.99, so only the game takes from the queue; it replaces `still`); storage = localStorage keys written before the game loads; renderSeconds = the length of the offline buffer in "render" mode. Date.now is fixed
 // (setFixedTime) and only advance() and jump() move it, so the one second tick runs when the script says.
 // Returns a handle { page, save, t, errors }: `t` is the game's clock now, in ms; advance() and jump() move it.
 export async function openGame(env, scenario, mode, track, opts = {}) {
-  const { sound = "real", still = false, storage = {}, renderSeconds = 150 } = opts;
+  const { sound = "real", still = false, paused = false, draws = null, storage = {}, renderSeconds = 150 } = opts;
   const save = seedOf(scenario, mode);
   const t = save.lastSimulatedAt; // the game time a scenario opens at is the save's own
   const context = await env.browser.newContext({
@@ -112,7 +114,13 @@ export async function openGame(env, scenario, mode, track, opts = {}) {
   track.push({ context, errors });
   await page.addInitScript({ content: `window.__SOUND_MODE__ = ${JSON.stringify(sound)}; window.__RENDER_SECONDS__ = ${renderSeconds};` });
   await page.addInitScript({ content: PROBE });
-  if (still) await page.addInitScript(() => (Math.random = () => 0.99)); // every choice is "stay and look around"
+  if (still && !draws) await page.addInitScript(() => (Math.random = () => 0.99)); // every choice is "stay and look around"
+  if (draws) {
+    await page.addInitScript(() => {
+      window.__q = [];
+      Math.random = () => (window.__q.length ? window.__q.shift() : 0.99);
+    });
+  }
   await page.clock.install({ time: t });
   await page.clock.setFixedTime(t);
   const stub = `${env.base}/seed`;
@@ -125,6 +133,13 @@ export async function openGame(env, scenario, mode, track, opts = {}) {
   await page.waitForTimeout(400);
   const g = { page, save, t, errors, env, mode };
   await frames(g, 100); // the first frames: the home is framed
+  if (draws) {
+    await page.evaluate((q) => {
+      window.__q.push(...q);
+      Math.random = () => 0.99;
+    }, draws);
+  }
+  if (paused) await page.clock.pauseAt(t + 60_000); // the game's own clock (Date.now) stays fixed at t: only timers, frames and performance.now move
   return g;
 }
 

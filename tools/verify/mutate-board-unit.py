@@ -167,7 +167,7 @@ MUTANTS = [
     dict(id="migrate-drawn-not-raised", file=F_BOARD, old="Math.max(isWhole(v.drawn) ? v.drawn : 0, ...open.map((r) => r.id + 1))", new="isWhole(v.drawn) ? v.drawn : 0", expect=MIG_DRAWN),
     # the note over the room (decision 9)
     dict(id="note-states-an-amount-it-lost", file=F_REQ, old="if (waits.length < count) return head;", new="if (false) return head;", expect=NO_AMOUNT),
-    dict(id="note-never-said", file=F_GAME, old="if (done > this.seenDone) this.say(paidNote(waits, done - this.seenDone));", new="if (done > this.seenDone && false) this.say(paidNote(waits, done - this.seenDone));", expect="says it over the room when the player's meal finishes the request", expect_file=NOTE_FILE),
+    dict(id="note-never-said", file=F_GAME, old="if (done > this.seenDone) {\n      this.say(paidNote(waits, done - this.seenDone));", new="if (done > this.seenDone && false) {\n      this.say(paidNote(waits, done - this.seenDone));", expect="says it over the room when the player's meal finishes the request", expect_file=NOTE_FILE),
     dict(id="note-for-a-game-put-in", file=F_GAME, old="this.seenDone = save.board.done; // a game put in from the account is not announced", new="this.seenDone = 0; // a game put in from the account is not announced", expect="nothing for a game put in with payments already in it", expect_file=NOTE_FILE),
 ]
 
@@ -353,7 +353,15 @@ def do_run():
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--list", action="store_true", help="check the occurrences and print the mutants; run no tests")
+    ap.add_argument("--only", help="run only these mutants (ids, comma separated): for a by-hand look, not a counted run")
     args = ap.parse_args()
+    if args.only:
+        wanted = args.only.split(",")
+        unknown = [i for i in wanted if i not in {m["id"] for m in MUTANTS}]
+        if unknown:
+            print("--only names mutants that are not in the list: %s" % unknown)
+            return 2
+        MUTANTS[:] = [m for m in MUTANTS if m["id"] in wanted]
     if args.list:
         return do_list()
     return do_run()

@@ -7,6 +7,8 @@ import { faceSprite } from "../art/face";
 import { colourKey, legacyColour } from "../art/recolour";
 import { goldenBug, icons } from "../art/sprites";
 import type { IconName } from "../art/sprites";
+import { cue } from "../audio/cue";
+import { rhythmCue, stackCue } from "../audio/sites";
 import { getForm } from "../data/forms";
 import { rhythmTuning, timingWindows } from "../data/rhythm";
 import { stackTuning } from "../data/stack";
@@ -133,7 +135,9 @@ function Run({ game, run }: { game: Game; run: BugCatchState }) {
   }, [run]);
 
   const caught = (id: number): void => {
+    const golden = run.bugs.find((b) => b.id === id)?.golden === true; // read before the catch takes the bug away
     if (catchBug(run, id) !== null) {
+      cue(golden ? "bug-gold" : "bug");
       bump();
       place();
     }
@@ -142,7 +146,10 @@ function Run({ game, run }: { game: Game; run: BugCatchState }) {
   // A tap on the field that is not on a bug is a miss (the bug's own handler stops its tap here, and this ignores a bug target all the same).
   const onField = (e: PointerEvent): void => {
     if ((e.target as Element).closest("[data-bug]")) return;
-    if (missTap(run)) place();
+    if (missTap(run)) {
+      cue("miss");
+      place();
+    }
   };
 
   return (
@@ -248,6 +255,7 @@ function RhythmRun({ game, run }: { game: Game; run: RhythmState }) {
       saidEl.current.textContent = saidLine(said);
       saidEl.current.dataset.judge = said.judge;
       saidEl.current.dataset.delta = String(said.deltaMs);
+      cue(rhythmCue[said.judge]);
       if (said.judge === "perfect" || said.judge === "good") setHops((h) => h + 1);
     }
   };
@@ -398,6 +406,7 @@ function StackRun({ game, run }: { game: Game; run: StackState }) {
       shown.current = said.n;
       saidEl.current.textContent = stackSaidLine(said);
       saidEl.current.dataset.judge = said.judge;
+      cue(stackCue[said.judge]);
     }
   };
   useLayoutEffect(place);

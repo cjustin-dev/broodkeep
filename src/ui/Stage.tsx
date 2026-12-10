@@ -9,6 +9,7 @@
 // The habitat, the arena and a field keep the old 128 x 128 picture (no camera); the home is 768 x 192 (1032 x 192 once the Playroom is built) and the camera shows a square part of it.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { drawArena } from "../art/arena";
+import type { Playback } from "../art/arena";
 import { clampCamera, clampZoom, defaultZoom, frameOn, inView, panBy, snapZoom, stepCamera, toGame, zoomAbout } from "../art/camera";
 import type { Box, Camera, Point } from "../art/camera";
 import { HOME, layoutInForce, roomOf, roomsInForce, useLayout } from "../art/home";
@@ -23,6 +24,7 @@ import { drawOutline, drawPiece, drawWallOutline, lookOf } from "../art/room";
 import { bubbleBox, drawScene, moodOf, sizeOf } from "../art/scene";
 import { spotsOf } from "../art/spots";
 import type { World } from "../art/spots";
+import { arenaCuesBetween } from "../audio/arena";
 import { cue } from "../audio/cue";
 import { voiceOf } from "../audio/listen";
 import { GestureTracker } from "./gesture";
@@ -157,6 +159,7 @@ export function Stage({ game }: { game: Game }) {
   const inHomeNow = useRef(false);
   const [scene, setSceneState] = useState(false); // a hatch or evolve scene is playing (no Decorate button then)
   const sceneNow = useRef(false);
+  const arenaHeard = useRef<{ play: Playback | null; t: number }>({ play: null, t: -1 }); // the round whose sounds the frame has played, and how far into it (audio/arena.ts)
   const [, setRoomState] = useState<string | null>(null); // which room the creature is in: kept only so the words for a screen reader are made again when it walks into another
   const roomNow = useRef<string | null>(null);
   const setFind = (v: IconName | null): void => {
@@ -261,7 +264,18 @@ export function Stage({ game }: { game: Game }) {
         if (game.atHabitat) drawHabitat(ctx, game.save, game.view, game.now());
         else if (game.atArena) {
           const arena = game.arena;
-          drawArena(ctx, game.save, game.now(), game.view.clock, arena ? { battle: arena.battle, play: arena.play, t: game.arenaTime() } : null);
+          const arenaT = game.arenaTime();
+          drawArena(ctx, game.save, game.now(), game.view.clock, arena ? { battle: arena.battle, play: arena.play, t: arenaT } : null);
+          // The round's sounds, from the same clock as the picture: what lies between the last frame and this one. A round that is another object than the last one starts again from before its first moment.
+          const heard = arenaHeard.current;
+          if (arena?.play) {
+            if (heard.play !== arena.play) {
+              heard.play = arena.play;
+              heard.t = -1;
+            }
+            for (const id of arenaCuesBetween(arena.play, arena.battle.over, heard.t, arenaT)) cue(id);
+            heard.t = arenaT;
+          }
         } else drawScene(ctx, game.save, game.view, game.now());
       }
       markBubble(canvas, world);
@@ -369,6 +383,7 @@ export function Stage({ game }: { game: Game }) {
     if (!result.levelUp) return;
     addSparkles(game.view, 8);
     addHeart(game.view);
+    cue("level-up");
   };
 
   // The ball or the gift was tapped (an initiative, adult track A3.3). `answerInitiative` pays; this only shows it: a toss hops, a gift beams, a new Bond level is the usual burst.
@@ -376,6 +391,7 @@ export function Stage({ game }: { game: Game }) {
     const result = game.answerInitiative();
     if (!result) return;
     triggerPose(game.view, result.kind === "play" ? "hop" : "happy");
+    if (result.kind === "play") cue("hop");
     addSparkles(game.view, result.kind === "play" && result.over ? 5 : 2);
     levelBurst(result);
   };

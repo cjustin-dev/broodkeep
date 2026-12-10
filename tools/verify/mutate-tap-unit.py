@@ -293,7 +293,7 @@ MUTANTS = [
     game("tap-pickup-wrong-field", F_GAME, "payPickup(save, visit.place, now)", 'payPickup(save, "land", now)', G_PICKUPFIELD),
     game("tap-pickup-pose", F_GAME, 'this.reactTo(p, "happy", "sparkle");', 'this.reactTo(p, "hop", "sparkle");', G_PICKUPTAP),
     game("tap-bug-no-burst", F_GAME, "      this.startBurst();\n    }\n    return { kind: p.kind, levelUp };", "    }\n    return { kind: p.kind, levelUp };", G_BURSTOPEN),
-    game("tap-bug-no-reaction", F_GAME, 'this.reactTo(p, "startle", null);\n      this.startBurst();', "this.startBurst();", G_BURSTOPEN),
+    game("tap-bug-no-reaction", F_GAME, 'this.reactTo(p, "startle", null);\n      cue("bug");\n      this.startBurst();', 'cue("bug");\n      this.startBurst();', G_BURSTOPEN),
     game("react-faces-away", F_GAME, "v.facing = cx >= v.x + v.size / 2 ? 1 : -1;", "v.facing = cx >= v.x + v.size / 2 ? -1 : 1;", G_FACE),
     game("react-faces-before-the-pose", F_GAME, "    triggerPose(v, pose);\n    v.facing = cx >= v.x + v.size / 2 ? 1 : -1;", "    v.facing = cx >= v.x + v.size / 2 ? 1 : -1;\n    triggerPose(v, pose);", G_FACE),
     game("react-one-sparkle", F_GAME, '      addEffect(v, "sparkle", cx - 4, cy - 3);\n', "", G_SPARKLE),

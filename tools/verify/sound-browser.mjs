@@ -1,4 +1,4 @@
-// Browser checks for the sound pass S1 (docs/adult-sound-plan.md sections 5 and 8). The built game runs in Chromium on a fake clock with sound-probe.js in front of Web Audio, and the
+// Browser checks for the sound pass S1 (docs/adult-sound-plan.md sections 5 and 8) and, from sound-s2-checks.mjs, S2 (section 16). The built game runs in Chromium on a fake clock with sound-probe.js in front of Web Audio, and the
 // checks drive it with real mouse clicks and key presses: which cue each site plays (the notes the app really scheduled), silence where a sound must not play (muted, hidden, catch-up,
 // away, dev speed, asleep), the Settings switch and its flag, the dev list, the length, peak and clicks of every cue (rendered offline), and a game with no working Web Audio.
 //
@@ -11,6 +11,7 @@ import {
   READY, ScriptError, advance, cueButton, cueButtons, cuesHeard, creaturePoint, devPanel, expectEq, frames, heardCount, jump, loadChromium, oneLine, openDev, openGame, openSettings, press, readSave,
   settingsPanel, withTimeout,
 } from "./sound-lib.mjs";
+import { S2_META, s2Checks } from "./sound-s2-checks.mjs";
 import { CUE_IDS, MASTER_GAIN, MAX_SECONDS, SAMPLE_RATE, SIGNATURE, STAGES, STARTS, VOICED, describe, stepBound, wrongCue } from "./sound-expect.mjs";
 
 const chromium = loadChromium();
@@ -40,6 +41,7 @@ const META = {
   "dev-list": { sizes: ONE, modes: BOTH },
   "render-metrics": { sizes: ONE, modes: ["adult"] },
   "safe-load": { sizes: ONE, modes: BOTH },
+  ...S2_META, // the second slice's checks (sound-s2-checks.mjs)
 };
 const ALL_IDS = Object.keys(META);
 
@@ -66,6 +68,11 @@ function expectHeard(heard, wanted, what) {
   heard.forEach((notes, i) => expectCue(notes, wanted[i][0], wanted[i][1] ?? "young", `${what}, cue ${i + 1} (${wanted[i][0]})`));
 }
 const since = async (g, n) => (await cuesHeard(g)).slice(n);
+// The second slice's `offer` (A5 D6): an Adult Mode creature is offered something 60 to 90 s into a long wait, and the first slice's scenes and bedtime checks wait that long. They were written
+// before the cue existed and are about their own cues, so these two leave the offers out; extras-init and quiet-s2 (sound-s2-checks.mjs) are about the offers.
+const isOffer = (notes) => wrongCue(notes, SIGNATURE.offer.wave, SIGNATURE.offer.notes) === null;
+const cuesNoOffers = async (g) => (await cuesHeard(g)).filter((notes) => !isOffer(notes));
+const countNoOffers = async (g) => (await cuesNoOffers(g)).length;
 
 const ctxState = (page) => page.evaluate(() => (window.__sound.contexts[0] ? window.__sound.contexts[0].state : null));
 async function waitState(page, want, ms = 3000) {
@@ -172,6 +179,7 @@ function soundFacts() {
 // ---------- the checks: each returns a detail string, or throws ----------
 
 const checks = {
+  ...s2Checks, // the second slice's checks (sound-s2-checks.mjs)
   // Edges 1 and 2: no context before a touch, one after it, and it runs.
   unlock: async (open) => {
     const g = await open("stage-young", { still: true });
@@ -319,25 +327,25 @@ const checks = {
     await press(g, at);
     await waitState(g.page, "running");
     await frames(g, 300);
-    let n = await heardCount(g);
+    let n = await countNoOffers(g);
     await press(g, at);
-    expectHeard(await since(g, n), [["egg-tap"]], "a tap that does not hatch the egg");
+    expectHeard((await cuesNoOffers(g)).slice(n), [["egg-tap"]], "a tap that does not hatch the egg");
     await frames(g, 3000);
-    expectEq((await since(g, n)).length, 1, "cues after an egg tap that does not hatch");
+    expectEq(((await cuesNoOffers(g)).slice(n)).length, 1, "cues after an egg tap that does not hatch");
     g = await open("egg-ready", { still: true });
     await gesture(g);
     await press(g, await creaturePoint(g));
     await frames(g, 4000);
-    expectHeard(await cuesHeard(g), [["egg-tap"], ["hatch"]], "the tap that hatches the egg");
+    expectHeard(await cuesNoOffers(g), [["egg-tap"], ["hatch"]], "the tap that hatches the egg");
     await frames(g, 5000);
-    expectEq(await heardCount(g), 2, "cues after the hatch scene ended (the hatch plays once)");
+    expectEq(await countNoOffers(g), 2, "cues after the hatch scene ended (the hatch plays once)");
     g = await open("evolve-soon", { still: true });
     await gesture(g);
     await advance(g, 200); // the stage ends in three game minutes
     await frames(g, 1000);
-    expectHeard(await cuesHeard(g), [["evolve"]], "a young growing up");
+    expectHeard(await cuesNoOffers(g), [["evolve"]], "a young growing up");
     await frames(g, 6000);
-    expectEq(await heardCount(g), 1, "cues after the evolve scene ended (the evolve plays once)");
+    expectEq(await countNoOffers(g), 1, "cues after the evolve scene ended (the evolve plays once)");
     return "egg-tap alone, egg-tap then hatch (once), evolve (once)";
   },
 
@@ -364,19 +372,19 @@ const checks = {
     let g = await open("bedtime-soon", { still: true });
     await gesture(g);
     await advance(g, 80);
-    expectEq(await heardCount(g), 0, "cues at 19:59:20, before bedtime");
+    expectEq(await countNoOffers(g), 0, "cues at 19:59:20, before bedtime");
     await advance(g, 70);
-    expectHeard(await cuesHeard(g), [["lights-out"]], "bedtime");
+    expectHeard(await cuesNoOffers(g), [["lights-out"]], "bedtime");
     g = await open("wake-soon", { still: true });
     await gesture(g);
     await advance(g, 80);
-    expectEq(await heardCount(g), 0, "cues at 06:59:20, before the morning");
+    expectEq(await countNoOffers(g), 0, "cues at 06:59:20, before the morning");
     await advance(g, 70);
-    expectHeard(await cuesHeard(g), [["wake"]], "morning");
+    expectHeard(await cuesNoOffers(g), [["wake"]], "morning");
     g = await open("dying", { still: true });
     await gesture(g);
     await advance(g, 90);
-    expectHeard(await cuesHeard(g), [["died"]], "a death");
+    expectHeard(await cuesNoOffers(g), [["died"]], "a death");
     const saved = await savedGame(g);
     expectEq(saved.phase, "dead", "the saved game's phase after the death cue");
     return "lights-out at 20:00, wake at 07:00, died once";
@@ -533,7 +541,7 @@ const checks = {
 
   // Edge 19 and the timing of the meal and the two scenes: every cue rendered offline and measured. Peak, a click at either end, the largest step, the length.
   "render-metrics": async (open) => {
-    const g = await open("stage-young", { sound: "render" });
+    const g = await open("stage-young", { sound: "render", renderSeconds: CUE_IDS.length * SLOT + SLOT }); // one slot a cue (42 x 6 s is more than the default 150 s buffer), and one over
     const heard = await playAll(g, CUE_IDS);
     const master = await g.page.evaluate(() => window.__sound.gains[0][0]);
     expectEq(master.slice(0, 2), ["setValueAtTime", MASTER_GAIN], "the master volume's first call");

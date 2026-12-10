@@ -8,7 +8,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { forms } from "../../src/data/forms";
 import { discover } from "../../src/game/book";
-import { clean, feed, giveMedicine, tapEgg, toggleLights } from "../../src/game/actions";
+import { clean, feed, giveMedicine, startFight, tapEgg, toggleLights } from "../../src/game/actions";
+import { playRound } from "../../src/game/combat/battle";
+import type { BattleAction, BattleEvent } from "../../src/game/combat/battle";
 import { makeCreature, simulateTo } from "../../src/game/sim";
 import { newSave } from "../../src/game/state";
 import type { Creature, Save } from "../../src/game/state";
@@ -32,8 +34,8 @@ const formOf = (stage: Stage): string => {
 };
 
 // A living creature at home at `t`, awake and well. `set` changes it.
-function living(mode: Mode, stage: Stage, t: number, set: (c: Creature, save: Save) => void = () => undefined): Save {
-  const save = newSave(t, 1234);
+function living(mode: Mode, stage: Stage, t: number, set: (c: Creature, save: Save) => void = () => undefined, seed = 1234): Save {
+  const save = newSave(t, seed);
   if (mode === "adult") save.settings.adultMode = true;
   const creature = makeCreature(formOf(stage), t - 3 * HOUR, save.egg!.pattern);
   Object.assign(creature.stats, { hunger: 80, happiness: 90, energy: 90, hygiene: 90, wellness: 90 });
@@ -61,7 +63,105 @@ type Scenario = { build: (mode: Mode) => Save; proof: (after: Save) => string | 
 const calls = (kind: string) => (after: Save): string | null => (after.creature?.call === kind ? null : `call is ${after.creature?.call}, wanted ${kind}`);
 const none = (): string | null => null;
 
+// ---------- the arena (docs/adult-sound-plan.md section 16.5, edges 1 to 8) ----------
+// A fight the browser check plays round by round. The battle is seeded by the save (rngState), so the same save and the same choices give the same blows every time: the generator searches the
+// first seed whose scripted rounds show every kind of blow the check is for, plays that fight with the game's own battle rules, and writes what the arena must sound as sound-arena-expect.json:
+// for each round the choice, the tap's offset from the ring meeting the circle (null: no tap; a Kid fight has no pad), and the cues with their seconds from the start of the round. The cue of a
+// blow and the times are written here again, from the event's own fields and the numbers of art/arena.ts FX (the calm 0.4, the strike 0.5, the hit 0.2) and the plan (the end phrase 0.25 s
+// after the knock-out blow); nothing is read from src/audio. The pad's cue is at 0 s (it sounds as the round starts), and the cues of a round are in time order.
+type Round = { choice: BattleAction; offset: number | null };
+// Adult Mode's pad: a Perfect guard (offset 0), Perfect, Good (+120), Early (-200) and a special; then plain attacks with no tap, until the fight is over.
+const ADULT_SCRIPT: Round[] = [{ choice: "guard", offset: 0 }, { choice: "attack", offset: 0 }, { choice: "attack", offset: 120 }, { choice: "attack", offset: -200 }, { choice: "special", offset: 0 }];
+const KID_SCRIPT: Round[] = [{ choice: "attack", offset: null }, { choice: "guard", offset: null }, { choice: "attack", offset: null }, { choice: "special", offset: null }];
+const GRADES = [[80, "perfect"], [160, "good"]] as const; // the pad's windows (data/rhythm.ts timingWindows), written out here
+const gradeOf = (offset: number | null): "perfect" | "good" | "normal" => (offset === null ? "normal" : (GRADES.find(([limit]) => Math.abs(offset) <= limit)?.[1] ?? "normal"));
+
+type ExpectedCue = { id: string; at: number };
+type ExpectedRound = { choice: BattleAction; offset: number | null; cues: ExpectedCue[] };
+const round3 = (x: number): number => Math.round(x * 1000) / 1000;
+function cuesOfRound(events: BattleEvent[], over: "won" | "lost" | null, pad: string | null): ExpectedCue[] {
+  const cues: ExpectedCue[] = pad ? [{ id: pad, at: 0 }] : [];
+  const up = events.filter((e) => e.kind === "guard" || e.kind === "sulk");
+  for (const e of up) cues.push({ id: e.kind, at: 0 });
+  let start = up.length > 0 ? 0.4 : 0; // the blows wait for a guard or a sulk to go up
+  for (const e of events.filter((x) => x.kind === "attack" || x.kind === "special")) {
+    if (e.kind === "special") cues.push({ id: "special", at: start });
+    const id = e.parried ? "parry" : e.actor === "foe" ? "ouch" : e.crit ? "crit" : "hit";
+    cues.push({ id, at: start + 0.2 });
+    if (e.ko && over) cues.push({ id: over === "won" ? "win" : "lose", at: start + 0.2 + 0.25 });
+    start += 0.5;
+  }
+  return cues.map((c) => ({ id: c.id, at: round3(c.at) })).sort((a, b) => a.at - b.at);
+}
+
+// The word the pad says after a round that sounds as a cue (game/combat/timing.ts): "Perfect <action>" (a guard only when it parried) and "Good <action>".
+const padCueOf = (choice: BattleAction, grade: string, parried: boolean): string | null =>
+  grade === "perfect" ? (choice === "guard" && !parried ? null : "perfect") : grade === "good" ? "good" : null;
+
+function playFight(mode: Mode, seed: number): { save: Save; rounds: ExpectedRound[]; seen: Set<string> } | null {
+  const save = living(mode, "adult", DAY, (c) => { c.stats.discipline = 100; }, seed); // never sulks
+  const copy = JSON.parse(JSON.stringify(save)) as Save;
+  const started = startFight(copy, DAY);
+  if (started.status !== "started") throw new Error(`the fight did not start: ${started.status}`);
+  const b = started.battle;
+  const script = mode === "adult" ? ADULT_SCRIPT : KID_SCRIPT;
+  const rounds: ExpectedRound[] = [];
+  const seen = new Set<string>();
+  for (let i = 0; !b.over && i < 40; i++) {
+    const wanted = script[i] ?? { choice: "attack" as const, offset: null };
+    const choice = wanted.choice === "special" && b.me.meter < 3 ? "attack" : wanted.choice; // the Special button waits for a full meter (combatTuning.meterMax)
+    const offset = mode === "adult" ? wanted.offset : null;
+    playRound(b, choice, undefined, mode === "adult" ? gradeOf(offset) : "normal");
+    const parried = b.events.some((e) => e.parried);
+    const pad = mode === "adult" ? padCueOf(choice, gradeOf(offset), parried) : null;
+    const cues = cuesOfRound(b.events, b.over, pad);
+    cues.forEach((c) => seen.add(c.id));
+    rounds.push({ choice, offset, cues });
+  }
+  return b.over ? { save, rounds, seen } : null;
+}
+// What the check is for: a guard, a parried blow, a crit, a plain hit, the foe's blow, a special, the end phrase and the pad's Perfect and Good. Kid Mode has no pad (no parry, no Perfect or Good) and its fight needs no crit.
+const NEEDED: Record<Mode, string[]> = { adult: ["guard", "parry", "crit", "hit", "ouch", "special", "win", "perfect", "good"], kid: ["guard", "hit", "ouch", "special", "win"] };
+const fights: Partial<Record<Mode, ReturnType<typeof playFight>>> = {};
+function fightFor(mode: Mode): NonNullable<ReturnType<typeof playFight>> {
+  const known = fights[mode];
+  if (known) return known;
+  for (let seed = 1; seed <= 5000; seed++) {
+    const played = playFight(mode, seed);
+    if (played && NEEDED[mode].every((id) => played.seen.has(id))) return (fights[mode] = played) as NonNullable<ReturnType<typeof playFight>>;
+  }
+  throw new Error(`no seed up to 5000 gives a ${mode} fight with ${NEEDED[mode].join(", ")}`);
+}
+
+const bondNear = (m: Mode, xp: number): Save => {
+  const save = living(m, "adult", DAY, (c) => { c.bond = { xp, chain: 0, at: 0 }; });
+  if (save.creature?.formId !== "gravelhorn") throw new Error(`the first adult form is ${save.creature?.formId}: the initiative draws below are worked out for gravelhorn`);
+  return save;
+};
+const bondProof = (xp: number) => (after: Save): string | null => (after.creature?.bond?.xp === xp ? null : `Bond XP is ${after.creature?.bond?.xp}, wanted ${xp}`);
+
 const scenarios: Record<string, Scenario> = {
+  // A fight to play through the arena (the seed is the one fightFor found); the proof is in fightFor.
+  fight: { build: (m) => fightFor(m).save, proof: none },
+  // A Bond level one thing away (the browser check `extras`, `extras-init`; data/tuning.ts bond.levelAt: level 2 at 300 XP): a pet earns 1, a tickle 3, a toss 2, a craving answered 8. The initiative
+  // checks draw Gravelhorn's offers (its weights at Bond level 1), so the form is asserted.
+  "bond-pet": { build: (m) => bondNear(m, 299), proof: bondProof(299), atStart: true },
+  "bond-tickle": { build: (m) => bondNear(m, 297), proof: bondProof(297), atStart: true },
+  "bond-play": { build: (m) => bondNear(m, 298), proof: bondProof(298), atStart: true },
+  "bond-craving": { build: (m) => bondNear(m, 292), proof: bondProof(292), atStart: true },
+  // The shop: coins and herbs for the Meadow wallpaper (12 coins and 2 Herbs) and nothing else (Dusk wants Stone, the bed 35 coins).
+  shop: {
+    build: (m) => living(m, "adult", DAY, (_c, save) => { save.coins = 30; save.inventory = { herb: 2 }; }),
+    proof: (after) => (after.coins === 30 ? null : `coins are ${after.coins}`),
+    atStart: true,
+  },
+  // A fight that goes on for as many rounds as the check wants (5,000 trained Vitality at the boss rung, as combat-browser.mjs does): the pad's words are read round after round.
+  "fight-long": {
+    build: (m) => living(m, "adult", DAY, (c) => { c.trained = { vit: 5000 }; c.rung = 5; c.stats.discipline = 100; }),
+    proof: (after) => answers(after, [["a fight", asked(after, (copy, now) => startFight(copy, now).status), "started"]]),
+    atStart: true,
+  },
+
   // A creature of each stage, awake and well at home in daylight: the taps, the pet, the dev list and the Settings checks.
   "stage-baby": { build: (m) => living(m, "baby", DAY), proof: none },
   "stage-kid": { build: (m) => living(m, "kid", DAY), proof: none },
@@ -177,4 +277,5 @@ for (const [name, scenario] of Object.entries(scenarios)) {
     writeFileSync(`${outDir}sound-${name}-${mode}.json`, JSON.stringify(scenario.build(mode), null, 2) + "\n");
   }
 }
+writeFileSync(`${outDir}sound-arena-expect.json`, JSON.stringify({ kid: { rounds: fightFor("kid").rounds }, adult: { rounds: fightFor("adult").rounds } }, null, 1) + "\n");
 console.log(`wrote ${Object.keys(scenarios).length} scenarios, kid and adult`);
