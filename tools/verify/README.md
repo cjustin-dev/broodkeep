@@ -228,10 +228,23 @@ python3 tools/verify/mutate-legacy-ui.py --check-targets --equivalents
 python3 tools/verify/mutate-legacy-ui.py
 python3 tools/verify/mutate-legacy-ui.py --equivalents
 tools/verify/run-kid.sh
+# Sound pass (S1); it edits sounds.ts, plan.ts, engine.ts, cue.ts, listen.ts, index.ts, game.ts, Stage.tsx, ActionBar.tsx, SettingsPanel.tsx, DevPanel.tsx, main.tsx and app.css, so first run --list on every unit runner and --check-targets (and --check-targets --equivalents where the runner takes it) on every UI runner
+tools/verify/run-sound.sh --sheet
+python3 tools/verify/mutate-sound-unit.py --list
+python3 tools/verify/mutate-sound-ui.py --check-targets
+python3 tools/verify/mutate-sound-ui.py --check-targets --equivalents
+tools/verify/run-sound.sh
+python3 tools/verify/mutate-sound-unit.py
+python3 tools/verify/mutate-sound-unit.py --equivalents
+python3 tools/verify/mutate-sound-ui.py
+python3 tools/verify/mutate-sound-ui.py --equivalents
+tools/verify/run-kid.sh
 ```
 
 A new check or mutant counts only after the matching mutant failed it on its own assertion (read the failure text), and each check id needs
 at least one mutant. When the feature changes, the literals in `retire-browser.mjs` (the words, the dates, the counts) are changed by hand:
 they are copied from the rules on purpose, so a changed rule fails here instead of passing by itself.
+
+The sound checks (`sound-browser.mjs`) replace `AudioContext` with a recording probe (`sound-probe.js`; modes "real", "render" (one offline context whose clock the script moves), "throws" and "none") and read the notes the page made. `run-sound.sh --sheet` draws every cue (`sound-sheet.mjs`, no assertions: look at it first); `gen-saves-sound.sh` builds the saved games and proves each one does what its check needs. Headless Chromium plays to no speaker, so what a cue sounds like is the owner's to judge with the dev list.
 
 A frozen clock in a Playwright check (`train-browser.mjs`, `sheet-train.mjs`): `page.clock.install({ time: T })` alone leaves the fake clock running in real time. Follow it with `page.clock.setFixedTime(T)` (keeps `Date.now` fixed) and, once the page has loaded, `page.clock.pauseAt(T + 60_000)`; from then on time moves only under `page.clock.runFor(ms)`. A reload keeps the paused clock, and a second `pauseAt` on the same page throws "Cannot fast-forward to the past". CSS animations run on the real clock whatever the fake one does: take shots with `animations: "disabled"`. In a mobile window an overflowing page widens `window.innerWidth`, so fit checks use the width the run set.
