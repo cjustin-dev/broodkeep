@@ -228,6 +228,14 @@ python3 tools/verify/mutate-legacy-ui.py --check-targets --equivalents
 python3 tools/verify/mutate-legacy-ui.py
 python3 tools/verify/mutate-legacy-ui.py --equivalents
 tools/verify/run-kid.sh
+# Secret adults (A5); it edits growth.ts, fields.ts, book.ts, recipes.ts, forecast.ts, sim.ts, fight.ts, perfect.ts, state.ts, tuning.ts, hud.ts, BookPanel.tsx, ForecastPanel.tsx, App.tsx and app.css, so first run --list on every unit runner and --check-targets on every UI runner (the secret screen runner has no equivalent list, so no --equivalents for it)
+tools/verify/run-secret.sh --sheet
+python3 tools/verify/mutate-secret-unit.py --list
+python3 tools/verify/mutate-secret-ui.py --check-targets
+tools/verify/run-secret.sh
+python3 tools/verify/mutate-secret-unit.py
+python3 tools/verify/mutate-secret-unit.py --equivalents
+python3 tools/verify/mutate-secret-ui.py
 # Sound pass (S1 and S2); it edits sounds.ts, plan.ts, engine.ts, cue.ts, listen.ts, arena.ts, sites.ts, index.ts, game.ts, Stage.tsx, ActionBar.tsx, ArenaBar.tsx, HabitatBar.tsx, ShopPanel.tsx, TrainGame.tsx, SettingsPanel.tsx, DevPanel.tsx, main.tsx and app.css, so first run --list on every unit runner and --check-targets (and --check-targets --equivalents where the runner takes it) on every UI runner
 tools/verify/run-sound.sh --sheet
 python3 tools/verify/mutate-sound-unit.py --list

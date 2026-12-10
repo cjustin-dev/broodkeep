@@ -219,7 +219,7 @@ The habitat is a top-down outdoor map on the same tile grid and renderer as the 
 ### 7.8 Fun systems (keeping the creature alive)
 
 - **Idle life:** the creature wanders, naps, plays with toys, chases bugs and gets startled. Each form has a couple of quirks.
-- **Tap reactions:** poking, petting and tickling each give a different reaction and sound.
+- **Tap reactions:** poking, petting and tickling each give a different reaction and sound. (Sound is built, 2026-12-10: 42 synthesized cues across the care actions, the arena, the three training games and the Adult Mode extras, one Settings checkbox, no music; docs/adult-sound-plan.md.)
 - **Moods from raising:** a well-fed fighter flexes, a neglected one sulks in a corner.
 - **Surprise gifts:** after a job or a good night's sleep the creature sometimes brings a coin, a rare food or a decoration. Gifts cannot be bought and never expire.
 - **Daily rhythm:** wake-up, mealtimes and a lights-out ritual (tuck in, lamp dims, lullaby).
@@ -257,7 +257,7 @@ Unlocked from an adult profile: Settings, tap the version number 7 times, then e
 4. **Room editor and crafting:** top-down furniture editor with decorate mode, workshops (kitchen and workbench first), picture recipes, Homestead level and the request board.
 5. **Accounts, profiles, PINs, soften mode, D1 and cloud sync:** also the adult play limits and quiet hours. This is when you will create the D1 database.
 6. **Combat styles, magic and gear:** auto-battle and tap-timing combat, the arcade mini-games, elixirs, spell scrolls, gear and the cauldron and forge. Affinities only if wanted.
-7. **PWA install, sound and polish:** installable app, synthesized sound with mute toggle, desktop layout tuning (side panels for stats and log instead of a stretched phone screen), visitor befriending for soften mode.
+7. **PWA install, sound and polish:** installable app, synthesized sound with mute toggle (sound is built: slices S1 and S2, docs/adult-sound-plan.md), desktop layout tuning (side panels for stats and log instead of a stretched phone screen), visitor befriending for soften mode.
 
 **Adult track (adopted 2026-11-22):** [docs/adult-expansion-spec.md](docs/adult-expansion-spec.md) has five phases of its own, called A1 to A5 here so they are not confused with the list above. They replace Phases 4 and 6 and the garden plots and standing chores of Phase 3 (decisions.md, section "Adult expansion", says how). **A1 See it:** Adult Mode, the adult HUD, the Growth Forecast, the small fixes and a minimal Retire (it may slip to A2). **A2 Spend it:** shop, request board, job and haul cards. **A3 Stay for it:** creature initiatives, Bug Catch, bond, field tappables. **A4 Master it:** the other two minigames, timed combat, Book recipes, the perfect run, legacy. **A5 Share it:** secret evolutions (PvP is not planned; the spec only allows it later as minigame scores, never combat). Phase 5 goes on beside the track: accounts and cloud saves are live, and profiles and then PINs follow docs/profiles-plan.md (docs/progress.md says where they stand). Phase 7 stays as listed.
 
