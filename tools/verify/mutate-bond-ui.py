@@ -103,7 +103,7 @@ MUTANTS = [
     dict(id="sparkles-from-level-4", expect=["bond-burst"], kid_only=False, what="the bigger burst starts at level 4",
          edits=[(STAGE, "bondAtLeast(game.save, BIG_BURST_LEVEL)", "bondAtLeast(game.save, 4)")]),
     dict(id="no-level-up-sparkles", expect=["bond-burst"], kid_only=False, what="a new level throws no sparkles",
-         edits=[(STAGE, "    addSparkles(game.view, 8);\n    addHeart(game.view);\n  };", "    addHeart(game.view);\n  };")]),
+         edits=[(STAGE, "    addSparkles(game.view, 8);\n    addHeart(game.view);\n    cue(\"level-up\");\n  };", "    addHeart(game.view);\n    cue(\"level-up\");\n  };")]),
     dict(id="pet-forgets-the-level-up", expect=["bond-burst"], kid_only=False, what="a pet that reaches a new level does not call the level-up burst",
          edits=[(STAGE, "    levelBurst(result);\n  };\n\n  const tap = (): void => {", "  };\n\n  const tap = (): void => {")]),
     dict(id="bar-wider-than-the-window", expect=["bond-fit"], kid_only=False, what="the chip's bar is 400 px wide and does not shrink (a plain 400 px bar is a flex item and shrinks to fit, so it changes nothing)",
@@ -425,6 +425,12 @@ def run(args):
     if not same:
         raise Stop("the copy differs from the repo before the run (delete $VERIFY_OUT/bond-ui-copy to start again):\n" + diff_text)
     rows = target_rows()
+    if args.only:
+        wanted = args.only.split(",")
+        unknown = [i for i in wanted if i not in {m["id"] for m, _e, _c in rows}]
+        if unknown:
+            raise Stop(f"--only names mutants that are not in the list being run: {unknown}")
+        rows = [r for r in rows if r[0]["id"] in wanted]
     if args.check_targets:
         print_targets(rows)
         bad = [m["id"] for m, err, _c in rows if err is not None]
@@ -490,6 +496,7 @@ def main():
     ap = argparse.ArgumentParser(description="Mutation runner for the Bond screen checks (A3.1).")
     ap.add_argument("--check-targets", action="store_true",
                     help="only verify that each old text occurs exactly once in the copy, and print the table")
+    ap.add_argument("--only", help="run only these mutants (ids, comma separated), after the clean baseline: for a by-hand look, not a counted run")
     args = ap.parse_args()
     assert PORT in range(4180, 4190), "this runner may use only ports 4180-4189"
     os.makedirs(LOGS, exist_ok=True)

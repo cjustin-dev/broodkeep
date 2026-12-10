@@ -164,7 +164,7 @@ MUTANTS = [
          edits=[(ACT, '  noteRequest(save, { kind: "feed", food: foodId }, nowMs); // a dish meal is a meal of its food\n', "")]),
     dict(id="note-never-said", expect=["board-note"], kid_only=False,
          what="the note over the room is never said",
-         edits=[(GAME, "if (done > this.seenDone) this.say(", "if (done > this.seenDone && false) this.say(")]),
+         edits=[(GAME, "if (done > this.seenDone) {\n      this.say(", "if (done > this.seenDone && false) {\n      this.say(")]),
     dict(id="announce-not-called", expect=["board-note"], kid_only=False,
          what="the game never looks at what was paid",
          edits=[(GAME, "    this.announceRequests();\n    const c = this.save.creature;", "    const c = this.save.creature;")]),

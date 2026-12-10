@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Mutation runner for the SCREEN side of the sound pass, slice S1 (Broodkeep, docs/adult-sound-plan.md sections 6 and 8): which cue each tap and button plays, the quiet rules (a catch-up, an away
-tick, a racing dev clock, a hidden page), the Settings switch and its saved flag, the dev list, the length, peak and clicks of every cue rendered offline, and a game with no working Web Audio.
-The planner, the engine and the listening rules in isolation are the unit runner's: mutate-sound-unit.py.
+"""Mutation runner for the SCREEN side of the sound pass, slices S1 and S2 (Broodkeep, docs/adult-sound-plan.md sections 6, 8 and 16). S1: which cue each tap and button plays, the quiet rules (a catch-up,
+an away tick, a racing dev clock, a hidden page), the Settings switch and its saved flag, the dev list, the length, peak and clicks of every cue rendered offline, and a game with no working Web Audio.
+S2 is the arena, the three training games and the adult extras (plan section 16), guarded by the checks in sound-s2-checks.mjs.
+The planner, the engine and the listening rules in isolation are the unit runner's: mutate-sound-unit.py; its S2 rules (the arena's moments, the judge tables, the Game's cue sites and the cue data) are there too.
 
 Works only on a copy of the repo at $VERIFY_OUT/sound-ui-copy (never the real repo).
 Each mutant is one or more exact text replaces in the copy. The copy is rebuilt, served by
@@ -57,6 +58,7 @@ REAL = os.path.abspath(os.path.join(HERE, "..", ".."))  # the repo this file is 
 VERIFY_OUT = os.environ.get("VERIFY_OUT") or os.path.join(tempfile.gettempdir(), "broodkeep-verify")
 COPY = os.path.join(VERIFY_OUT, "sound-ui-copy")
 CHECKER = os.path.join(HERE, "sound-browser.mjs")
+S2_CHECKS = os.path.join(HERE, "sound-s2-checks.mjs")  # the S2 checks' own list of ids (S2_META), read with the checker's META
 LOGS = os.path.join(VERIFY_OUT, "mutate-sound-ui-logs")
 PORT = 4180  # ports 4180-4189 are the mutation runners'; the runners are run one at a time
 SIZE = "390x844@1"
@@ -69,6 +71,8 @@ EQUIV_RUN = False  # set by run() for --equivalents: an equivalent mutant is run
 ALL_IDS = [
     "unlock", "touch", "touch-asleep", "care-eat-clean-cure", "care-refuse", "care-hop-lights", "scenes", "calls", "time-cues", "quiet", "hide", "mute", "settings-fit", "dev-list",
     "render-metrics", "safe-load",
+    # S2 (sound-s2-checks.mjs S2_META, in its order)
+    "arena", "arena-pad", "arena-hide", "arena-resize", "adult-off", "train-bug", "train-result", "train-rhythm", "train-stack", "extras", "extras-init", "quiet-s2",
 ]
 
 STAGE = "src/ui/Stage.tsx"
@@ -82,6 +86,12 @@ GAME = "src/ui/game.ts"
 SOUNDS = "src/data/sounds.ts"
 CSS = "src/ui/app.css"
 MAIN = "src/main.tsx"
+ARENA = "src/audio/arena.ts"  # S2
+SITES = "src/audio/sites.ts"
+TRAIN = "src/ui/TrainGame.tsx"
+ARENABAR = "src/ui/ArenaBar.tsx"
+HABITAT = "src/ui/HabitatBar.tsx"
+SHOP = "src/ui/ShopPanel.tsx"
 
 # The first of the two petting-hold sites in Stage.tsx (the home's); the second is the fields' old picture and has the same lines, so each edit carries the line before it.
 HOLD_OLD = '      const h: Hold = { id: e.pointerId, petted: false };\n      if (game.save.phase === "alive") {\n        h.timer = window.setTimeout(() => {\n          pet(h);\n          h.repeat = window.setInterval(() => pet(h), 800);\n        }, 450);'
@@ -188,6 +198,83 @@ MUTANTS = [
     m("evolve-swap-late", ["render-metrics"], "the growing-up fanfare starts at 1.5 s, not 1.4", [(SOUNDS, "const EVOLVE_SWAP_SEC = 1.4;", "const EVOLVE_SWAP_SEC = 1.5;")]),
     # a browser with no working Web Audio
     m("unlock-throws-escapes", ["safe-load"], "a context that cannot be made throws out of the touch handler", [(ENGINE, "      } catch {\n        ctx = null;\n        master = null;\n      }", "      } catch (e) {\n        throw e;\n      }")]),
+    # ---- S2 (plan section 16; the checks are in sound-s2-checks.mjs) ----
+    # the arena: the round's cues (arenaCuesBetween, the pad's word), the end phrase
+    m("arena-from-not-reset", ["arena"], "a new round keeps the last moment of the old one: the first cue of the next round is never heard",
+      [(STAGE, "              heard.play = arena.play;\n              heard.t = -1;\n", "              heard.play = arena.play;\n")]),
+    m("arena-no-stale-after-hide", ["arena-hide"], "the 0.25 s limit on a moment is gone: a page that comes back plays the whole backlog",
+      [(ARENA, "Math.round((to - m.at) * 1000) <= staleMs)", "Math.round((to - m.at) * 1000) <= staleMs + 1e9)")]),
+    m("arena-kid-silent", ["arena"], "Kid Mode plays no arena cue (the same blows, silent)",
+      [(STAGE, "heard.t, arenaT)) cue(id);", "heard.t, arenaT)) if (isAdultMode(game.save)) cue(id);")]),
+    m("arena-from-in-closure", ["arena-resize"], "a turn of the window forgets the round's cue history: a blow 0.1 s old is heard again",
+      [(STAGE, "    const resize = (): void => {\n      const dpr = window.devicePixelRatio || 1;\n", "    const resize = (): void => {\n      arenaHeard.current = { play: null, t: -1 };\n      const dpr = window.devicePixelRatio || 1;\n")]),
+    m("pad-cue-silent", ["arena-pad"], "the pad's Perfect or Good plays nothing",
+      [(GAME, "      if (padCue) cue(padCue);", "      if (padCue) void padCue;")]),
+    m("pad-cue-in-kid", ["adult-off"], "the pad's cue ignores Adult Mode: it sounds with the mode switched off",
+      [(GAME, "const padCue = isAdultMode(this.save) ? timingCue(word) : null;", "const padCue = timingCue(word);")]),
+    m("pad-perfect-as-good", ["arena-pad"], "a Perfect on the pad sounds the Good cue",
+      [(SITES, 'if (word.startsWith("Perfect ")) return "perfect";', 'if (word.startsWith("Perfect ")) return "good";')]),
+    m("blow-crit-as-hit", ["arena"], "a critical blow sounds the plain hit",
+      [(ARENA, '  return event.crit ? "crit" : "hit";', '  return "hit";')]),
+    m("special-launch-silent", ["arena"], "a special's launch plays nothing",
+      [(ARENA, '      if (event.kind === "special") moments.push({ at: step.start, id: "special" });\n', "")]),
+    m("end-phrase-swapped", ["arena"], "a won fight ends on the lose phrase, and a lost one on the win phrase",
+      [(ARENA, 'id: over === "won" ? "win" : "lose"', 'id: over === "won" ? "lose" : "win"')]),
+    # Bug Catch, Rhythm Grove, Stack & Balance, and the result phrase
+    m("bug-gold-as-bug", ["train-bug"], "a golden bug sounds the plain bug",
+      [(TRAIN, 'cue(golden ? "bug-gold" : "bug");', 'cue("bug");')]),
+    m("bug-catch-silent", ["train-bug"], "a catch plays nothing",
+      [(TRAIN, '      cue(golden ? "bug-gold" : "bug");\n', "")]),
+    m("bug-field-miss-silent", ["train-bug"], "a tap on the empty field plays nothing",
+      [(TRAIN, '      cue("miss");\n', "")]),
+    m("rhythm-stray-silent", ["train-rhythm"], "a stray tap plays nothing",
+      [(TRAIN, "      cue(rhythmCue[said.judge]);", '      if (said.judge !== "stray") cue(rhythmCue[said.judge]);')]),
+    m("rhythm-miss-silent", ["train-rhythm"], "a note that went by plays nothing",
+      [(TRAIN, "      cue(rhythmCue[said.judge]);", '      if (said.judge !== "miss") cue(rhythmCue[said.judge]);')]),
+    m("rhythm-replays-on-draw", ["train-rhythm"], "every redraw of the same judge sounds it again",
+      [(TRAIN, "    if (said && said.n !== shown.current && saidEl.current) {\n      shown.current = said.n;\n      saidEl.current.textContent = saidLine(said);", "    if (said && saidEl.current) {\n      shown.current = said.n;\n      saidEl.current.textContent = saidLine(said);")]),
+    m("rhythm-perfect-as-good", ["train-rhythm"], "a Perfect note sounds the Good cue",
+      [(SITES, 'export const rhythmCue: Record<RhythmSaid["judge"], CueId> = { perfect: "perfect",', 'export const rhythmCue: Record<RhythmSaid["judge"], CueId> = { perfect: "good",')]),
+    m("stack-topple-silent", ["train-stack"], "the stack falling plays nothing",
+      [(TRAIN, "      cue(stackCue[said.judge]);", '      if (said.judge !== "topple") cue(stackCue[said.judge]);')]),
+    m("stack-early-drop-voiced", ["train-stack"], "a press before the next block has come sounds a whiff",
+      [(TRAIN, "    if (dropStack(run)) bump();", '    if (dropStack(run)) bump();\n    else cue("miss");')]),
+    m("stack-good-as-perfect", ["train-stack"], "a Good drop sounds the Perfect cue",
+      [(SITES, 'perfect: "perfect", good: "good", wobble', 'perfect: "perfect", good: "perfect", wobble')]),
+    m("stack-wobble-as-topple", ["train-stack"], "a forgiven wobble sounds the stack falling",
+      [(SITES, 'wobble: "miss", topple: "topple"', 'wobble: "topple", topple: "topple"')]),
+    m("band-silent", ["train-result"], "a run's result phrase plays nothing",
+      [(GAME, "cue(bandCue[result.band]);", "void bandCue[result.band];")]),
+    m("band-swapped", ["train-result"], "a Bronze run sounds the Gold phrase, and a Gold run the Bronze one",
+      [(SITES, 'export const bandCue: Record<Band, CueId> = { bronze: "band-bronze", silver: "band-silver", gold: "band-gold" };', 'export const bandCue: Record<Band, CueId> = { bronze: "band-gold", silver: "band-silver", gold: "band-bronze" };')]),
+    # the adult extras: the Bond level, the start of a job or a toss, a Buy, an offer, a gift
+    m("level-up-silent-on-feed", ["extras-init"], "a meal that gives a new Bond level plays no level-up",
+      [(ACTION, '      addHeart(game.view);\n      cue("level-up");\n', "      addHeart(game.view);\n")]),
+    m("level-up-silent-in-burst", ["extras-init"], "a new Bond level from a toss, a pet or a tickle plays no level-up",
+      [(STAGE, '    addHeart(game.view);\n    cue("level-up");\n', "    addHeart(game.view);\n")]),
+    m("level-up-without-level", ["extras-init", "extras"], "the level-up plays after every pet, tickle and toss, new level or not",
+      [(STAGE, '    if (!result.levelUp) return;\n    addSparkles(game.view, 8);\n    addHeart(game.view);\n    cue("level-up");\n', '    cue("level-up");\n    if (!result.levelUp) return;\n    addSparkles(game.view, 8);\n    addHeart(game.view);\n')]),
+    m("hop-job-silent", ["extras"], "sending a creature to a habitat spot plays no hop",
+      [(HABITAT, '      triggerPose(game.view, "hop");\n      cue("hop");', '      triggerPose(game.view, "hop");')]),
+    m("hop-fight-silent", ["arena"], "the start of a fight plays no hop",
+      [(ARENABAR, '      triggerPose(game.view, "hop");\n      cue("hop");', '      triggerPose(game.view, "hop");')]),
+    m("hop-toss-silent", ["extras-init"], "a ball that is tossed plays no hop",
+      [(STAGE, '    if (result.kind === "play") cue("hop");\n', "")]),
+    m("coin-on-refused-buy", ["extras"], "a Buy click that is refused plays the coin too",
+      [(SHOP, '          onClick={() => {\n            if (refusal === null && game.act((s, now) => buy(s, id, now)) === "bought") cue("coin");\n          }}', '          onClick={() => {\n            cue("coin");\n            if (refusal === null) game.act((s, now) => buy(s, id, now));\n          }}')]),
+    m("offer-silent", ["extras-init"], "an offer that shows plays nothing",
+      [(GAME, 'if (dtMs <= soundTuning.awayMs && this.devSpeed === 1) cue("offer");', 'if (dtMs <= soundTuning.awayMs && this.devSpeed === 1) void dtMs;')]),
+    m("offer-gate-off", ["quiet-s2"], "an offer made in an away tick, or at dev speed, is announced",
+      [(GAME, 'if (dtMs <= soundTuning.awayMs && this.devSpeed === 1) cue("offer");', 'if (true) cue("offer");')]),
+    m("gift-silent", ["extras-init"], "taking a gift from an offer plays nothing",
+      [(GAME, '      this.say(note);\n      cue("gift");', '      this.say(note);')]),
+    # the render metrics and the dev list
+    m("miss-too-quiet", ["render-metrics"], "the whiff's peak is 0.05, under the floor",
+      [(SOUNDS, 'miss: { wave: "triangle", peak: 0.15,', 'miss: { wave: "triangle", peak: 0.05,')]),
+    m("win-too-long", ["render-metrics"], "the won fight's last note starts at 1.0 s, so the sound is still audible past the cue's 1.2 s (a longer len alone only lengthens the decayed tail, which the check does not hear)",
+      [(SOUNDS, "{ at: 0.4, semi: 16, len: 0.5 }),", "{ at: 1.0, semi: 16, len: 0.5 }),")]),
+    m("dev-list-first-19-only", ["dev-list"], "the dev list shows only the first 19 cues",
+      [(DEV, "{cueIds.map((id) => (", "{cueIds.slice(0, 19).map((id) => (")]),
 ]
 
 # Mutants argued to change nothing a CHECK can see (each was applied once with --equivalents and every check passed; the unit runner, mutate-sound-unit.py, has the mutant that guards the code):
@@ -196,11 +283,14 @@ MUTANTS = [
 #  - later-touch-no-resume: a later touch does not wake a context that is not running; the checks wake it by showing the page, and never touch a suspended context (the unit mutant later-gesture-no-resume).
 #  - first-snapshot-before-catchup: the game's first look is taken before its catch-up tick. Equivalent for the CHECKS only: a page load's catch-up runs before any touch, when no audio context exists, and no check opens the profile Picker, where a Game is made after a tap (src/main.tsx onPick); in the game the mutant would voice a catch-up of two minutes or less there, and the unit mutant first-listen-voices holds it (the real code is silent because `heard` is null during the constructor's tick).
 #  - no-audio-guard-removed: makeContext builds `new Ctor()` with no check that it exists; the engine's try and catch in unlock() leaves silence (a throw inside is the same as no context).
+#  - bug-double-tap-voiced: Bug Catch's `caught` plays its cue before `catchBug` says the bug was still there. A second finger on a bug that is already taken lands within a frame of the first (the check dispatches both presses at once), and the engine drops the same cue twice within 70 ms, so the probe hears nothing more; no unit test reaches `TrainGame.tsx` with a spy sink.
 EQUIVALENT = [
     m("hidden-flag-ignored", ["quiet"], "the engine's hidden test is off", [(INDEX, '    hidden: () => document.visibilityState === "hidden",', "    hidden: () => false,")]),
     m("pointerdown-not-unlocking", ["unlock"], "pointerdown does not wake the engine (pointerup and keydown do)", [(INDEX, '["pointerdown", "pointerup", "keydown"]', '["pointerup", "keydown"]')]),
     m("later-touch-no-resume", ["hide"], "a later touch does not wake a stopped context", [(ENGINE, "          ctx = made;\n          master = out;\n        }\n        wake();", "          ctx = made;\n          master = out;\n          wake();\n        }")]),
     m("first-snapshot-before-catchup", ["quiet"], "the game's first look is taken before its catch-up", [(GAME, "    this.tick(); // catch up on any time the app was closed\n    this.heard = snapOf(save); // what the catch-up did was not watched, so it is not voiced: the first thing heard is the next change\n", "    this.heard = snapOf(save);\n    this.tick(); // catch up on any time the app was closed\n")]),
+    m("bug-double-tap-voiced", ["train-bug"], "a second press on a bug that is already taken plays its cue too (the engine's 70 ms gap drops it)",
+      [(TRAIN, '    if (catchBug(run, id) !== null) {\n      cue(golden ? "bug-gold" : "bug");\n      bump();', '    cue(golden ? "bug-gold" : "bug");\n    if (catchBug(run, id) !== null) {\n      bump();')]),
     m("no-audio-guard-removed", ["safe-load"], "makeContext builds a context without checking that the browser has one", [(INDEX, "return Ctor ? (new Ctor() as unknown as ContextLike) : null;", "return new Ctor!() as unknown as ContextLike;")]),
 ]
 
@@ -489,8 +579,12 @@ def coverage_problems():
     """Every check id the checker has must be named by at least one mutant, and ALL_IDS here must be the checker's own list."""
     with open(CHECKER, encoding="utf-8") as f:
         text = f.read()
-    block = re.search(r"const META = \{(.*?)\n\};", text, re.S)
+    with open(S2_CHECKS, encoding="utf-8") as f:
+        s2_text = f.read()
+    block = re.search(r"const META = \{(.*?)\n\};", text, re.S)  # S1's ids; its last line spreads in S2_META
+    s2_block = re.search(r"const S2_META = \{(.*?)\n\};", s2_text, re.S)  # S2's ids, in the same order
     theirs = re.findall(r'^  "?([a-z0-9-]+)"?:', block.group(1), re.M) if block else []
+    theirs += re.findall(r'^  "?([a-z0-9-]+)"?:', s2_block.group(1), re.M) if s2_block else []
     problems = []
     if theirs != ALL_IDS:
         problems.append(f"ALL_IDS differs from the checker's list: {sorted(set(theirs) ^ set(ALL_IDS))}")

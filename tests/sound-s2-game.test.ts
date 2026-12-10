@@ -252,6 +252,21 @@ describe("an initiative's offer", () => {
     expect(heard).toEqual(["offer"]);
   });
 
+  it("plays nothing when an initiative is dropped, or when the game is blocked and there is nothing to make", () => {
+    const g = waiting(1000);
+    g.stepInitiative(1000);
+    expect(heard).toEqual(["offer"]);
+    heard = [];
+    g.dropInitiative();
+    expect(g.initiative).toBeNull();
+    expect(heard).toEqual([]);
+    const blocked = waiting(1000);
+    blocked.save.settings.adultMode = false; // Kid Mode has no initiatives: the step drops at once and makes none
+    blocked.stepInitiative(5000);
+    expect(blocked.initiative).toBeNull();
+    expect(heard).toEqual([]);
+  });
+
   it("plays when the tick was 5,000 ms after the last, and not 5,001 ms after, nor at dev speed 10", () => {
     const edge = waiting(1000);
     edge.stepInitiative(5000);
@@ -307,6 +322,15 @@ describe("a paid request", () => {
     expect(g.save.board.done).toBe(1);
     expect(heard).toEqual(["coin"]);
     g.changed(); // nothing new was paid
+    expect(heard).toEqual(["coin"]);
+  });
+
+  it("plays one coin, not two, when one meal finishes two requests", () => {
+    const g = adultGame();
+    g.save.board.open = [wanted({ id: 0, type: "feed", target: "pellet", have: 1 }), wanted({ id: 1, type: "feed", target: "pellet", have: 1 })];
+    g.save.board.waits = busy(2);
+    g.act((s, now) => feed(s, "pellet", now));
+    expect(g.save.board.done).toBe(2);
     expect(heard).toEqual(["coin"]);
   });
 

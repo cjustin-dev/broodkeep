@@ -13,7 +13,7 @@ const EVOLVE_SWAP_SEC = 1.4;
 export const sceneTimes = { mealDrop: MEAL_DROP_SEC, mealBite: MEAL_BITE_SEC, hatchPop: HATCH_POP_SEC, evolveSwap: EVOLVE_SWAP_SEC } as const;
 
 // Copies of art/arena.ts FX.recoil, in seconds (the life of a blow's burst on the screen). A moment of the arena that the frame finds more than `staleSec` after its time is not sounded;
-// the end phrase of a fight starts `koPhraseSec` after the knock-out blow lands, once that blow's own cue is over. tests/sound-arena.test.ts fails if FX.recoil moves.
+// the end phrase of a fight starts `koPhraseSec` after the knock-out blow lands, once that blow's own cue is over. tests/sound-plan.test.ts fails if FX.recoil moves.
 export const arenaTimes = { staleSec: 0.25, koPhraseSec: 0.25 } as const;
 
 export type CueId =

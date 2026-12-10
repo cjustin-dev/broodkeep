@@ -469,12 +469,19 @@ export const s2Checks = {
     const seen = new Map();
     let judged = 0;
     let last = await cueCount(g);
+    // The line over the track as the player reads it: a new line comes with its cue in the same frame, so a line that changed while no cue came is a silent judge.
+    const lineKey = () => g.page.evaluate(() => {
+      const el = document.querySelector(".rhythm-said");
+      return el ? `${el.dataset.judge ?? ""}|${el.dataset.delta ?? ""}|${el.textContent}` : "";
+    });
+    let lastLine = await lineKey();
     const tap = async () => {
       await press(g, ".rhythm-pad");
     };
     const after = async (why) => {
       const now = await cueCount(g);
       if (now === last) return false;
+      lastLine = await lineKey();
       const judge = await g.page.evaluate(() => document.querySelector(".rhythm-said")?.dataset.judge ?? null);
       const got = (await heard(g)).slice(last);
       expectEq(idsOf(got), [RHYTHM_CUE[judge]], `the cue ${why} (the line over the track says "${judge}")`);
@@ -498,6 +505,7 @@ export const s2Checks = {
       const pxPerMs = (0.74 * view.h) / 1600; // the line is 74 percent down and a note takes 1600 ms to get there: a way to aim the taps, not an expectation
       const dts = view.notes.map((ny) => (view.y - ny) / pxPerMs).sort((a, b) => Math.abs(a) - Math.abs(b)); // ms until each note's time (negative: it has gone by)
       if (await after("heard in the run")) continue; // a miss or a judged tap that sounded by itself
+      expectEq(await lineKey(), lastLine, "the line over the track after a tap or a note that went by with no cue (a judge that sounded nothing)");
       const near = dts[0];
       const pick = judged % 4; // the notes in turn: on the line (Perfect), 110 ms late (Good), not tapped (a miss), on the line; one tap in the middle of a gap (a stray)
       if (near !== undefined && pick !== 2 && ((pick !== 1 && near <= 4 && near > -60) || (pick === 1 && near <= -110 && near > -150))) {

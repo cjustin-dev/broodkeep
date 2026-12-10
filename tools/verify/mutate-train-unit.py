@@ -248,7 +248,7 @@ MUTANTS = [
     mut("finish-both-repeat-guards-dropped", F_GAME, ' || t.phase !== "playing" || !t.run || !t.run.over || t.result !== null) return;', " || !t.run || !t.run.over) return;", PAYONCE, T_GAME),
     mut("finish-before-the-end", F_GAME, "|| !t.run.over ||", "||", FINISHGUARDS, T_GAME),
     mut("finish-without-a-tick", F_GAME, "    this.tick();\n    if (this.training !== t) return;\n", "", DIED, T_GAME),
-    mut("finish-does-not-wake-after-the-store", F_GAME, '      t.phase = "done";\n    }\n    this.listeners.forEach((listener) => listener());\n', '      t.phase = "done";\n    }\n', PAYONCE, T_GAME),
+    mut("finish-does-not-wake-after-the-store", F_GAME, '      t.phase = "done";\n      if (!("burst" in result) && result.counted) cue(bandCue[result.band]); // a Bug Catch burst has no band and no phrase\n    }\n    this.listeners.forEach((listener) => listener());\n', '      t.phase = "done";\n      if (!("burst" in result) && result.counted) cue(bandCue[result.band]); // a Bug Catch burst has no band and no phrase\n    }\n', PAYONCE, T_GAME),
     mut("quit-pays", F_GAME, "    if (!this.training) return;\n    this.training = null;", "    if (!this.training) return;\n    const run = this.training.run;\n    if (run) this.act((save, now) => payTraining(save, save.creature, run, now));\n    this.training = null;", QUIT, T_GAME),
     mut("birth-time-not-compared", F_GAME, "|| c.bornAt !== this.training.bornAt)", ")", CLEARS, T_GAME),
     mut("evolution-ends-the-session", F_GAME, "|| c.bornAt !== this.training.bornAt)", "|| c.bornAt !== this.training.bornAt || trainStageOf(c) !== this.training.stage)", GROWS, T_GAME),

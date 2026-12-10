@@ -36,7 +36,10 @@ T_PLAN = "tests/sound-plan.test.ts"
 T_ENG = "tests/sound-engine.test.ts"
 T_LIS = "tests/sound-listen.test.ts"
 T_GAME = "tests/sound-game.test.ts"
-TESTS = [T_PLAN, T_ENG, T_LIS, T_GAME]
+T_ARENA = "tests/sound-arena.test.ts"
+T_SITES = "tests/sound-sites.test.ts"
+T_S2 = "tests/sound-s2-game.test.ts"
+TESTS = [T_PLAN, T_ENG, T_LIS, T_GAME, T_ARENA, T_SITES, T_S2]
 BASELINE = []  # the whole suite
 VITEST_ARGS = ["--cache=false", "--fsModuleCache=false", "--reporter=json"]
 TEST_FILE = T_ENG
@@ -49,6 +52,8 @@ F_ENGINE = "src/audio/engine.ts"
 F_CUE = "src/audio/cue.ts"
 F_LISTEN = "src/audio/listen.ts"
 F_GAME = "src/ui/game.ts"
+F_ARENA = "src/audio/arena.ts"
+F_SITES = "src/audio/sites.ts"
 
 
 def mut(id, file, old, new, expect, test=T_ENG, also=()):
@@ -166,6 +171,74 @@ MUTANTS = [
     mut("diff-throws-reaches-changed", F_GAME, "    } catch {\n      // a sound that fails must never skip", "    } catch (e) {\n      throw e;\n      // a sound that fails must never skip", G_THROWS, T_GAME),
     mut("first-listen-voices", F_GAME, "    this.tick(); // catch up on any time the app was closed\n    this.heard = snapOf(save); // what the catch-up did was not watched, so it is not voiced: the first thing heard is the next change\n", "    this.heard = snapOf(save);\n    this.tick(); // catch up on any time the app was closed\n", G_FIRST, T_GAME),
     mut("replace-save-voiced", F_GAME, "    this.save = save;\n    this.heard = snapOf(save); // a game put in", "    this.save = save;\n    // a game put in", G_REPLACE, T_GAME),
+
+    # ---- S2: the arena's cues (audio/arena.ts, data/sounds.ts; tests/sound-arena.test.ts) ----
+    mut("arena-moment-at-from-repeats", F_ARENA, "m.at > from && m.at <= to", "m.at >= from && m.at <= to", "takes a moment after `from` and not after `to`", T_ARENA),
+    mut("arena-moment-at-to-missed", F_ARENA, "m.at <= to", "m.at < to", "takes a moment after `from` and not after `to`", T_ARENA),
+    mut("arena-first-frame-skips-zero", F_ARENA, "m.at > from", "m.at > Math.max(from, 0)", "sounds what lies at the very start in the first frame", T_ARENA),
+    mut("arena-stale-off", F_ARENA, " && Math.round((to - m.at) * 1000) <= staleMs", "", "drops a moment found more than 0.25 s after its time", T_ARENA),
+    mut("arena-stale-too-tight", F_ARENA, "<= staleMs)", "< staleMs)", "drops a moment found more than 0.25 s after its time", T_ARENA),
+    mut("arena-stale-too-loose", F_ARENA, "<= staleMs)", "<= staleMs + 1)", "drops a moment found more than 0.25 s after its time", T_ARENA),
+    mut("arena-crit-as-hit", F_ARENA, 'return event.crit ? "crit" : "hit";', 'return "hit";', "is hit for my blow, crit for my crit", T_ARENA),
+    mut("arena-foe-blow-as-hit", F_ARENA, 'if (event.actor === "foe") return "ouch";', "", "is hit for my blow, crit for my crit", T_ARENA),
+    mut("arena-foe-crit-as-crit", F_ARENA, 'if (event.actor === "foe") return "ouch";', 'if (event.actor === "foe") return event.crit ? "crit" : "ouch";', "is hit for my blow, crit for my crit", T_ARENA),
+    mut("arena-parried-as-hit", F_ARENA, 'if (event.parried) return "parry";', "", "sounds a parried blow as parry", T_ARENA),
+    mut("arena-special-launch-silent", F_ARENA, 'if (event.kind === "special") moments.push({ at: step.start, id: "special" });', "", "sounds a special's launch at its start", T_ARENA),
+    mut("arena-guard-silent", F_ARENA, 'if (event.kind === "guard") moments.push({ at: step.start, id: "guard" });', 'if (event.kind === "guard") {}', "starts the blows after the calm (0.4 s) when a guard or a sulk goes up", T_ARENA),
+    mut("arena-sulk-silent", F_ARENA, 'if (event.kind === "sulk") moments.push({ at: step.start, id: "sulk" });', 'if (event.kind === "sulk") {}', "starts the blows after the calm (0.4 s) when a guard or a sulk goes up", T_ARENA),
+    mut("arena-end-swapped", F_ARENA, 'id: over === "won" ? "win" : "lose"', 'id: over === "won" ? "lose" : "win"', "puts the end phrase 0.25 s after the knock-out blow, win when I won", T_ARENA),
+    mut("arena-end-at-hit", F_ARENA, "at: step.hitAt + arenaTimes.koPhraseSec", "at: step.hitAt", "puts the end phrase 0.25 s after the knock-out blow", T_ARENA),
+    mut("arena-end-twice", F_ARENA, 'if (event.ko && over !== null) moments.push({', 'if (event.ko && over !== null) moments.push({ at: step.hitAt + arenaTimes.koPhraseSec, id: over === "won" ? "win" : "lose" });\n      if (event.ko && over !== null) moments.push({', "puts the end phrase 0.25 s after the knock-out blow", T_ARENA),
+    mut("arena-end-while-fighting", F_ARENA, "if (event.ko && over !== null)", "if (event.ko)", "and none for a fight that goes on", T_ARENA),
+    mut("s2-cue-too-many-notes", F_SOUNDS, "{ at: 0.4, semi: 16, len: 0.5 }),", "{ at: 0.4, semi: 16, len: 0.5 }, " + ", ".join(["{ at: 0.4, semi: 16, len: 0.5 }"] * 8) + "),", "drops no cue to the 12-note cap", T_ARENA),
+
+    # ---- S2: the pad's word and the judge tables (audio/sites.ts; tests/sound-sites.test.ts) ----
+    mut("pad-late-voiced", F_SITES, 'if (word.startsWith("Good ")) return "good";', 'if (word.startsWith("Good ")) return "good";\n  if (word.startsWith("Late")) return "miss";', "plays Perfect and Good for those words and nothing for Early, Late or no word", T_SITES),
+    mut("pad-sulk-voiced", F_SITES, 'if (word.startsWith("Good ")) return "good";', 'if (word.startsWith("Good ")) return "good";\n  if (word.startsWith("Sulking")) return "miss";', "plays nothing for a sulk's line or any other sentence", T_SITES),
+    mut("pad-no-tap-voiced", F_SITES, "if (word === null) return null;", 'if (word === null) return "miss";', "plays Perfect and Good for those words and nothing for Early, Late or no word", T_SITES),
+    mut("pad-good-as-perfect", F_SITES, 'if (word.startsWith("Good ")) return "good";', 'if (word.startsWith("Good ")) return "perfect";', "plays Perfect and Good for those words", T_SITES),
+    mut("rhythm-perfect-as-good", F_SITES, '{ perfect: "perfect", good: "good", stray: "miss", miss: "miss" }', '{ perfect: "good", good: "good", stray: "miss", miss: "miss" }', "turns each of Rhythm Grove's lines into its cue", T_SITES),
+    mut("stack-wobble-as-topple", F_SITES, 'wobble: "miss", topple: "topple"', 'wobble: "topple", topple: "topple"', "turns each of Stack & Balance's lines into its cue", T_SITES),
+    mut("stack-good-as-perfect", F_SITES, '{ perfect: "perfect", good: "good", wobble: "miss"', '{ perfect: "perfect", good: "perfect", wobble: "miss"', "turns each of Stack & Balance's lines into its cue", T_SITES),
+    mut("band-swapped", F_SITES, '{ bronze: "band-bronze", silver: "band-silver", gold: "band-gold" }', '{ bronze: "band-gold", silver: "band-silver", gold: "band-bronze" }', "turns each band into its own phrase", T_SITES),
+
+    # ---- S2: the Game's cues (ui/game.ts; tests/sound-s2-game.test.ts) ----
+    mut("pad-unparried-perfect-guard-voiced", F_GAME, "const padCue = isAdultMode(this.save) ? timingCue(word) : null;", 'const padCue = isAdultMode(this.save) ? (timing === "perfect" ? "perfect" : timingCue(word)) : null;', "plays Perfect for a Perfect guard only when it parried a blow", T_S2),
+    mut("pad-cue-in-kid", F_GAME, "const padCue = isAdultMode(this.save) ? timingCue(word) : null;", "const padCue = timingCue(word);", "plays no pad cue in an untimed Kid Mode fight", T_S2),
+    mut("band-uncounted-voiced", F_GAME, 'if (!("burst" in result) && result.counted) cue(bandCue[result.band]);', 'if (!("burst" in result)) cue(bandCue[result.band]);', "plays nothing for a run with no catch", T_S2),
+    # (a burst result has no `counted` and no `band`, so dropping only the `burst` test is equivalent: see the EQUIVALENT list. This one lets a burst through that test and reads its missing band.)
+    mut("band-burst-voiced", F_GAME, 'if (!("burst" in result) && result.counted) cue(bandCue[result.band]);', 'if ("burst" in result || result.counted) cue(bandCue[(result as { band: never }).band]);', "the run of its burst ends with no phrase", T_S2),
+    mut("band-twice", F_GAME, 'if (!("burst" in result) && result.counted) cue(bandCue[result.band]);', 'if (!("burst" in result) && result.counted) { cue(bandCue[result.band]); cue(bandCue[result.band]); }', "plays the band phrase of a counted run, once", T_S2),
+    mut("offer-gate-off", F_GAME, 'if (dtMs <= soundTuning.awayMs && this.devSpeed === 1) cue("offer");', 'cue("offer");', "plays when the tick was 5,000 ms after the last", T_S2),
+    mut("offer-gate-too-tight", F_GAME, "dtMs <= soundTuning.awayMs", "dtMs < soundTuning.awayMs", "plays when the tick was 5,000 ms after the last", T_S2),
+    mut("offer-gate-too-loose", F_GAME, "dtMs <= soundTuning.awayMs", "dtMs <= soundTuning.awayMs + 1", "plays when the tick was 5,000 ms after the last", T_S2),
+    mut("offer-dev-speed-voiced", F_GAME, "dtMs <= soundTuning.awayMs && this.devSpeed === 1", "dtMs <= soundTuning.awayMs", "nor at dev speed 10", T_S2),
+    mut("offer-on-drop", F_GAME, "  dropInitiative(): void {\n", '  dropInitiative(): void {\n    cue("offer");\n', "plays nothing when an initiative is dropped", T_S2),
+    mut("find-on-empty-rustle", F_GAME, 'if (r.found) cue("find");', 'cue("find");', "plays find for a rustle that found something", T_S2),
+    mut("find-twice", F_GAME, 'this.reactTo(p, "hop", "sparkle");\n      cue("find");', 'this.reactTo(p, "hop", "sparkle");\n      cue("find");\n      cue("find");', "plays find for a sparkle and for a pickup, once", T_S2),
+    mut("gift-silent", F_GAME, 'if (result !== "passed" || !c?.legacy) return result;\n    cue("gift");', 'if (result !== "passed" || !c?.legacy) return result;', "plays when a gift is passed on the card", T_S2),
+    mut("tappable-bug-silent", F_GAME, 'cue("bug");\n      this.startBurst();', "this.startBurst();", "plays a bug's cue for a bug on the ground", T_S2),
+    mut("coin-on-quiet-request", F_GAME, 'if (!this.quiet) cue("coin");', 'cue("coin");', "plays nothing for a request that time paid while the page was away", T_S2),
+    mut("coin-per-request", F_GAME, 'if (!this.quiet) cue("coin");', 'if (!this.quiet) for (let k = 0; k < done - this.seenDone; k++) cue("coin");', "plays one coin, not two, when one meal finishes two requests", T_S2),
+
+    # ---- S2: the tunes and the numbers of the cues (data/sounds.ts; tests/sound-plan.test.ts) ----
+    mut("crit-equals-hit", F_SOUNDS, 'crit: { wave: "square", peak: 0.2, ...tune(0.4, { at: 0, semi: 7, len: 0.06 }, { at: 0.06, semi: 12, len: 0.12 }) },', 'crit: { wave: "square", peak: 0.2, ...tune(0.4, { at: 0, semi: 0, len: 0.08, to: -5 }) },', "tells a crit from a hit", T_PLAN),
+    mut("ouch-equals-hit", F_SOUNDS, 'ouch: { wave: "triangle", peak: 0.35, ...tune(0.4, { at: 0, semi: -8, len: 0.12, to: -12 }) },', 'ouch: { wave: "triangle", peak: 0.35, ...tune(0.4, { at: 0, semi: 0, len: 0.08, to: -5 }) },', "tells a crit from a hit", T_PLAN),
+    mut("win-equals-lose", F_SOUNDS, "tune(1.2, { at: 0, semi: 0, len: 0.1 }, { at: 0.1, semi: 4, len: 0.1 }, { at: 0.2, semi: 7, len: 0.1 }, { at: 0.3, semi: 12, len: 0.1 }, { at: 0.4, semi: 16, len: 0.5 })", "tune(1.2, { at: 0, semi: 7, len: 0.3 }, { at: 0.35, semi: 4, len: 0.3 }, { at: 0.7, semi: -5, len: 0.6 })", "tells a crit from a hit", T_PLAN),
+    mut("perfect-equals-good", F_SOUNDS, "perfect: { wave: \"sine\", peak: 0.28, ...tune(0.5, { at: 0, semi: 12, len: 0.08 }, { at: 0.07, semi: 19, len: 0.2 }) },", "perfect: { wave: \"sine\", peak: 0.28, ...tune(0.5, { at: 0, semi: 16, len: 0.14 }) },", "tells a crit from a hit", T_PLAN),
+    mut("band-bronze-equals-gold", F_SOUNDS, '"band-bronze": { wave: "sine", peak: 0.25, ...tune(1.1, { at: 0.3, semi: 0, len: 0.15 }, { at: 0.45, semi: 4, len: 0.4 }) },', '"band-bronze": { wave: "sine", peak: 0.25, ...tune(1.1, { at: 0.3, semi: 0, len: 0.12 }, { at: 0.42, semi: 4, len: 0.12 }, { at: 0.54, semi: 7, len: 0.12 }, { at: 0.66, semi: 12, len: 0.7 }) },', "gives no two cues the same wave and the same pitches", T_PLAN),
+    mut("level-up-equals-clean", F_SOUNDS, "{ at: 0.25, semi: 9, len: 0.1 }, { at: 0.33, semi: 12, len: 0.1 }, { at: 0.41, semi: 16, len: 0.1 }, { at: 0.49, semi: 19, len: 0.3 }", "{ at: 0.25, semi: 7, len: 0.1 }, { at: 0.33, semi: 9, len: 0.1 }, { at: 0.41, semi: 12, len: 0.1 }, { at: 0.49, semi: 16, len: 0.3 }", "gives no two cues the same wave and the same pitches", T_PLAN),
+    mut("band-silver-equals-wake", F_SOUNDS, "{ at: 0.54, semi: 9, len: 0.4 }", "{ at: 0.54, semi: 7, len: 0.4 }", "gives no two cues the same wave and the same pitches", T_PLAN),
+    mut("copy-recoil-drifts", F_SOUNDS, "staleSec: 0.25,", "staleSec: 0.3,", "copies the arena's burst time the art uses", T_PLAN),
+    mut("s2-cue-off-scale", F_SOUNDS, 'hit: { wave: "square", peak: 0.2, ...tune(0.3, { at: 0, semi: 0, len: 0.08, to: -5 }) },', 'hit: { wave: "square", peak: 0.2, ...tune(0.3, { at: 0, semi: 1, len: 0.08, to: -5 }) },', "keeps every cue that is not free on the pentatonic scale, slides included", T_PLAN),
+    mut("s2-peak-too-high", F_SOUNDS, 'hit: { wave: "square", peak: 0.2,', 'hit: { wave: "square", peak: 0.6,', "pins each of the 23 cues by its wave, peak, length limit and notes", T_PLAN),
+    mut("s2-note-out-of-range", F_SOUNDS, "{ at: 0.1, semi: 21, len: 0.12 }", "{ at: 0.1, semi: 40, len: 0.12 }", "keeps every note of every cue, at its written pitch, between 110 and 2,800 Hz", T_PLAN),
+    mut("s2-cue-voiced", F_SOUNDS, 'hit: { wave: "square", peak: 0.2,', 'hit: { wave: "square", peak: 0.2, voiced: true,', "makes none of them the creature's voice or a free note", T_PLAN),
+    mut("s2-cue-free", F_SOUNDS, 'hit: { wave: "square", peak: 0.2,', 'hit: { wave: "square", peak: 0.2, free: true,', "makes none of them the creature's voice or a free note", T_PLAN),
+    mut("s2-id-missing", F_SOUNDS, '  coin: { wave: "sine", peak: 0.25, ...tune(0.5, { at: 0, semi: 16, len: 0.06 }, { at: 0.07, semi: 21, len: 0.25 }) },\n', "", "holds the 42 cues (19 of the first slice and 23 of the second)", T_PLAN, also=(('  | "gift"\n  | "coin";', '  | "gift";'),)),
+    mut("s2-cue-too-long", F_SOUNDS, 'sulk: { wave: "triangle", peak: 0.3, ...tune(0.6,', 'sulk: { wave: "triangle", peak: 0.3, ...tune(0.3,', "keeps each cue inside its length, with room for a fade", T_PLAN),
+    mut("level-up-no-rest", F_SOUNDS, "{ at: 0.25, semi: 9, len: 0.1 }", "{ at: 0, semi: 9, len: 0.1 }", "rests 0.25 s before the first note of a new Bond level", T_PLAN),
+    mut("band-no-rest", F_SOUNDS, "{ at: 0.3, semi: 0, len: 0.15 }", "{ at: 0, semi: 0, len: 0.15 }", "lets the three band phrases grow", T_PLAN),
 ]
 
 # Mutants argued to change nothing a test can see. Each must leave the whole suite passing (`--equivalents`); the argument is in the comment.
@@ -174,6 +247,8 @@ EQUIVALENT = [
     mut("plays-before-unlock", F_ENGINE, "if (!ctx || !master || muted || env.hidden()) return false;", "if (!master || muted || env.hidden()) return false;", "(none)"),
     # A null context from `makeContext` would throw at `made.createGain()`, inside unlock()'s try, which sets both to null: the same silence, and the next touch tries again.
     mut("no-context-throws", F_ENGINE, "          if (!made) return;\n", "", "(none)"),
+    # A `BurstResult` has no `counted` and no `band` (game/training.ts), so without the `burst` test the line reads `undefined` and plays nothing: the test is the type guard that narrows `result`.
+    mut("band-burst-guard-removed", F_GAME, 'if (!("burst" in result) && result.counted) cue(bandCue[result.band]);', "if (result.counted) cue(bandCue[result.band]);", "(none)"),
 ]
 
 

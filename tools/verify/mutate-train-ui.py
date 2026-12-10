@@ -98,7 +98,7 @@ MUTANTS = [
     dict(id="dialog-is-not-modal", expect=["train-a11y"], kid_only=False, size="360x640@2", what="the overlay says it is not modal",
          edits=[(TRAIN, 'aria-modal="true"', 'aria-modal="false"')]),
     dict(id="a-catch-saves-the-day-count", expect=["train-reload", "train-still"], kid_only=False, size="360x640@2", what="a catch writes the day count into the save at once (a reload would keep it)",
-         edits=[(TRAIN, "    if (catchBug(run, id) !== null) {\n      bump();\n      place();", "    if (catchBug(run, id) !== null) {\n      (game as unknown as { act: (f: (s: any, n: number) => void) => void }).act((s) => {\n        if (s.creature) s.creature.training = { day: 20779, sessions: { spd: 1 } };\n      });\n      bump();\n      place();")]),
+         edits=[(TRAIN, "    if (catchBug(run, id) !== null) {\n      cue(golden ? \"bug-gold\" : \"bug\");\n      bump();\n      place();", "    if (catchBug(run, id) !== null) {\n      cue(golden ? \"bug-gold\" : \"bug\");\n      (game as unknown as { act: (f: (s: any, n: number) => void) => void }).act((s) => {\n        if (s.creature) s.creature.training = { day: 20779, sessions: { spd: 1 } };\n      });\n      bump();\n      place();")]),
     dict(id="kid-mode-gets-the-train-button", expect=["train-kid"], kid_only=True, size="360x640@2", what="Kid Mode shows Adult Mode's Fight and Train row",
          edits=[(ARENA, '  if (adult) {\n    return (\n      <div class="actions">\n        {noteRow}\n        <div class="trainbtns"', '  if (true) {\n    return (\n      <div class="actions">\n        {noteRow}\n        <div class="trainbtns"')]),
     dict(id="page-behind-scrolls", expect=["train-touch"], kid_only=False, size="360x640@2", what="the page behind an open panel is not locked",
@@ -434,6 +434,12 @@ def run(args):
     if not same:
         raise Stop("the copy differs from the repo before the run (delete $VERIFY_OUT/train-ui-copy to start again):\n" + diff_text)
     rows = target_rows()
+    if args.only:
+        wanted = args.only.split(",")
+        unknown = [i for i in wanted if i not in {m["id"] for m, _e, _c in rows}]
+        if unknown:
+            raise Stop(f"--only names mutants that are not in the list being run: {unknown}")
+        rows = [r for r in rows if r[0]["id"] in wanted]
     if args.check_targets:
         print_targets(rows)
         bad = [m["id"] for m, err, _c in rows if err is not None]
@@ -500,6 +506,7 @@ def main():
     ap.add_argument("--check-targets", action="store_true",
                     help="only verify that each old text occurs exactly once in the copy, and print the table")
     ap.add_argument("--equivalents", action="store_true", help="run the EQUIVALENT mutants instead: each must leave every check passing (SURVIVED)")
+    ap.add_argument("--only", help="run only these mutants (ids, comma separated), after the clean baseline: for a by-hand look, not a counted run")
     args = ap.parse_args()
     assert PORT in range(4180, 4190), "this runner may use only ports 4180-4189"
     os.makedirs(LOGS, exist_ok=True)
