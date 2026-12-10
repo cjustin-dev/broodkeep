@@ -78,7 +78,8 @@ describe("the arena's timing pad says a word, and the word's cue plays with it",
     expect(heard).not.toContain("perfect");
   });
 
-  it("plays nothing for Early, Late and a pad nobody tapped (the blows' cues come from the Stage frame, not from the round)", () => {
+  // (the blows' cues come from the Stage frame, not from the round: tests/sound-arena.test.ts)
+  it("plays nothing for Early, Late and a pad nobody tapped", () => {
     for (const [timing, offset] of [["normal", -200], ["normal", 200], ["normal", null]] as const) {
       const g = fightGame({ foe: "guard" });
       g.round("attack", timing, offset);
@@ -86,7 +87,7 @@ describe("the arena's timing pad says a word, and the word's cue plays with it",
     }
   });
 
-  it("plays nothing when the creature sulks (the pad's line is a sulk's, whatever the tap was)", () => {
+  it("plays nothing for a Perfect tap when the creature sulks (the line is the sulk's)", () => {
     const g = fightGame({ foe: "guard" });
     g.arena!.battle.sulkChance = 1;
     g.round("attack", "perfect", 0);
@@ -219,6 +220,7 @@ describe("a field's tappables", () => {
     const moment = fieldGame(rngOf(0, RUSTLE, xDraw(100), yDraw(100), 0.999999, 0.5));
     run(moment, 20);
     moment.tapTappable(1);
+    expect(moment.note).toContain("A moment together");
     expect(heard).toEqual([]);
   });
 

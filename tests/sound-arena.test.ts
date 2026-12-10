@@ -158,7 +158,7 @@ describe("the densest rounds through the real engine", () => {
     const rounds: Array<[string, BattleEvent[], "won" | "lost" | null, CueId | null, string[]]> = [
       ["both guard, a Perfect pad", [ev("me", "guard"), ev("foe", "guard")], null, "perfect", ["perfect", "guard", "guard"]],
       ["a special that crits and knocks out, a Perfect pad", [ev("me", "special", { crit: true, ko: true })], "won", "perfect", ["perfect", "special", "crit", "win"]],
-      ["a guard, a parried special of the foe, the foe wins", [ev("me", "guard"), ev("foe", "special", { parried: true, damage: 0 })], null, "perfect", ["perfect", "guard", "special", "parry"]],
+      ["a guard and a parried special of the foe (the fight goes on)", [ev("me", "guard"), ev("foe", "special", { parried: true, damage: 0 })], null, "perfect", ["perfect", "guard", "special", "parry"]],
       ["the foe's blow, then my crit knocks it out", [ev("foe", "attack"), ev("me", "attack", { crit: true, ko: true })], "won", "good", ["good", "ouch", "crit", "win"]],
     ];
     for (const [name, events, over, pad, ids] of rounds) {
@@ -170,11 +170,11 @@ describe("the densest rounds through the real engine", () => {
     }
   });
 
-  it("holds a round of five events (the rules give two at most, so this is a margin) under 12 notes without a drop", async () => {
+  it("holds a round of five events (the rules give two at most, so this is a margin) under 12 notes, apart from the second of two guards inside 70 ms", async () => {
     const events = [ev("me", "guard"), ev("foe", "guard"), ev("me", "special"), ev("foe", "attack", { parried: true, damage: 0 }), ev("me", "attack", { crit: true, ko: true })];
     const { heard, peak } = await throughEngine(events, "won", "perfect");
     expect(heard.map((h) => h.id)).toEqual(["perfect", "guard", "guard", "special", "hit", "parry", "crit", "win"]);
     expect(heard.filter((h) => !h.played).map((h) => [h.id, h.at])).toEqual([["guard", expect.any(Number)]]); // the second guard, and nothing else
-    expect(peak).toBeLessThanOrEqual(12); // this round peaks at 5 notes (measured 2026-12-10 by setting the bound to -1 and reading the failure), so a cue must grow past the cap by itself to be dropped
+    expect(peak).toBeLessThanOrEqual(12); // this round peaks at 5 notes (read 2026-12-10 by setting the bound to -1 and reading the failure; the output was not saved), so a cue must grow past the cap by itself to be dropped
   });
 });
