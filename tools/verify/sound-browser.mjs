@@ -46,6 +46,7 @@ const ALL_IDS = Object.keys(META);
 // The words the plan fixes (the Settings fieldset, edge 17), written out here and never read from the game.
 const SOUND_LABEL = "Sound effects";
 const SOUND_HINT = "Short bleeps for taps, meals, calls and bedtime. Nothing in the game needs sound. It is saved on this device only.";
+const DEV_HINT = "Sound effects are off in Settings, so these stay silent."; // the line the dev list shows while sound is off (src/ui/DevPanel.tsx)
 const FLAG = "broodkeep-sound"; // the localStorage key of the mute switch, and the value "off" (plan section 2.2)
 
 // ---------- small helpers ----------
@@ -219,17 +220,29 @@ const checks = {
     return `poke, tickle (3 taps) and pet (3 pets, none after the hold) at each stage: ${seen.join("; ")}`;
   },
 
-  // Edge 13: nothing shows, nothing sounds. A tap and a hold on a creature that sleeps play nothing.
+  // Edge 13: nothing shows, nothing sounds. A tap and a hold on a creature that sleeps play nothing. A sleeping creature walks to its bed (20 game pixels a second, from the living room's
+  // middle: tools/verify/home-browser.mjs "home-asleep"), so each touch is made on a fresh page right after the first touch, while it still stands where an awake creature stands. The picture's
+  // words say it is asleep in the living room, and the same touch on an awake creature is the control: it must play.
   "touch-asleep": async (open) => {
-    const g = await open("asleep", { still: true });
-    await gesture(g);
-    const at = await creaturePoint(g);
-    await press(g, at);
-    await frames(g, 1300);
-    await press(g, at, 2200);
-    await frames(g, 1000);
-    expectEq(await heardCount(g), 0, "cues for a tap and a hold on a sleeping creature");
-    return "no cue for a tap and a 2.2 s hold on a creature that is asleep";
+    const touches = [
+      ["a tap", 60, [["poke", "young"]]],
+      ["a 2.2 s hold", 2200, [["pet", "young"], ["pet", "young"], ["pet", "young"]]],
+    ];
+    for (const [what, ms, wanted] of touches) {
+      const awake = await open("stage-young", { still: true });
+      await gesture(awake);
+      await press(awake, await creaturePoint(awake), ms);
+      await frames(awake, 1000);
+      expectHeard(await cuesHeard(awake), wanted, `${what} on the awake creature (the control)`);
+      const g = await open("asleep", { still: true });
+      await gesture(g);
+      const words = await g.page.locator("canvas.room").getAttribute("aria-label");
+      if (!/ is asleep\. In the living room\.$/.test(words ?? "")) throw new Error(`the picture says "${words}", wanted the creature asleep in the living room, under the touch`);
+      await press(g, await creaturePoint(g), ms);
+      await frames(g, 1000);
+      expectEq(await heardCount(g), 0, `cues for ${what} on a sleeping creature`);
+    }
+    return "no cue for a tap and a 2.2 s hold on a creature asleep in the living room, where the same touches on an awake creature play a poke and three pets";
   },
 
   // Edge 14 and the care sites: a meal, a cleaning and the medicine, each plays its cue once.
@@ -250,7 +263,7 @@ const checks = {
     return "eat (5 notes), clean (4) and cure (3) once each";
   },
 
-  // The refusals: a full creature will not eat, a well one takes no medicine, one that is not tired will not nap. Each shows the shake and plays the refusal once.
+  // The refusals: a full creature will not eat, a well one takes no medicine, one that is not tired will not nap. Each plays the refusal once.
   "care-refuse": async (open) => {
     const g = await open("stage-full", { still: true });
     await gesture(g);
@@ -326,7 +339,9 @@ const checks = {
       const g = await open(`call-${kind}`, { still: true });
       await gesture(g);
       expectEq(await heardCount(g), 0, `cues before the ${kind} call`);
-      await advance(g, 70);
+      await advance(g, 30);
+      expectEq(await heardCount(g), 0, `cues 30 s in, before the first game minute is over and the ${kind} call has started`);
+      await advance(g, 40);
       expectHeard(await cuesHeard(g), [[`call-${kind}`]], `the ${kind} call`);
       await advance(g, 120);
       expectEq(await heardCount(g), 1, `cues two minutes into the ${kind} call (it does not repeat)`);
@@ -339,11 +354,15 @@ const checks = {
   "time-cues": async (open) => {
     let g = await open("bedtime-soon", { still: true });
     await gesture(g);
-    await advance(g, 150);
+    await advance(g, 80);
+    expectEq(await heardCount(g), 0, "cues at 19:59:20, before bedtime");
+    await advance(g, 70);
     expectHeard(await cuesHeard(g), [["lights-out"]], "bedtime");
     g = await open("wake-soon", { still: true });
     await gesture(g);
-    await advance(g, 150);
+    await advance(g, 80);
+    expectEq(await heardCount(g), 0, "cues at 06:59:20, before the morning");
+    await advance(g, 70);
     expectHeard(await cuesHeard(g), [["wake"]], "morning");
     g = await open("dying", { still: true });
     await gesture(g);
@@ -395,6 +414,7 @@ const checks = {
   hide: async (open) => {
     const g = await open("stage-young", { still: true });
     await openDev(g);
+    expectEq(await waitState(g.page, "running"), "running", "the context before the lullaby");
     await cueButton(g.page, "lights-out").click({ timeout: 5000 });
     await g.page.waitForTimeout(150);
     await hideTab(g.page, true);
@@ -420,12 +440,15 @@ const checks = {
     expectEq(await localFlag(g.page), null, "the saved flag on a new device");
     // a cue in the air (the lullaby, from the dev list) and then the switch: Settings is one tap from the dev list
     for (let i = 0; i < 7; i++) await g.page.locator("button.version").click({ timeout: 5000 });
+    expectEq(await devPanel(g.page).getByText(DEV_HINT).count(), 0, "the dev list's sound-off hint while sound is on");
+    expectEq(await waitState(g.page, "running"), "running", "the context before the lullaby");
     await cueButton(g.page, "lights-out").click({ timeout: 5000 });
     const started = await g.page.evaluate(() => window.__sound.contexts[0].currentTime);
     await devPanel(g.page).getByRole("button", { name: "Close", exact: true }).click({ timeout: 5000 });
     await openSettings(g);
     await soundLabel(g.page).click({ timeout: 5000 });
     const mutedAt = await g.page.evaluate(() => window.__sound.contexts[0].currentTime);
+    if (mutedAt - started > 3.5) throw new Error(`the switch was clicked ${(mutedAt - started).toFixed(1)} s into the 4.5 s lullaby, too late to see it cut: the run is too slow for this check`);
     expectEq(await soundLabel(g.page).locator("input").isChecked(), false, "the Sound checkbox after unchecking it");
     expectEq(await localFlag(g.page), "off", "the saved flag after unchecking");
     const calls = await g.page.evaluate(() => window.__sound.gains[0]);
@@ -436,6 +459,10 @@ const checks = {
     const stops = await g.page.evaluate(() => window.__sound.notes.map((n) => n.stops));
     const cut = stops.filter((s) => s.length >= 2 && Math.abs(s[s.length - 1] - last[2][2]) < 1e-6);
     if (cut.length === 0) throw new Error(`no lullaby note was cut at the end of the mute fade (stops per note: ${JSON.stringify(stops)}; muted at ${mutedAt.toFixed(2)} s, the cue began at ${started.toFixed(2)} s)`);
+    for (let i = 0; i < 7; i++) await g.page.locator("button.version").click({ timeout: 5000 }); // the dev list says why it is silent while sound is off
+    expectEq(await devPanel(g.page).getByText(DEV_HINT).count(), 1, "the dev list's sound-off hint while sound is off");
+    await devPanel(g.page).getByRole("button", { name: "Close", exact: true }).click({ timeout: 5000 });
+    await openSettings(g);
     await settingsPanel(g.page).getByRole("button", { name: "Close", exact: true }).click({ timeout: 5000 });
     const n = await heardCount(g);
     await frames(g, 300);
@@ -457,6 +484,8 @@ const checks = {
     await soundLabel(g.page).click({ timeout: 5000 });
     expectEq(await soundLabel(g.page).locator("input").isChecked(), true, "the Sound checkbox after checking it again");
     expectEq(await localFlag(g.page), null, "the saved flag after checking it again");
+    const back = (await g.page.evaluate(() => window.__sound.gains[0])).slice(-1)[0];
+    expectEq(back.slice(0, 2), ["setValueAtTime", MASTER_GAIN], "the master volume's last call after unmuting");
     await settingsPanel(g.page).getByRole("button", { name: "Close", exact: true }).click({ timeout: 5000 });
     await frames(g, 300);
     await press(g, await creaturePoint(g));
@@ -531,11 +560,15 @@ const checks = {
       await devPanel(g.page).getByRole("button", { name: "Close", exact: true }).click({ timeout: 5000 });
       await openSettings(g);
       await soundLabel(g.page).click({ timeout: 5000 });
+      expectEq(await soundLabel(g.page).locator("input").isChecked(), false, `the Sound checkbox after unchecking it with AudioContext "${sound}"`);
+      expectEq(await localFlag(g.page), "off", `the saved flag after unchecking it with AudioContext "${sound}"`);
       await soundLabel(g.page).click({ timeout: 5000 });
+      expectEq(await soundLabel(g.page).locator("input").isChecked(), true, `the Sound checkbox after checking it again with AudioContext "${sound}"`);
+      expectEq(await localFlag(g.page), null, `the saved flag after checking it again with AudioContext "${sound}"`);
       expectEq(await g.page.evaluate(() => window.__sound.notes.length), 0, `notes scheduled with AudioContext "${sound}"`);
       expectEq(await g.page.locator("canvas.room").count(), 1, `the picture with AudioContext "${sound}"`);
     }
-    return "the game loads, taps, Settings and the dev list work with no AudioContext and with one that throws";
+    return "with no AudioContext and with one that throws: the game loads, a tap and a dev button raise no error, and the Settings switch and its saved flag follow the clicks";
   },
 };
 

@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { forms } from "../../src/data/forms";
 import { discover } from "../../src/game/book";
-import { tapEgg } from "../../src/game/actions";
+import { clean, feed, giveMedicine, tapEgg, toggleLights } from "../../src/game/actions";
 import { makeCreature, simulateTo } from "../../src/game/sim";
 import { newSave } from "../../src/game/state";
 import type { Creature, Save } from "../../src/game/state";
@@ -49,6 +49,13 @@ function living(mode: Mode, stage: Stage, t: number, set: (c: Creature, save: Sa
 // One need that is 0.05 above its calling line (tuning.calls) and falls under it in the first game minute: the rules, not this file, start the call.
 const NEED = 25.05;
 
+// What a care scenario is for, asked of the game's own actions on a copy of the save (after the two game minutes `prove` plays): the answer each action gives.
+const asked = <T,>(after: Save, act: (copy: Save, now: number) => T): T => act(JSON.parse(JSON.stringify(after)) as Save, after.lastSimulatedAt);
+const answers = (after: Save, wanted: Array<[string, string, string]>): string | null => {
+  const said = wanted.map(([what, got, want]) => (got === want ? null : `${what} gives "${got}", wanted "${want}"`)).filter((x) => x !== null);
+  return said.length === 0 ? null : said.join("; ");
+};
+
 type Scenario = { build: (mode: Mode) => Save; proof: (after: Save) => string | null; tap?: "tapped" | "hatched" };
 const calls = (kind: string) => (after: Save): string | null => (after.creature?.call === kind ? null : `call is ${after.creature?.call}, wanted ${kind}`);
 const none = (): string | null => null;
@@ -62,10 +69,18 @@ const scenarios: Record<string, Scenario> = {
   // Full (food is refused), not sick (medicine is refused), not tired (the lights are refused), and a creature with dirt to clean and a sickness to cure.
   "stage-full": {
     build: (m) => living(m, "young", DAY, (c) => Object.assign(c.stats, { hunger: 100, energy: 100 })),
-    proof: none,
+    proof: (after) =>
+      answers(after, [
+        ["food", asked(after, (s, now) => feed(s, "pellet", now)), "full"],
+        ["medicine", asked(after, (s, now) => giveMedicine(s, now)), "not-sick"],
+        ["the lights", asked(after, (s, now) => toggleLights(s, now)), "not-tired"],
+      ]),
   },
   // Tired enough to nap (energy under 90, tuning.napBelowEnergy): the lights button puts it down.
-  tired: { build: (m) => living(m, "young", DAY, (c) => { c.stats.energy = 50; }), proof: none },
+  tired: {
+    build: (m) => living(m, "young", DAY, (c) => { c.stats.energy = 50; }),
+    proof: (after) => answers(after, [["the lights", asked(after, (s, now) => toggleLights(s, now)), "napping"]]),
+  },
   "dirty-sick": {
     build: (m) => living(m, "young", DAY, (c) => {
       c.poop = 1;
@@ -73,9 +88,13 @@ const scenarios: Record<string, Scenario> = {
       c.sick = true;
       c.stats.wellness = 60;
     }),
-    proof: none,
+    proof: (after) =>
+      answers(after, [
+        ["cleaning", asked(after, (s, now) => clean(s, now)), "cleaned"],
+        ["medicine", asked(after, (s, now) => giveMedicine(s, now)), "cured"],
+      ]),
   },
-  // Each call starts in the first game minute.
+  // Each call starts within the two game minutes the proof plays (the browser check reads the first one: nothing at 30 s, the call by 70 s).
   "call-hungry": { build: (m) => living(m, "young", DAY, (c) => { c.stats.hunger = NEED; }), proof: calls("hungry") },
   "call-dirty": { build: (m) => living(m, "young", DAY, (c) => { c.stats.hygiene = NEED; }), proof: calls("dirty") },
   "call-sad": { build: (m) => living(m, "young", DAY, (c) => { c.stats.happiness = NEED; }), proof: calls("sad") },

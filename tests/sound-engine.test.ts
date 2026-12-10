@@ -276,8 +276,16 @@ describe("a browser that fails", () => {
     await Promise.resolve(); // the first resume has finished, so it cannot set the state after the lines below
     ctx.resumeWith = () => Promise.reject(new Error("blocked by autoplay"));
     ctx.state = "suspended";
-    expect(() => engine.unlock()).not.toThrow();
-    await new Promise((resolve) => setTimeout(resolve, 0)); // an unhandled rejection would fail the run
+    const unhandled: unknown[] = [];
+    const record = (reason: unknown): void => void unhandled.push(reason);
+    process.on("unhandledRejection", record);
+    try {
+      expect(() => engine.unlock()).not.toThrow();
+      await new Promise((resolve) => setTimeout(resolve, 0)); // Node reports an unhandled rejection once the microtasks are done
+    } finally {
+      process.off("unhandledRejection", record);
+    }
+    expect(unhandled).toEqual([]);
     expect(ctx.state).toBe("suspended");
     expect(engine.play("poke")).toBe(false);
     ctx.resumeWith = () => Promise.resolve();

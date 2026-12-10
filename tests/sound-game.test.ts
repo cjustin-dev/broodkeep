@@ -198,6 +198,8 @@ describe("a page that was away, and a racing dev clock, at the second", () => {
     expect(game.save.lastSimulatedAt - before).toBe(MINUTE); // one minute of game time: the game-time rule alone would have played it
     expect(game.save.creature!.call).toBe("hungry");
     expect(heard).toEqual([]);
+    game.act(() => undefined); // the player's next touch: the call is old news, and the away tick stored it
+    expect(heard).toEqual([]);
   });
 
   it("plays nothing at 10x and 100x, where a tick moves the clock by two minutes at most", () => {
