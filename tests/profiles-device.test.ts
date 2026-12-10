@@ -188,7 +188,7 @@ describe("the list of players, kept in step with the account", () => {
     return made;
   };
   beforeEach(() => {
-    api = { list: vi.fn(() => ok(LIST)), add: vi.fn(), rename: vi.fn() };
+    api = { list: vi.fn(() => ok(LIST)), add: vi.fn(), rename: vi.fn(), setPin: vi.fn() };
     written = [];
   });
 

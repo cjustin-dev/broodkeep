@@ -1,5 +1,5 @@
-// Settings: the one screen with words. Tapping the version number 7 times opens dev mode.
-// (Phase 5 will put a PIN in front of it, once profiles exist.)
+// Settings: the one screen with words. Tapping the version number 7 times asks the grown-up's PIN (when there is one) and opens dev mode.
+// A kid's Settings ask for any grown-up's PIN before they open (src/ui/App.tsx and src/sync/lock.ts decide).
 import { useEffect, useRef, useState } from "preact/hooks";
 import { soundEngine } from "../audio";
 import { hourLabel, isAdultMode } from "../game/hud";
@@ -8,6 +8,7 @@ import type { CloudSync } from "../sync/sync";
 import type { Roster } from "../sync/roster";
 import { AccountSection } from "./AccountSection";
 import type { Game } from "./game";
+import { LockSection } from "./LockSection";
 import { PlayersSection, useRoster } from "./PlayersSection";
 
 const hours = Array.from({ length: 24 }, (_, h) => h);
@@ -123,6 +124,8 @@ export function SettingsPanel({ game, cloud, update, roster, onClose, onDev }: P
         <AccountSection cloud={cloud} signOutFrom={roster.signedIn && !roster.openIsFirst ? (roster.list?.[0]?.name ?? "the first player") : null} />
 
         <PlayersSection roster={roster} />
+
+        <LockSection roster={roster} />
 
         {update && (
           <div class="notice" role="status">

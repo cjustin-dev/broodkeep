@@ -52,14 +52,26 @@ export interface ProfileRow {
   id: number;
   name: string;
   kind: ProfileKind;
+  pin_hash: string | null;
 }
 
-export const listProfiles = async (env: Env, accountId: number): Promise<ProfileRow[]> =>
-  (await env.DB.prepare("SELECT id, name, kind FROM profiles WHERE account_id = ? ORDER BY id").bind(accountId).all<ProfileRow>()).results;
+// What the browser is sent for a profile (src/sync/profiles.ts reads it): `pin_hash` becomes `pinHash`, and a profile with no PIN has no such
+// key at all. Every profile that leaves the server with a PIN on it goes through this one function, so a NULL is never sent as a null.
+export interface WireProfile {
+  id: number;
+  name: string;
+  kind: ProfileKind;
+  pinHash?: string;
+}
+
+export const wireProfile = ({ id, name, kind, pin_hash }: ProfileRow): WireProfile => (typeof pin_hash === "string" ? { id, name, kind, pinHash: pin_hash } : { id, name, kind });
+
+export const listProfiles = async (env: Env, accountId: number): Promise<WireProfile[]> =>
+  (await env.DB.prepare("SELECT id, name, kind, pin_hash FROM profiles WHERE account_id = ? ORDER BY id").bind(accountId).all<ProfileRow>()).results.map(wireProfile);
 
 // The profile with this id, only if it belongs to this account: one that is another account's answers the same as one that is missing.
 export async function findProfile(env: Env, accountId: number, id: number): Promise<ProfileRow> {
-  const row = await env.DB.prepare("SELECT id, name, kind FROM profiles WHERE id = ? AND account_id = ?").bind(id, accountId).first<ProfileRow>();
+  const row = await env.DB.prepare("SELECT id, name, kind, pin_hash FROM profiles WHERE id = ? AND account_id = ?").bind(id, accountId).first<ProfileRow>();
   if (!row) throw new HttpError(404, "That player was not found.");
   return row;
 }
@@ -76,7 +88,7 @@ const fillNameKeys = (env: Env, accountId: number): D1PreparedStatement =>
 
 // One statement does the counting and the inserting, so two devices adding at the same moment cannot both make the last place. A name
 // that is already taken answers 409, and so does a full account.
-export async function createProfile(env: Env, accountId: number, name: string, kind: ProfileKind, now: number): Promise<ProfileRow> {
+export async function createProfile(env: Env, accountId: number, name: string, kind: ProfileKind, now: number): Promise<WireProfile> {
   const key = nameKey(name);
   let results;
   try {
@@ -93,12 +105,12 @@ export async function createProfile(env: Env, accountId: number, name: string, k
   const changes = results[1]?.meta.changes;
   if (changes === undefined) throw new Error("the database did not say how many profiles were added"); // never read as "full"
   if (changes === 0) throw new HttpError(409, `An account can have up to ${MAX_PROFILES} players.`);
-  const row = await env.DB.prepare("SELECT id, name, kind FROM profiles WHERE account_id = ? AND name_key = ?").bind(accountId, key).first<ProfileRow>();
+  const row = await env.DB.prepare("SELECT id, name, kind FROM profiles WHERE account_id = ? AND name_key = ?").bind(accountId, key).first<WireProfile>(); // (a new profile has no PIN)
   if (!row) throw new Error("the new profile was not found");
   return row;
 }
 
-export async function renameProfile(env: Env, accountId: number, id: number, name: string): Promise<ProfileRow> {
+export async function renameProfile(env: Env, accountId: number, id: number, name: string): Promise<WireProfile> {
   let results;
   try {
     results = await env.DB.batch([
@@ -111,7 +123,16 @@ export async function renameProfile(env: Env, accountId: number, id: number, nam
   }
   const changes = results[1]?.meta.changes;
   if (changes === undefined) throw new Error("the database did not say how many profiles were renamed");
-  return findProfile(env, accountId, id); // (answers 404 when nothing was renamed: the profile is missing or another account's)
+  return wireProfile(await findProfile(env, accountId, id)); // (answers 404 when nothing was renamed: the profile is missing or another account's)
+}
+
+// Sets an adult's PIN hash, or clears it (null). The server never checks a PIN and looks at a hash only for its shape (the validator). A kid
+// answers 400 (the table's CHECK is the second line), another account's profile 404 with nothing written.
+export async function setProfilePin(env: Env, accountId: number, id: number, pinHash: string | null): Promise<WireProfile> {
+  if ((await findProfile(env, accountId, id)).kind !== "adult") throw new HttpError(400, "A kid profile cannot have a PIN.");
+  const result = await env.DB.prepare("UPDATE profiles SET pin_hash = ? WHERE id = ? AND account_id = ? AND kind = 'adult'").bind(pinHash, id, accountId).run();
+  if (result.meta.changes === undefined) throw new Error("the database did not say how many profiles got a PIN"); // never read as saved
+  return wireProfile(await findProfile(env, accountId, id));
 }
 
 // ---- sessions ----

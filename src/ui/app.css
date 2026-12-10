@@ -1139,6 +1139,144 @@ output {
   line-height: 1.2;
 }
 
+/* ---------- the PIN pad (ui/PinPad.tsx) ---------- */
+
+/* A layer over the picker, the game or Settings, with no words: a lock picture, the seconds of a wait as a number, four dots and the keys. Above the
+   panels (z-index 10). Portrait stacks them; a short, wide window puts the keys in a column of their own. */
+.pad {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  overflow: auto;
+  display: grid;
+  place-items: center;
+  background: #120c20;
+  animation: fade 0.2s ease-out both;
+}
+.pad:focus {
+  outline: none;
+}
+.pad-body {
+  position: relative;
+  width: min(100%, 360px);
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "top"
+    "keys"
+    "cancel";
+  justify-items: center;
+  gap: 16px;
+}
+.pad-top {
+  grid-area: top;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.pad-wait {
+  min-height: 1.9rem; /* kept even when there is no wait, so the keys do not jump */
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--accent);
+}
+.pad-dots {
+  display: flex;
+  gap: 14px;
+}
+.pad-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--ink-soft);
+}
+.pad-dot[data-filled="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.pad-dots[data-shaking="true"] {
+  animation: pad-shake 0.4s ease-out both;
+}
+.pad-dots[data-checking="true"] {
+  opacity: 0.6; /* (dimmer for a player who asked for no movement) */
+  animation: pad-pulse 0.9s ease-in-out infinite;
+}
+@keyframes pad-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-10px);
+  }
+  40% {
+    transform: translateX(10px);
+  }
+  60% {
+    transform: translateX(-6px);
+  }
+  80% {
+    transform: translateX(6px);
+  }
+}
+@keyframes pad-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+.pad-keys {
+  grid-area: keys;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.btn.pad-key {
+  min-height: 60px;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+.btn.pad-cancel {
+  grid-area: cancel;
+  min-height: 48px;
+  width: 96px;
+}
+/* Read by a screen reader, never drawn. */
+.pad-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .pad-body {
+    width: min(100%, 640px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+    grid-template-areas:
+      "top keys"
+      "cancel keys";
+    align-items: center;
+    column-gap: 24px;
+  }
+  .btn.pad-key {
+    min-height: 48px;
+    font-size: 1.3rem;
+  }
+}
+
+/* The page behind an open pad does not scroll, as behind a panel. */
+body:has(.pad) {
+  overflow: hidden;
+}
+
 /* ---------- Adult Mode: the header (ui/AdultHud.tsx) ---------- */
 
 /* Replaces the Kid header (.top). Rows: the strip, the bag, five stat cells (and the card of the one that is open), one line of news. */

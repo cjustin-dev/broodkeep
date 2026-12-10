@@ -1,7 +1,7 @@
 // Checks on everything that arrives, before the database is touched. Short, generic messages: never the input, never an inside detail.
 import { HttpError } from "./response";
 import { USERNAME_HELP, isValidKey, isValidUsername, normalizeUsername } from "../../src/sync/account-rules";
-import { NAME_HELP, isProfileId, isProfileIdText, isProfileKind, isValidName, normalizeName } from "../../src/sync/profiles";
+import { NAME_HELP, isPinHash, isProfileId, isProfileIdText, isProfileKind, isValidName, normalizeName } from "../../src/sync/profiles";
 import type { ProfileKind } from "../../src/sync/profiles";
 
 export const SMALL_BODY = 2_000; // register, login, logout: a few hundred bytes at most
@@ -123,10 +123,15 @@ export function parseProfileCreate(body: Record<string, unknown>): { name: strin
   return { name, kind: body.kind };
 }
 
-export function parseProfileRename(body: Record<string, unknown>): { id: number; name: string } {
-  onlyKeys(body, ["id", "name"]);
-  if (!isProfileId(body.id)) throw new HttpError(400, "That request was not understood.");
-  return { id: body.id, name: profileName(body.name) };
+// A change to a profile is exactly a new name or exactly a PIN (a hash in the format, or null to remove it): both together, neither, or any
+// other key is refused. The hash is never echoed back in an error.
+export type ProfileChange = { id: number; name: string } | { id: number; pinHash: string | null };
+export function parseProfileChange(body: Record<string, unknown>): ProfileChange {
+  onlyKeys(body, ["id", "name", "pinHash"]);
+  if (!isProfileId(body.id) || Object.keys(body).length !== 2) throw new HttpError(400, "That request was not understood.");
+  if ("name" in body) return { id: body.id, name: profileName(body.name) };
+  if (body.pinHash !== null && !isPinHash(body.pinHash)) throw new HttpError(400, "That request was not understood.");
+  return { id: body.id, pinHash: body.pinHash };
 }
 
 // ?profile=<id> on the save routes: left out (null) means the account's first profile, which is what a page from before profiles sends.

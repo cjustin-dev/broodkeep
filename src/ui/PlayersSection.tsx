@@ -1,5 +1,5 @@
 // The players of the signed in account: the "who is playing" chip under the header, and the Players part of Settings (see who is
-// there, rename, add). Anyone in Settings can use it in this slice; the grown-up lock comes with the PINs (docs/profiles-plan.md).
+// there, rename, add). A kid's Settings open only after a grown-up's PIN when any grown-up has one (docs/profiles-plan.md section 11).
 import { useEffect, useState } from "preact/hooks";
 import { NAME_MAX } from "../sync/profiles";
 import type { Profile, ProfileKind } from "../sync/profiles";
@@ -14,8 +14,7 @@ const kindText = (kind: ProfileKind): string => (kind === "adult" ? "Grown-up" :
 
 // The name of the profile that is open now.
 export function openName(roster: Roster): string {
-  const id = roster.openId ?? roster.firstId;
-  return roster.list?.find((profile) => profile.id === id)?.name ?? "";
+  return roster.openProfile?.name ?? "";
 }
 
 // Under the header, only when there is someone else to switch to. Tapping it saves the game and goes back to "who is playing?".

@@ -5,6 +5,8 @@ import { eggSprite } from "../art/sprites";
 import { getForm } from "../data/forms";
 import { startNewEgg } from "../game/actions";
 import { isAdultMode } from "../game/hud";
+import { gateFor } from "../sync/lock";
+import type { PadMode } from "../sync/lock";
 import type { Roster } from "../sync/roster";
 import type { CloudSync } from "../sync/sync";
 import { ActionBar } from "./ActionBar";
@@ -20,6 +22,7 @@ import { HaulCard } from "./HaulCard";
 import { BookPanel } from "./BookPanel";
 import { Icon, Pic } from "./Icon";
 import { Nav } from "./Nav";
+import { PinPad } from "./PinPad";
 import { WhoChip } from "./PlayersSection";
 import { SettingsPanel } from "./SettingsPanel";
 import { ShopPanel } from "./ShopPanel";
@@ -55,6 +58,15 @@ function DeathCard({ game }: { game: Game }) {
 export function App({ game, cloud, roster, onSwitch }: { game: Game; cloud: CloudSync; roster: Roster; onSwitch: () => void }) {
   useGame(game);
   const [panel, setPanel] = useState<"settings" | "dev" | "book" | "forecast" | "shop" | null>(null);
+
+  // Settings, and the developer panel from them, may ask for a PIN first; src/sync/lock.ts says which asks, for which profile.
+  const [pad, setPad] = useState<{ action: "settings" | "dev"; mode: PadMode; hashes: string[]; then: () => void } | null>(null);
+  const through = (action: "settings" | "dev", then: () => void): void => {
+    const gate = gateFor(action, roster.openId, roster.list);
+    if (gate.answer === "free") then();
+    else if (gate.answer === "ask") setPad({ action, mode: gate.mode, hashes: gate.hashes, then });
+  };
+  const openSettings = (): void => through("settings", () => setPanel("settings"));
 
   // The installed app keeps its own copy of the game's files (a service worker). A new version waits until the player taps "Update
   // now" in Settings: reloading by itself could cut in on play. The game is saved and sent to the account first.
@@ -116,7 +128,7 @@ export function App({ game, cloud, roster, onSwitch }: { game: Game; cloud: Clou
           roster={roster}
           onSwitch={onSwitch}
           onBook={() => setPanel("book")}
-          onSettings={() => setPanel("settings")}
+          onSettings={openSettings}
           onForecast={() => setPanel("forecast")}
         />
       ) : (
@@ -126,7 +138,7 @@ export function App({ game, cloud, roster, onSwitch }: { game: Game; cloud: Clou
             <button class="btn gear" aria-label="Creature Book" onClick={() => setPanel("book")}>
               <Icon name="book" px={28} />
             </button>
-            <button class="btn gear" aria-label="Settings" onClick={() => setPanel("settings")}>
+            <button class="btn gear" aria-label="Settings" onClick={openSettings}>
               <Icon name="settings" px={28} />
             </button>
           </header>
@@ -148,12 +160,26 @@ export function App({ game, cloud, roster, onSwitch }: { game: Game; cloud: Clou
       </div>
       <HaulCard game={game} />
       {panel === null && <GiftCard game={game} />}
-      {panel === "settings" && <SettingsPanel game={game} cloud={cloud} update={update} roster={roster} onClose={() => setPanel(null)} onDev={() => setPanel("dev")} />}
+      {panel === "settings" && <SettingsPanel game={game} cloud={cloud} update={update} roster={roster} onClose={() => setPanel(null)} onDev={() => through("dev", () => setPanel("dev"))} />}
       {panel === "dev" && <DevPanel game={game} onClose={() => setPanel(null)} />}
       {panel === "book" && <BookPanel game={game} onClose={() => setPanel(null)} />}
       {panel === "forecast" && <ForecastPanel game={game} onClose={() => setPanel(null)} />}
       {panel === "shop" && <ShopPanel game={game} onClose={() => setPanel(null)} />}
       {game.training && <TrainGame game={game} />}
+      {pad && (
+        <PinPad
+          mode={pad.mode}
+          hashes={pad.hashes}
+          cancelable
+          refresh={() => roster.refresh()}
+          regate={(list) => gateFor(pad.action, roster.openId, list)}
+          onFinish={() => {
+            setPad(null);
+            pad.then();
+          }}
+          onCancel={() => setPad(null)}
+        />
+      )}
     </main>
   );
 }

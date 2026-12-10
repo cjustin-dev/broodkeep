@@ -33,8 +33,9 @@ export default defineConfig({
     outDir: "dist",
     // The game is one bundle on purpose: the installed app keeps all of it offline, so splitting it would not make a visit lighter. Vite warns
     // above 500 kB by default, and the Retire slice (A1.4) passed that line, so the line became 600 kB. Timed combat (A4.3) passed that one too
-    // (600.60 kB; about half the bundle is creature art), so it is 650 kB now. Look at splitting before it nears that.
-    chunkSizeWarningLimit: 650,
+    // (600.60 kB; about half the bundle is creature art), so it is 650 kB now. The PIN lock (profiles slice 2) put the pad, the hashing and the Lock part
+    // in the same bundle (658.05 kB at its first build), so it is 670 kB. Look at splitting before it nears that.
+    chunkSizeWarningLimit: 670,
   },
   test: {
     include: ["tests/**/*.test.ts"],

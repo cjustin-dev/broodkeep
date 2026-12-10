@@ -97,11 +97,19 @@ export const sendSave = (put: SavePut, profile: number | null = null): Promise<R
 const isProfile = (data: unknown): data is Profile => parseProfile(data) !== null;
 const isProfileList = (data: unknown): data is { profiles: Profile[] } => isObject(data) && parseProfileList(data.profiles) !== null;
 
+// These hand back what the parser read, not the raw answer, so a `pinHash` in a bad shape means "no PIN" for that profile on every path a
+// profile takes, the same as when the stored list is read at the next start. (The guards above have already parsed these, so the readings
+// cannot be null.)
+const readProfile = (reply: Reply<Profile>): Reply<Profile> => (reply.ok ? { ok: true, value: parseProfile(reply.value)! } : reply);
+
 export async function fetchProfiles(): Promise<Reply<Profile[]>> {
   const reply = await ask("GET", "/api/profiles", isProfileList);
-  return reply.ok ? { ok: true, value: reply.value.profiles } : reply;
+  return reply.ok ? { ok: true, value: parseProfileList(reply.value.profiles)! } : reply;
 }
 
-export const addProfile = (name: string, kind: ProfileKind): Promise<Reply<Profile>> => ask("POST", "/api/profiles", isProfile, { name, kind });
+export const addProfile = async (name: string, kind: ProfileKind): Promise<Reply<Profile>> => readProfile(await ask("POST", "/api/profiles", isProfile, { name, kind }));
 
-export const renameProfile = (id: number, name: string): Promise<Reply<Profile>> => ask("PATCH", "/api/profiles", isProfile, { id, name });
+export const renameProfile = async (id: number, name: string): Promise<Reply<Profile>> => readProfile(await ask("PATCH", "/api/profiles", isProfile, { id, name }));
+
+// A PIN hash for an adult (src/sync/pin.ts), or null to remove the PIN.
+export const setPin = async (id: number, pinHash: string | null): Promise<Reply<Profile>> => readProfile(await ask("PATCH", "/api/profiles", isProfile, { id, pinHash }));
