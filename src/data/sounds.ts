@@ -202,7 +202,7 @@ export const cues: Record<CueId, CueDef> = {
   "bug-gold": { wave: "sine", peak: 0.28, ...tune(0.4, { at: 0, semi: 12, len: 0.07 }, { at: 0.06, semi: 16, len: 0.07 }, { at: 0.12, semi: 19, len: 0.14 }) },
   topple: { wave: "triangle", peak: 0.3, ...tune(0.8, { at: 0, semi: 4, len: 0.16 }, { at: 0.16, semi: 0, len: 0.16 }, { at: 0.32, semi: -8, len: 0.3, to: -12 }) },
   "band-bronze": { wave: "sine", peak: 0.25, ...tune(1.1, { at: 0.3, semi: 0, len: 0.15 }, { at: 0.45, semi: 4, len: 0.4 }) },
-  "band-silver": { wave: "sine", peak: 0.25, ...tune(1.2, { at: 0.3, semi: 0, len: 0.12 }, { at: 0.42, semi: 4, len: 0.12 }, { at: 0.54, semi: 7, len: 0.4 }) },
+  "band-silver": { wave: "sine", peak: 0.25, ...tune(1.2, { at: 0.3, semi: 0, len: 0.12 }, { at: 0.42, semi: 4, len: 0.12 }, { at: 0.54, semi: 9, len: 0.4 }) },
   "band-gold": {
     wave: "sine",
     peak: 0.25,
@@ -213,7 +213,7 @@ export const cues: Record<CueId, CueDef> = {
   "level-up": {
     wave: "sine",
     peak: 0.22,
-    ...tune(1, { at: 0.25, semi: 7, len: 0.1 }, { at: 0.33, semi: 9, len: 0.1 }, { at: 0.41, semi: 12, len: 0.1 }, { at: 0.49, semi: 16, len: 0.3 }),
+    ...tune(1, { at: 0.25, semi: 9, len: 0.1 }, { at: 0.33, semi: 12, len: 0.1 }, { at: 0.41, semi: 16, len: 0.1 }, { at: 0.49, semi: 19, len: 0.3 }),
   },
   offer: { wave: "sine", peak: 0.22, ...tune(0.6, { at: 0, semi: 9, len: 0.1 }, { at: 0.12, semi: 14, len: 0.2 }) },
   find: { wave: "sine", peak: 0.22, ...tune(0.5, { at: 0, semi: 19, len: 0.05 }, { at: 0.05, semi: 16, len: 0.05 }, { at: 0.1, semi: 21, len: 0.12 }) },

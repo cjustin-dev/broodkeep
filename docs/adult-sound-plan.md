@@ -210,7 +210,7 @@ Authority: the owner's "start the sound pass" and "go ahead with your picks" (20
 | `miss` | an empty tap in Bug Catch, a stray or a missed note in Rhythm Grove, a wobble in Stack | one very soft low blip (the quietest cue; it must not nag, kids tap fast) |
 | `bug`, `bug-gold` | a bug caught; a golden bug caught | a short rising pop; three quick rising notes |
 | `topple` | the stack falls | three falling notes |
-| `band-bronze`, `band-silver`, `band-gold` | a counted run's result (not a Bug Catch burst) | after a 0.3 s rest, two, three and four rising notes (the last held) |
+| `band-bronze`, `band-silver`, `band-gold` | a counted run's result (not a Bug Catch burst) | after a 0.3 s rest, two, three and four rising notes (the last held); silver ends on A5 (C E A), not G5, so it is not `wake`'s C E G (the browser check read one as the other); `level-up` is A C E G, not `clean`'s G A C E (the same find) |
 | `level-up` | a new Bond level at a sparkle burst (a pet, a tickle, a meal that answers a craving, an initiative answer, a rustle) | four soft rising notes after a 0.25 s rest |
 | `offer` | an initiative begins | two soft rising notes |
 | `find` | a tappable found something | three quick sparkle notes |

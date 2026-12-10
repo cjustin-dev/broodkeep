@@ -195,9 +195,9 @@ describe("the second slice's cues (the arena, the graded taps, the training game
     ["bug-gold", "sine", 0.28, 0.4, "0:12:0.07 0.06:16:0.07 0.12:19:0.14"],
     ["topple", "triangle", 0.3, 0.8, "0:4:0.16 0.16:0:0.16 0.32:-8:0.3>-12"],
     ["band-bronze", "sine", 0.25, 1.1, "0.3:0:0.15 0.45:4:0.4"],
-    ["band-silver", "sine", 0.25, 1.2, "0.3:0:0.12 0.42:4:0.12 0.54:7:0.4"],
+    ["band-silver", "sine", 0.25, 1.2, "0.3:0:0.12 0.42:4:0.12 0.54:9:0.4"],
     ["band-gold", "sine", 0.25, 1.7, "0.3:0:0.12 0.42:4:0.12 0.54:7:0.12 0.66:12:0.7"],
-    ["level-up", "sine", 0.22, 1, "0.25:7:0.1 0.33:9:0.1 0.41:12:0.1 0.49:16:0.3"],
+    ["level-up", "sine", 0.22, 1, "0.25:9:0.1 0.33:12:0.1 0.41:16:0.1 0.49:19:0.3"],
     ["offer", "sine", 0.22, 0.6, "0:9:0.1 0.12:14:0.2"],
     ["find", "sine", 0.22, 0.5, "0:19:0.05 0.05:16:0.05 0.1:21:0.12"],
     ["gift", "triangle", 0.25, 0.9, "0:0:0.15 0.15:7:0.15 0.3:12:0.35"],
@@ -259,6 +259,17 @@ describe("the second slice's cues (the arena, the graded taps, the training game
     expect(ends[0]!).toBeLessThan(ends[1]!);
     expect(ends[1]!).toBeLessThan(ends[2]!);
     for (const notes of bands) expect(notes[0]!.start).toBeCloseTo(0.3, 6);
+  });
+
+  it("gives no two cues the same wave and the same pitches (a listener, and the browser checker, tell cues apart by their notes: level-up first matched clean's four)", () => {
+    const shape = (id: CueId): string => `${cues[id].wave} ${cues[id].notes.map((n) => `${n.semi}${n.to === undefined ? "" : ">" + n.to}`).join(" ")}`;
+    const seen = new Map<string, CueId>();
+    for (const id of cueIds) {
+      const key = shape(id);
+      expect(seen.get(key), `${id} has the wave and pitches of ${seen.get(key)} (${key})`).toBeUndefined();
+      seen.set(key, id);
+    }
+    expect(seen.size).toBe(42);
   });
 
   it("rests 0.25 s before the first note of a new Bond level", () => {
