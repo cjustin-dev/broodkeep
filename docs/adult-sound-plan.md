@@ -1,8 +1,8 @@
-# Sound pass (plan v3, 2026-12-09, branch `adult-sound`, off `origin/main` cb4702c; v1 (commit 759894f) went to a cheap-model reviewer, 21 findings, section 11; v2 (commit ba5d43a) went to a second, 14 findings, section 12)
+# Sound pass (S1 plan v3, 2026-12-09, branch `adult-sound`, off `origin/main` cb4702c, MERGED as PR #64; S2 is section 16, written 2026-12-10; S1 v1 (commit 759894f) went to a cheap-model reviewer, 21 findings, section 11; v2 (commit ba5d43a) went to a second, 14 findings, section 12)
 
 The owner said "start the sound pass" on 2026-12-09 and then "go ahead with your picks" (both genuine messages). Every earlier slice left sound out and wrote down why: progress.md:1164 ("a sound pass ... needs a yes"), decisions.md:1172 and :1188 ("sound (its own slice, needs the owner's yes)"), decisions.md:1129 ("a tick on a hit comes with the sound phase"), and :1158 and :1205, which list sound among the things not built. The standing orders of 2026-11-25 ("one PR per slice") and 2026-11-28 ("a beautiful, engaging game") cover how it is built. The owner merges; I do not.
 
-Two slices, one PR each. **S1** is the engine, the mute switch, the dev-mode listening list and the sounds of the home: touches, meals, calls, sleep, hatch and evolve. **S2** is the arena, the three training games and the Adult Mode extras; it gets its own plan section when S1 has merged. This file plans S1 in full and S2 in outline.
+Two slices, one PR each. **S1** is the engine, the mute switch, the dev-mode listening list and the sounds of the home: touches, meals, calls, sleep, hatch and evolve. **S2** is the arena, the three training games and the Adult Mode extras; it gets its own plan section when S1 has merged. This file plans S1 in sections 1 to 15 and S2 in section 16 (the outline in section 2 is replaced by it).
 
 ## 1. What the sources say, and what is open
 
@@ -51,7 +51,7 @@ Two slices, one PR each. **S1** is the engine, the mute switch, the dev-mode lis
 | `wake` | no | it wakes while the page is open | three rising notes, soft |
 | `died` | no | the creature dies while the page is open (alive to dead) | a slow falling pair |
 
-### S2 (outline only; its own plan section later)
+### S2 (the outline of 2026-12-09, REPLACED by section 16; four of its items were wrong, listed in 16.1)
 
 Arena hit, crit, guard, parry, miss and the win and lose phrases; the timing pad's Perfect, Good and Early; the three training games' hit, miss and result phrases (Bronze, Silver, Gold); Adult Mode extras: the initiative offer, the four field tappables, a Bond level-up, the shop, a paid request, a gift, the Perfect star, a retire and a secret's reveal. The square wave belongs here, and so does an optional start offset on the sink if a cue ever needs to be timed.
 
@@ -163,3 +163,113 @@ Review 5 (cheap-model reviewer on commit 9ed7c8c: 7 findings (0 high, 3 medium, 
 ## 15. Results of the counted runs (2026-12-10; the entries with their output are in docs/progress.md, section Sound pass)
 
 Built and checked as planned. Gates: typecheck, 2,883 tests in 72 files and the build all exit 0; the bundle is 643.69 kB against main's 636.71 kB (S1's 6 kB budget missed by 0.98 kB; 6.31 kB under the 650 kB limit; decisions.md says what S2 must do). Counted runs: the browser check 44 checks, 0 failed (13 ids in both modes, `hide` and `render-metrics` in one, `settings-fit` 16 times); the unit mutation run 60 of 60 caught and its 2 equivalents survived; the screen mutation run 81 of 81 caught and its 5 equivalents survived every one of the 30 checks; the Kid compare 0 differences against `origin/main` in three runs (it does not visit Settings or Developer mode). Seven cheap-model reviews: plan 21 and 14 findings, code 11, scripts 16, 7, 13 and 2.
+
+## 16. S2: the arena, the three training games and the Adult Mode extras (plan v1, 2026-12-10, branch `adult-sound-2` in ~/broodkeep-a3, off `origin/main` 4f9e7a0, after PR #64 merged; the facts are grepped on 2026-12-10 at that commit)
+
+Authority: the owner's "start the sound pass" and "go ahead with your picks" (2026-12-09), whose pick 6 is "S2 as a second PR", and the standing orders of 2026-11-25 and 2026-11-28. The owner merges; I do not. S1's engine, planner, quiet rule and dev list are reused as they are (sections 2 to 8). Every S2 value below is "will", not "is": the sheet and the shake-out set the numbers, and the dev list is how the owner judges them.
+
+### 16.1 What the S1 outline (section 2, "S2") got wrong
+
+1. **An arena "miss" does not exist.** `grep -n "dodge\|miss" src/game/combat/battle.ts` finds nothing, the events are attack, special, guard and sulk (`BattleEvent`, `battle.ts:24-31`), and the picture draws a burst for every blow that is not parried (`drawStrikes` skips only a parry, `art/arena.ts:216`). The outline's "miss" is dropped.
+2. **"Early" has no sound.** Early and Late are words only (`timingWord`, `src/game/combat/timing.ts`): a tap outside the Good window is graded "normal" and the round plays with no bonus. Only Perfect and Good sound. A sound must not scold; the word is on the screen.
+3. **The Perfect star, a retire and a secret's reveal get no cue.** The star is a mark on a Book cell (`BookPanel.tsx:45`), a retire is a card and a line inside the Book, and a secret's reveal is the evolve scene, which already sounds (`evolve`, S1). None has a moment of its own on the screen. A request being paid does (a note over the room, `game.ts:800-803`), so it stays.
+4. **No start offset on the sink.** The outline kept one "if a cue ever needs to be timed". The design below times arena cues from the frame instead, so `cue(id, voice)` stays as S1 built it.
+5. Bronze, Silver and Gold are right: `Band` (`src/data/training.ts:8`), on `TrainResult.band`.
+
+### 16.2 Design (mine, each changeable)
+
+1. **Same rule as S1: a twin of the picture.** A cue plays where the screen reacts and changes no save, timer or button. S2 voices nothing: the voiced set stays poke, pet and tickle. No S2 cue is `free`; all are on the C major pentatonic.
+2. **Kid and Adult Mode.** The arena cues play in both modes at the same sites. The pad, the three training games and the extras exist only in Adult Mode (`battle.timed` is `save.settings.adultMode === true`, `actions.ts:340`; `startTraining` returns "adult-only", `game.ts:335`; initiatives, field tappables, the Shop and the request board are Adult Mode's), so nothing in Kid Mode changes except the arena's blows.
+3. **The arena sounds from the frame, not from the round.** `Game.round` (`game.ts:285`) plays the round into the battle, lays it out in time with `playback` (`art/arena.ts:37`: guards and sulks at 0 s, each blow `FX.strike` 0.5 s after the last, landing `FX.hitAt` 0.2 s into its strike) and sets `arena.startedAt` (:295-296). `Stage.tsx:262-264` then draws the arena every frame with `t: game.arenaTime()`. A new pure function `arenaCuesBetween(play, from, to)` in `src/audio/arena.ts` returns the cue ids whose moment is in the half-open interval (from, to]; the frame passes the last `t` it handled and this frame's `t`, and plays what comes back. One clock, so the sound and the picture agree to a frame; a page that is hidden draws no frames and makes no sound; nothing is queued, so nothing needs cancelling when the player runs away. A moment found more than `arenaStaleSec` after its time is skipped: 0.25 s, the life of a blow's burst and flash (`FX.recoil`, `art/arena.ts:24`; `drawStrikes` shows a burst while its age is under it, :218), copied into `data/sounds.ts` and pinned equal by a test (the same pattern as `sceneTimes`). A new round (another `arena.play` object) restarts `from` at -1, so a moment at 0 s is in the first frame's interval.
+4. **The moments of a round.** A guard and a sulk at the step's `start`; a special's launch at its `start` (the spark flies for `FX.hitAt`); a blow at `hitAt`; the end phrase `koPhraseSec` (0.25 s, copied from `FX.recoil`) after the knock-out blow's `hitAt`, so the blow's own cue is over (the faces change at that `hitAt`, `faceOf`, `art/arena.ts:152-158`). A blow: parried gives `parry` (nothing lands, no burst, `drawStrikes`); otherwise my creature's crit gives `crit`, my creature's blow `hit`, and any blow of the foe `ouch` (a foe's crit shows a bigger burst and sounds as `ouch`). The end phrase is `win` or `lose` from `battle.over`. Running away sounds nothing (nothing on the screen reacts).
+5. **The pad's grade sounds where its word is said.** `Game.round` says the word at `game.ts:292`: a word that starts "Perfect" plays `perfect`, one that starts "Good" plays `good`; "Early", "Late", a sulk's line and no word play nothing. A Perfect guard that parried a blow is the only Perfect guard with a word, so the cue follows it for free.
+6. **Training: a cue where the screen says what happened.** Bug Catch: `caught` (`TrainGame.tsx:135`) plays `bug` or `bug-gold` by the bug taken (read before `catchBug` removes it), and `onField` (:143) plays `miss` when `missTap` counted. Rhythm Grove and Stack & Balance already write a line for every judged tap or missed note in their `place()` (:245-251 and :396-400): one cue per new `said.n` by `said.judge`, in one table per game (rhythm: perfect, good, stray and miss; stack: perfect, good, wobble and topple). The `shown` refs start at the said count the page opens with (:231, :384), so a redraw never replays. The result: `Game.finishTraining` (`game.ts:375`), after the result is stored and only on the path that stores it (the guard against a second pay already returns before it), plays `band-bronze`, `band-silver` or `band-gold` when `result.counted`.
+7. **The extras, each beside the line that shows it.**
+   - `level-up`: in `levelBurst` (`Stage.tsx:368-372`, which the pet, the tickle, an initiative answer and a tappable all call) and in the matching burst in `ActionBar.tsx:59-62`. Its first note rests 0.25 s, so it does not bury the purr or the bite that caused it.
+   - `offer`: in `Game.stepInitiative` (`game.ts:449`) when a new initiative is made, only if the tick's real elapsed time was at most `awayMs`.
+   - `find`: in `Game.tapTappable` (`game.ts:650`) for a sparkle, a pickup and a rustle that found something (the three that call `reactTo(..., "sparkle")`); a rustle that found nothing (a heart) is silent. A bug on the ground plays `bug` (its burst of Bug Catch then starts).
+   - `gift`: `Game.passGift` when the result is "passed" (`game.ts:547`) and the gift branch of `answerInitiative` (:457).
+   - `coin`: the Shop's Buy when `buy` returns "bought" (`ShopPanel.tsx:124`), and `announceRequests` (`game.ts:800`) when a request was paid and the step is not quiet.
+   - `hop`, which S1 built, also plays at the job start (`HabitatBar.tsx:54`), the fight start (`ArenaBar.tsx:238`; S1's table promised both to S2) and the toss of an initiative's ball (`Stage.tsx` `answer`, the "play" branch).
+8. **Quiet rule.** S1's rule covers what the clock does. The two S2 cues that the clock starts follow it: `offer` plays only when the tick's elapsed real time is at most `awayMs` (5,000 ms), and the paid-request `coin` only when `this.quiet` is false (it is set around `simulateTo` in `tick()`, `game.ts:764-766`, and `announceRequests` runs inside `changed()`, :746). Everything else follows a tap or a frame the player is looking at.
+9. **Waves and peaks.** The fight cues use the square wave (S1 design 3) at a lower peak than the sine and triangle cues, because a square at the same peak sounds louder. All numbers are set by the sheet and pinned by tests.
+
+### 16.3 The 23 new cues (the table and the dev list then hold 42)
+
+| Cue | Fires at | Sound |
+|---|---|---|
+| `hit` | my creature's blow lands (no crit) | a short falling square blip |
+| `crit` | my creature's crit lands | two quick rising square notes, bright |
+| `ouch` | any blow of the foe lands | a low falling triangle thud |
+| `special` | a special's launch, either side | a square slide up an octave, 0.2 s |
+| `guard` | a guard begins, either side | a hollow triangle tock |
+| `parry` | a blow is parried | a bright two-note sine ting |
+| `sulk` | my creature ignores the command | a falling triangle "wah" |
+| `win`, `lose` | 0.25 s after the knock-out blow | five rising notes; three slow falling notes |
+| `perfect`, `good` | a graded tap (the pad, Rhythm Grove, Stack) | a two-note bright ding; one soft note |
+| `miss` | an empty tap in Bug Catch, a stray or a missed note in Rhythm Grove, a wobble in Stack | one very soft low blip (the quietest cue; it must not nag, kids tap fast) |
+| `bug`, `bug-gold` | a bug caught; a golden bug caught | a short rising pop; three quick rising notes |
+| `topple` | the stack falls | three falling notes |
+| `band-bronze`, `band-silver`, `band-gold` | a counted run's result | two, three and four rising notes (the last held) |
+| `level-up` | a new Bond level | four soft rising notes after a 0.25 s rest |
+| `offer` | an initiative begins | two soft rising notes |
+| `find` | a tappable found something | three quick sparkle notes |
+| `gift` | a gift was passed | three soft notes |
+| `coin` | a purchase; a request paid | two bright notes |
+
+### 16.4 What is true today (each fact grepped on 2026-12-10)
+
+- The arena: `Game.round` :285, `arenaTime` :157, `playing` :162; `playback` `art/arena.ts:37`; `FX` :24 (`calm` 0.4, `strike` 0.5, `hitAt` 0.2, `recoil` 0.25, `down` 0.5); `Stage.tsx:262-264`; `ResultCard` is on the screen from the start of the last round (`ArenaBar.tsx` returns it as soon as `battle.over`), so the end phrase is timed to the picture (the knock-out), not to the card.
+- Training: `finishTraining` `game.ts:375` is called from the frame loop of each game when `run.over` (`TrainGame.tsx:114`, :265, :414); `missTap` and `catchBug` `game/training.ts:175-190`; `tapRhythm` `game/rhythm.ts:142` (judges perfect, good, stray; a passed note is "miss" through `said`); `dropStack` `game/stack.ts:116` (judges perfect, good, wobble, topple); `TrainResult.counted`, `band` `game/training.ts:213-220`.
+- The bundle: the S1 data file minifies to 2,598 bytes (871 gzipped) for 19 cues, about 137 bytes a cue (`esbuild --minify` on `src/data/sounds.ts`, 2026-12-10, scratch). 23 cues at that rate is about 3.1 kB before the sites and the arena function; the limit leaves 6.31 kB (643.69 kB built, `chunkSizeWarningLimit` 650, `vite.config.ts:37`). That is an estimate; the build gives the figure.
+- The dev list reads `cueIds` (`DevPanel.tsx:199`), so the new cues appear in it without a change there.
+
+### 16.5 Edge cases (before the code; each gets a test; "(b)" a browser check; "M:" the mutant that must fail it)
+
+1. A moment in (from, to] sounds once; one exactly at `from` does not repeat and one exactly at `to` does (tests at from = 0.2 with a blow at hitAt 0.2, and to = 0.2). M: `arena-moment-at-from-repeats`, `arena-moment-at-to-missed`.
+2. The first frame of a round: `from` = -1, so the guards, sulks and launches at 0 s sound; a second round restarts `from` although the first ended at 1.5 s. M: `arena-first-frame-skips-zero`, `arena-from-not-reset`.
+3. Stale: a moment 0.249 s and 0.250 s old sounds, 0.251 s old does not (tests at those three). M: `arena-stale-off`, `arena-stale-too-tight`, `arena-stale-too-loose`.
+4. Blow mapping: my blow `hit`, my crit `crit`, the foe's blow `ouch`, the foe's crit `ouch`, parried `parry` (for either side), a special adds `special` at its start and the blow cue at its `hitAt`. M: `arena-crit-as-hit`, `arena-foe-blow-as-hit`, `arena-foe-crit-as-crit`, `arena-parried-as-hit`, `arena-special-launch-silent`, `arena-guard-silent`, `arena-sulk-silent`.
+5. The end phrase: `win` when `over` is "won", `lose` when "lost", 0.25 s after the knock-out blow's `hitAt` (at 0.249 s nothing, at 0.25 s the phrase), once. A fight that is not over has none; running away sounds nothing. M: `arena-end-swapped`, `arena-end-at-hit`, `arena-end-twice`, `arena-end-while-fighting`.
+6. A hidden page: no frames, so no cue; on return only moments at most 0.25 s old sound; the rest of the round still sounds when its time comes. (b) M: `arena-no-stale-after-hide` (the stale rule off, under a hide of one round).
+7. The pad's words: every grade, action and parried combination sounds as its word does (Perfect attack, Perfect special, Good guard, Perfect guard that parried: perfect; Perfect guard that did not parry, Early, Late, no tap, a sulk: nothing). Kid Mode has no pad and plays only blows. M: `pad-late-voiced`, `pad-unparried-perfect-guard-voiced`, `pad-good-as-perfect`, `pad-sulk-voiced`.
+8. Both modes play the arena's blows the same (the same cue ids in the same order for the same fight). (b) M: `arena-kid-silent`.
+9. Bug Catch: a catch plays `bug`, a golden catch `bug-gold`, an empty tap `miss`; a tap while paused or over and a second tap on a bug already taken play nothing. (b) M: `bug-gold-as-bug`, `bug-catch-silent`, `bug-field-miss-silent`, `bug-miss-when-paused`.
+10. Rhythm Grove: one cue per new said line, by the judge shown (`data-judge`): perfect, good, stray and miss; a redraw does not replay; a paused or finished run says nothing. (b: the check taps with and without a note near and compares each cue with the judge the page shows.) M: `rhythm-stray-silent`, `rhythm-miss-silent`, `rhythm-replays-on-draw`, `rhythm-perfect-as-good`.
+11. Stack & Balance: perfect, good, wobble (`miss`) and topple, by the judge shown; a drop before the next block is ready says nothing. (b) M: `stack-wobble-as-topple`, `stack-topple-silent`, `stack-good-as-perfect`.
+12. The result phrase: once per finished run, by its band, only for a counted run; the burst of a bug on the ground ends in the same phrase; a second `finishTraining` (the guard) plays nothing. M: `band-swapped`, `band-uncounted-voiced`, `band-twice`.
+13. `level-up` follows every new Bond level at its burst, in the pet, the tickle, a meal, an initiative answer and a tappable, 0.25 s after the cue that caused it; a pet that does not level up has none. (b for the pet and the meal.) M: `level-up-silent-on-feed`, `level-up-without-level`, `level-up-without-rest` (the rest removed: a unit test on the cue's first note).
+14. `offer`: a new initiative (all three kinds) plays it once; a tick whose elapsed time is 5,000 ms plays it, 5,001 ms does not; a dropped or blocked one plays nothing. M: `offer-gate-off`, `offer-gate-too-tight`, `offer-gate-too-loose`, `offer-on-drop`.
+15. `find`, bug on the ground, `gift` and `hop` (job, fight, toss): once per action, at the line that shows it; a rustle that found nothing is silent. M: `find-on-empty-rustle`, `gift-silent`, `tappable-bug-silent`, `hop-job-silent`, `hop-fight-silent`, `hop-toss-silent`.
+16. `coin`: a purchase that was refused (owned, poor) plays nothing; a request paid in a quiet step (away, dev speed) plays nothing; two paid in one step play one cue. M: `coin-on-refused-buy`, `coin-on-quiet-request`.
+17. Sound changes no state: the same save and the same actions give the same saved bytes with the sink on and off for an arena round, a training run, a passed gift, a purchase and a paid request (extends S1 edge 15). A sink that throws changes nothing. M: `site-throws-reaches-action`.
+18. The new cue data: each cue's notes, waves, peaks and lengths pinned as literals; every note on the scale and between 110 and 2,800 Hz; no S2 cue is voiced or `free`; the table holds 42 ids; `win` and `lose` differ, `perfect` and `good` differ, the three bands differ and grow; the copies `arenaStaleSec` and `koPhraseSec` equal `FX.recoil`. M: one per cue family: `crit-equals-hit`, `ouch-equals-hit`, `win-equals-lose`, `perfect-equals-good`, `band-bronze-equals-gold`, `level-up-no-rest`, `copy-recoil-drifts`.
+19. Measured offline: every new cue's peak at most 0.98 and at least 0.05 (the `miss` is the near-floor case and may need its peak raised), the first and last sample under 0.01, no step past that cue's bound, length within its `maxSeconds`. (b) M: `miss-too-quiet`, `win-too-long`.
+20. The dev list shows all 42 ids and nothing else; each button plays its cue. (b)
+21. Two cues of the same id inside 70 ms (two bugs caught at once) play once: accepted, the engine's S1 rule.
+22. Older checkers that read the cue count or the ids (`tools/verify`: `sound-browser.mjs`, `sound-expect.mjs`, `sound-sheet.mjs`, `mutate-sound-unit.py`'s `P_LIST` and `tests/sound-plan.test.ts:84-89`) are grepped for 19 and the id list, updated, and each older runner that reads them runs once on the new build before the counted runs.
+
+### 16.6 Files
+
+- New: `src/audio/arena.ts` (the pure function), `src/audio/sites.ts` (the judge tables: rhythm, stack, band, the pad's word, the blow rule), `tests/sound-arena.test.ts`, `tests/sound-sites.test.ts`, `tools/verify/gen-saves-sound-s2.ts` if the existing generator does not fit (a creature that wins the first rung, one in a fight it loses, a pad fight in Adult Mode, a training session for each game, a request one short of done, an initiative due).
+- Edited: `src/data/sounds.ts` (23 cues, `arenaStaleSec`, `koPhraseSec`), `src/ui/Stage.tsx` (the arena frame, `levelBurst`, the toss), `src/ui/ArenaBar.tsx` (fight start), `src/ui/HabitatBar.tsx` (job start), `src/ui/ActionBar.tsx` (the meal's burst), `src/ui/TrainGame.tsx` (three games), `src/ui/ShopPanel.tsx` (Buy), `src/ui/game.ts` (the pad's word, the result, the offer, the tappable, the gift, the paid request), `tests/sound-plan.test.ts`, `tests/sound-game.test.ts`, the S1 runners and expectations (`tools/verify/sound-*`, `mutate-sound-*.py`), `src/audio/README.md`, `docs/{progress,decisions,known-issues}.md`.
+- Not edited without approval: `CLAUDE.md` (7.8 and Phase 7: proposed in progress.md, not applied; it says sound is built once S1 has merged, and S2 only adds to it).
+
+### 16.7 Verification (the order the rules ask: this section reviewed first, then the code, then the sheet, then the scripts' review, then the counted runs)
+
+- Gates: typecheck, `npm test`, `npm run build`, warnings compared with `origin/main` 4f9e7a0 built the same way, and the bundle against the 650 kB limit (643.69 kB today). **If S2 does not fit under 650 kB, the owner decides between a lazy chunk for the S2 data and raising `chunkSizeWarningLimit`; I do not choose.**
+- Contact sheet: the 23 new cues through the built app's own engine, offline, looked at before any assertion (`sound-sheet.mjs` clicks every button of the dev list and fails when a click plays nothing, :26; its comment still says 19 cues and its layout of 4 columns, :138, is checked at 42 rows).
+- Browser check: the S1 checks stay and pass (44); new checks `arena` (Kid and Adult: a fight with a fixed save and the fixed clock, so the battle is the same each time; the expected cue list is derived by an independent small script from the same seed and kept as literals in `sound-expect.mjs`), `arena-pad` (taps at chosen offsets), `arena-hide`, `train-bug`, `train-rhythm`, `train-stack`, `train-result`, `extras` (level-up, offer, find, gift, coin, the three `hop`s), `quiet-s2` (the away gate for `offer` and the paid request), plus `dev-list` and `render-metrics` over 42 ids.
+- Mutation: unit and screen runners extended with the ids above; every id must fail its named test or check; `--list`, `--check-targets` and `--equivalents` after the last edit to any file a runner targets; one hand run of each new mutant before the counted run.
+- Kid compare against `origin/main`: 0 differences expected on its four pages (the arena is among them; S2 changes no markup).
+- Not checked, and written as such: how any cue sounds on a phone speaker, whether sound trails the picture by the device's output delay (there is no latency setting, known-issues), a real fight on a phone, iOS, browsers other than Chromium, a real hidden tab.
+
+### 16.8 Not built, on purpose
+
+A cue for Early or Late, the Perfect star, a retire, a secret's reveal, a request's undo, a request's first sight, the card that shows a result (its phrase is timed to the picture), a Bond level shown only as a line on a training result card, a foe's crit as its own sound, music, haptics, and a latency setting.
+
+### 16.9 For the owner (none blocks; each of my picks stands until it is changed after listening)
+
+1. My picks: Early and Late are silent; a foe's crit sounds as `ouch`; `miss` is a very soft whiff, not a "no"; the training bands get three phrases; no sound for the Perfect star, a retire or a reveal.
+2. The bundle: if the build says S2 is over the limit, the lazy-chunk or limit decision is yours.
+3. Listening: the dev list shows all 42 cues in one place.
