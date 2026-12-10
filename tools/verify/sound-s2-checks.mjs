@@ -431,7 +431,7 @@ export const s2Checks = {
     const f = await g.page.evaluate(bugsNow);
     const spot = [f.field.l + 6, f.field.t + 6];
     await click(g, spot[0], spot[1]);
-    expectEq(await cueCount(g), frozen, "cues for a press on a paused field");
+    expectEq(await cueCount(g), frozen, "cues for a press on the Paused card");
     expectEq(await g.page.evaluate(() => document.querySelector(".train-paused") === null), true, "the Paused card after that press (it should have gone on)");
     return `${normal} plain and ${golden} golden catches, a miss on the empty field, two presses on one bug in a frame (one cue) and a press on the Paused card (none): each as the screen's kind says`;
   },

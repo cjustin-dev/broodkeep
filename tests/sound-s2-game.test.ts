@@ -92,6 +92,7 @@ describe("the arena's timing pad says a word, and the word's cue plays with it",
     g.arena!.battle.sulkChance = 1;
     g.round("attack", "perfect", 0);
     expect(g.arena!.battle.events.some((e) => e.kind === "sulk")).toBe(true);
+    expect(g.note).toContain("Sulking"); // the pad's line is the sulk's
     expect(heard).toEqual([]);
   });
 

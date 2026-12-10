@@ -175,6 +175,6 @@ describe("the densest rounds through the real engine", () => {
     const { heard, peak } = await throughEngine(events, "won", "perfect");
     expect(heard.map((h) => h.id)).toEqual(["perfect", "guard", "guard", "special", "hit", "parry", "crit", "win"]);
     expect(heard.filter((h) => !h.played).map((h) => [h.id, h.at])).toEqual([["guard", expect.any(Number)]]); // the second guard, and nothing else
-    expect(peak).toBeLessThanOrEqual(12); // this round peaks at 5 notes (read 2026-12-10 by setting the bound to -1 and reading the failure; the output was not saved), so a cue must grow past the cap by itself to be dropped
+    expect(peak).toBeLessThanOrEqual(12); // this round peaks at 5 notes (read 2026-12-10 by setting the bound to -1 and reading the failure; the output was scratch-only), so a cue must grow past the cap by itself to be dropped
   });
 });
