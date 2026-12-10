@@ -111,7 +111,7 @@ describe("the warning line of the Lock part", () => {
 // ---- Wrong tries ----
 
 const NOW = 1_000_000;
-const MS = WAIT_MS;
+const MS = 60_000; // a literal: WAIT_MS imported here could not catch that constant changing (the first test of "wrong tries" pins it as well)
 
 function store(initial: unknown = null) {
   const fake = {
@@ -143,6 +143,7 @@ function harness(initial: unknown = null) {
 
 describe("wrong tries", () => {
   it("counts four wrong entries without a wait, and the fifth starts a flat 60 second wait with the count back at 0", async () => {
+    expect(WAIT_MS).toBe(60_000);
     const { tries, entry } = harness();
     for (let n = 1; n <= 4; n++) {
       expect(await entry("0000")).toEqual({ outcome: "wrong" });
@@ -490,7 +491,10 @@ describe("the pad: following the list", () => {
 
 describe("the pad: a new PIN", () => {
   it("asks for it twice and saves it when the two match", () => {
-    const run = play(pad("set", []), ...digits("4821"), ...digits("4821"));
+    const first = play(pad("set", []), ...digits("4821"));
+    expect(first.effects).toEqual([]); // the first entry saves nothing: it only waits for the second
+    expect(first.state).toMatchObject({ stage: "again", first: "4821", digits: "", phase: "idle" });
+    const run = play(first.state, ...digits("4821"));
     expect(run.effects).toEqual([{ do: "finish", result: "save", pin: "4821" }]);
     expect(run.state.phase).toBe("done");
   });

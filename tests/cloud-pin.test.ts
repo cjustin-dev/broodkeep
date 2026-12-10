@@ -150,6 +150,11 @@ describe("what a PIN request is refused for", () => {
     const broken = await patch(ann, { id: 1, pinHash: HASH }, failing);
     expect(broken.status).toBe(500);
     expect(JSON.stringify(broken.body)).not.toContain(HASH);
+    // a database that does not say one row changed is the other error this route throws: its text is logged too
+    const blind = { ...t.env, DB: { ...t.env.DB, prepare: (sql: string) => (/UPDATE profiles SET pin_hash/.test(sql) ? withMeta(t.env.DB.prepare(sql), {}) : t.env.DB.prepare(sql)) } };
+    const unsure = await patch(ann, { id: 1, pinHash: HASH }, blind);
+    expect(unsure.status).toBe(500);
+    expect(JSON.stringify(unsure.body)).not.toContain(HASH);
     expect(log.mock.calls.length).toBeGreaterThan(0); // (the failure was logged, so the check below reads something)
     for (const text of log.mock.calls.flat().map(String)) {
       expect(text).not.toContain(HASH);

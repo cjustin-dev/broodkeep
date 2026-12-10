@@ -544,6 +544,13 @@ check("settings-kid", async ({ browser, size }) => {
   expect((await settingsPanel(page).count()) === 0, "Settings opened before a PIN");
   await wrongEntry(page, "9999");
   expect((await padOn(page)) && (await settingsPanel(page).count()) === 0, "a wrong PIN let the kid into Settings");
+  // Cancel closes the pad and Settings stay shut; the next tap asks again
+  expectEq(await page.locator(".pad-cancel").count(), 1, "Cancel buttons on the Settings pad");
+  await page.locator(".pad-cancel").click();
+  await page.waitForTimeout(300);
+  expect(!(await padOn(page)) && (await settingsPanel(page).count()) === 0, "Cancel at the Settings pad left the pad up or opened Settings");
+  await openSettings(page);
+  await waitPad(page);
   await clickKeys(page, "2222"); // the second grown-up's PIN
   await settingsPanel(page).waitFor({ state: "visible", timeout: 8000 });
   expect(!(await padOn(page)), "the pad is still on screen after the right PIN");
@@ -552,7 +559,7 @@ check("settings-kid", async ({ browser, size }) => {
   await waitPad(page);
   await clickKeys(page, "1111"); // the first grown-up's
   await settingsPanel(page).waitFor({ state: "visible", timeout: 8000 });
-  return "a kid's Settings ask; either grown-up's PIN opens them, a wrong one does not";
+  return "a kid's Settings ask; either grown-up's PIN opens them, a wrong one does not; Cancel closes the pad and the next tap asks again";
 });
 
 check("settings-kid-free", async ({ browser, size }) => {
@@ -596,9 +603,16 @@ check("dev-adult", async ({ browser, size }) => {
   expect((await devPanel(page).count()) === 0, "the developer panel opened before the PIN");
   await wrongEntry(page, "2222"); // the other grown-up's PIN
   expect((await padOn(page)) && (await devPanel(page).count()) === 0, "another grown-up's PIN opened the developer panel");
+  // Cancel closes the pad, Settings stay open and the panel stays shut; seven more taps ask again
+  expectEq(await page.locator(".pad-cancel").count(), 1, "Cancel buttons on the developer pad");
+  await page.locator(".pad-cancel").click();
+  await page.waitForTimeout(300);
+  expect(!(await padOn(page)) && (await devPanel(page).count()) === 0 && (await settingsPanel(page).count()) === 1, "Cancel at the developer pad left the pad up, opened the panel or closed Settings");
+  await tapVersion(page, 7);
+  await waitPad(page);
   await clickKeys(page, "1111");
   await devPanel(page).waitFor({ state: "visible", timeout: 8000 });
-  return "the seventh tap asks this adult's own PIN; the other adult's is refused";
+  return "the seventh tap asks this adult's own PIN; the other adult's is refused; Cancel closes the pad and the next seven taps ask again";
 });
 
 // A kid's seventh tap does nothing, with no grown-up PIN in the account (so Settings are free); the same taps open the panel in an adult profile (paired).
