@@ -1,6 +1,7 @@
 // Entry point: find out who is signed in and which profile to play, load that profile's game (or start a new egg) and show the screen.
 // One page plays one profile: switching saves, sends, and reloads (docs/profiles-plan.md decision 8), so a page never holds two games.
 import { render } from "preact";
+import { installSound } from "./audio";
 import { newSave } from "./game/state";
 import * as api from "./sync/cloud";
 import { canRemember, readChoice, writeChoice } from "./sync/choice";
@@ -15,6 +16,7 @@ import { Picker } from "./ui/Picker";
 import "./ui/app.css";
 
 async function start(): Promise<void> {
+  installSound(); // sound is silent until the player first touches the page
   const root = document.getElementById("app");
   if (!root) return;
   const device = parseMeta(await loadCloudMeta()); // the device's account record (the first profile's): the one place that says who is signed in

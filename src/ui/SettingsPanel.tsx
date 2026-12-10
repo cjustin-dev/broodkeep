@@ -1,6 +1,7 @@
 // Settings: the one screen with words. Tapping the version number 7 times opens dev mode.
 // (Phase 5 will put a PIN in front of it, once profiles exist.)
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { soundEngine } from "../audio";
 import { hourLabel, isAdultMode } from "../game/hud";
 import { storage } from "../sync/local";
 import type { CloudSync } from "../sync/sync";
@@ -26,6 +27,8 @@ export function SettingsPanel({ game, cloud, update, roster, onClose, onDev }: P
   useRoster(roster);
   const closeRef = useRef<HTMLButtonElement>(null);
   const versionTaps = useRef(0);
+  const sound = soundEngine();
+  const [soundOn, setSoundOn] = useState(sound ? !sound.muted() : false);
   useEffect(() => closeRef.current?.focus(), []);
 
   const settings = game.save.settings;
@@ -97,6 +100,25 @@ export function SettingsPanel({ game, cloud, update, roster, onClose, onDev }: P
             is happening now. It is saved for this player only.
           </p>
         </fieldset>
+
+        {sound && (
+          <fieldset>
+            <legend>Sound</legend>
+            <label class="check">
+              <input
+                type="checkbox"
+                checked={soundOn}
+                onChange={(e) => {
+                  const on = e.currentTarget.checked;
+                  sound.setMuted(!on);
+                  setSoundOn(on);
+                }}
+              />
+              Sound effects
+            </label>
+            <p class="hint">Short bleeps for taps, meals, calls and bedtime. Nothing in the game needs sound. It is saved on this device only.</p>
+          </fieldset>
+        )}
 
         <AccountSection cloud={cloud} signOutFrom={roster.signedIn && !roster.openIsFirst ? (roster.list?.[0]?.name ?? "the first player") : null} />
 

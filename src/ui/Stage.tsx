@@ -23,6 +23,8 @@ import { drawOutline, drawPiece, drawWallOutline, lookOf } from "../art/room";
 import { bubbleBox, drawScene, moodOf, sizeOf } from "../art/scene";
 import { spotsOf } from "../art/spots";
 import type { World } from "../art/spots";
+import { cue } from "../audio/cue";
+import { voiceOf } from "../audio/listen";
 import { GestureTracker } from "./gesture";
 import type { Action } from "./gesture";
 import { Icon } from "./Icon";
@@ -267,6 +269,7 @@ export function Stage({ game }: { game: Game }) {
       if ((game.view.moment !== null) !== sceneNow.current) {
         sceneNow.current = game.view.moment !== null;
         setSceneState(sceneNow.current);
+        if (game.view.moment) cue(game.view.moment.kind); // a hatch or an evolve has just begun: its sound starts with it
       }
       if ((world === "home") !== inHomeNow.current) {
         setInHome(world === "home");
@@ -395,6 +398,7 @@ export function Stage({ game }: { game: Game }) {
     const result = game.act((s, now) => touch(s, "pet", now));
     if (result.asleep) return;
     triggerPose(game.view, "happy");
+    cue("pet", voiceOf(game.save));
     if (result.gained > 0) addHeart(game.view);
     if (result.gained > 0 && bondAtLeast(game.save, BIG_BURST_LEVEL)) addSparkles(game.view, 3); // (Bond level 5: a bigger burst; Adult Mode only, read from the save at each pet)
     levelBurst(result);
@@ -405,6 +409,7 @@ export function Stage({ game }: { game: Game }) {
     if (save.phase === "egg") {
       game.act((s, now) => tapEgg(s, now));
       triggerPose(game.view, "wobble"); // the egg wiggles (a last tap that hatches it starts the hatch scene)
+      cue("egg-tap");
       return;
     }
     if (save.phase !== "alive" || save.creature?.sleep) return;
@@ -416,9 +421,11 @@ export function Stage({ game }: { game: Game }) {
       const result = game.act((s, t) => touch(s, "tickle", t));
       triggerPose(game.view, "happy");
       addSparkles(game.view, 4);
+      cue("tickle", voiceOf(game.save));
       levelBurst(result);
     } else {
       triggerPose(game.view, "startle");
+      cue("poke", voiceOf(game.save));
     }
   };
 

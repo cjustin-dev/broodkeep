@@ -4,6 +4,7 @@
 // (aria-disabled) but still taps, and the tap asks the live state and says the reason over the room (game.whyNot). Kid Mode is as it was.
 import { useEffect, useState } from "preact/hooks";
 import { addHeart, addSparkles, startEating, triggerPose } from "../art/idle";
+import { cue } from "../audio/cue";
 import { placeIcon } from "../art/sprites";
 import { fieldIds, fields } from "../data/fields";
 import { foods } from "../data/foods";
@@ -37,7 +38,10 @@ export function ActionBar({ game }: { game: Game }) {
   if (!c) return null;
   const dishes = dishesOf(c, game.save.owned);
 
-  const shake = (): void => triggerPose(game.view, "refuse");
+  const shake = (): void => {
+    triggerPose(game.view, "refuse");
+    cue("refuse"); // the same little "no" wherever a refusal is shown
+  };
 
   // A dish is a shop food the player owns (game/dishes.ts): a meal of `id`, counted the dish's way. Both kinds of button come here.
   const onFood = (id: FoodId, dish?: DishId): void => {
@@ -48,8 +52,10 @@ export function ActionBar({ game }: { game: Game }) {
       if (why !== null) return;
     }
     const { result, levelUp } = game.feed(id, dish); // (a craving for this food is answered in the same step: Adult Mode, game/initiatives.ts)
-    if (result === "ate") startEating(game.view, id);
-    else if (result === "full") triggerPose(game.view, "refuse");
+    if (result === "ate") {
+      startEating(game.view, id);
+      cue("eat");
+    } else if (result === "full") shake();
     if (levelUp) {
       addSparkles(game.view, 8); // a new Bond level is the same burst as a pet's
       addHeart(game.view);
@@ -66,7 +72,8 @@ export function ActionBar({ game }: { game: Game }) {
     if (result === "went") {
       setTray(null);
       triggerPose(game.view, "hop");
-    } else if (result === "locked") triggerPose(game.view, "refuse");
+      cue("hop");
+    } else if (result === "locked") shake();
   };
 
   // The Adult Mode taps on Feed and Go (Kid Mode toggles the tray directly): an unavailable one says why and opens nothing.
@@ -90,6 +97,7 @@ export function ActionBar({ game }: { game: Game }) {
     if (game.act((s, now) => clean(s, now)) === "cleaned") {
       triggerPose(game.view, "happy");
       addSparkles(game.view, 4);
+      cue("clean");
     }
   };
 
@@ -103,7 +111,8 @@ export function ActionBar({ game }: { game: Game }) {
     if (result === "cured") {
       triggerPose(game.view, "happy");
       addSparkles(game.view, 4);
-    } else if (result === "not-sick") triggerPose(game.view, "refuse");
+      cue("cure");
+    } else if (result === "not-sick") shake();
   };
 
   const onLights = (): void => {
@@ -113,7 +122,7 @@ export function ActionBar({ game }: { game: Game }) {
       if (why !== null) return;
     }
     const result = game.act((s, now) => toggleLights(s, now));
-    if (result === "not-tired") triggerPose(game.view, "refuse");
+    if (result === "not-tired") shake(); // (falling asleep has its own sound, from the clock: audio/listen.ts)
   };
 
   return (
