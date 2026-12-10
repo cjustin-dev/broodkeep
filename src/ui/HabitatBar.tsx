@@ -3,6 +3,7 @@
 // what it costs, or why it is shut) and a second tap on the same spot, or Send, sends; the creature's away card replaces the spots.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { triggerPose } from "../art/idle";
+import { cue } from "../audio/cue";
 import type { IconName } from "../art/sprites";
 import { isLocked } from "../art/habitat";
 import { materialIds, materials, spotIds, spots } from "../data/habitat";
@@ -52,6 +53,7 @@ export function HabitatBar({ game }: { game: Game }) {
     if (result === "started") {
       setPicked(null);
       triggerPose(game.view, "hop");
+      cue("hop");
     } else {
       const icon = refusalIcon[result];
       if (icon) show(icon);

@@ -59,6 +59,7 @@ export function ActionBar({ game }: { game: Game }) {
     if (levelUp) {
       addSparkles(game.view, 8); // a new Bond level is the same burst as a pet's
       addHeart(game.view);
+      cue("level-up");
     }
   };
 

@@ -12,6 +12,10 @@ const HATCH_POP_SEC = 1.4;
 const EVOLVE_SWAP_SEC = 1.4;
 export const sceneTimes = { mealDrop: MEAL_DROP_SEC, mealBite: MEAL_BITE_SEC, hatchPop: HATCH_POP_SEC, evolveSwap: EVOLVE_SWAP_SEC } as const;
 
+// Copies of art/arena.ts FX.recoil, in seconds (the life of a blow's burst on the screen). A moment of the arena that the frame finds more than `staleSec` after its time is not sounded;
+// the end phrase of a fight starts `koPhraseSec` after the knock-out blow lands, once that blow's own cue is over. tests/sound-arena.test.ts fails if FX.recoil moves.
+export const arenaTimes = { staleSec: 0.25, koPhraseSec: 0.25 } as const;
+
 export type CueId =
   | "poke"
   | "pet"
@@ -31,7 +35,30 @@ export type CueId =
   | "call-sleepy"
   | "lights-out"
   | "wake"
-  | "died";
+  | "died"
+  | "hit"
+  | "crit"
+  | "ouch"
+  | "special"
+  | "guard"
+  | "parry"
+  | "sulk"
+  | "win"
+  | "lose"
+  | "perfect"
+  | "good"
+  | "miss"
+  | "bug"
+  | "bug-gold"
+  | "topple"
+  | "band-bronze"
+  | "band-silver"
+  | "band-gold"
+  | "level-up"
+  | "offer"
+  | "find"
+  | "gift"
+  | "coin";
 
 export type Wave = "sine" | "triangle" | "square";
 
@@ -149,6 +176,49 @@ export const cues: Record<CueId, CueDef> = {
   },
   wake: { wave: "sine", peak: 0.22, ...tune(1.2, { at: 0, semi: 0, len: 0.3 }, { at: 0.18, semi: 4, len: 0.3 }, { at: 0.36, semi: 7, len: 0.5 }) },
   died: { wave: "sine", peak: 0.2, ...tune(2, { at: 0, semi: 0, len: 0.8 }, { at: 0.5, semi: -5, len: 1.2 }) },
+
+  // The arena (docs/adult-sound-plan.md section 16). Square waves, a little quieter than the sines and triangles. A blow of my creature is `hit` (or `crit`), a blow of the foe is `ouch`.
+  hit: { wave: "square", peak: 0.2, ...tune(0.3, { at: 0, semi: 0, len: 0.08, to: -5 }) },
+  crit: { wave: "square", peak: 0.2, ...tune(0.4, { at: 0, semi: 7, len: 0.06 }, { at: 0.06, semi: 12, len: 0.12 }) },
+  ouch: { wave: "triangle", peak: 0.35, ...tune(0.4, { at: 0, semi: -8, len: 0.12, to: -12 }) },
+  special: { wave: "square", peak: 0.18, ...tune(0.4, { at: 0, semi: 0, len: 0.2, to: 12 }) },
+  guard: { wave: "triangle", peak: 0.3, ...tune(0.3, { at: 0, semi: -3, len: 0.1 }) },
+  parry: { wave: "sine", peak: 0.28, ...tune(0.5, { at: 0, semi: 16, len: 0.06 }, { at: 0.05, semi: 19, len: 0.2 }) },
+  sulk: { wave: "triangle", peak: 0.3, ...tune(0.6, { at: 0, semi: 2, len: 0.35, to: -8 }) },
+  win: {
+    wave: "sine",
+    peak: 0.25,
+    ...tune(1.2, { at: 0, semi: 0, len: 0.1 }, { at: 0.1, semi: 4, len: 0.1 }, { at: 0.2, semi: 7, len: 0.1 }, { at: 0.3, semi: 12, len: 0.1 }, { at: 0.4, semi: 16, len: 0.5 }),
+  },
+  lose: { wave: "sine", peak: 0.22, ...tune(1.6, { at: 0, semi: 7, len: 0.3 }, { at: 0.35, semi: 4, len: 0.3 }, { at: 0.7, semi: -5, len: 0.6 }) },
+
+  // A graded tap: Perfect and Good (the arena's pad, Rhythm Grove, Stack & Balance), and a whiff for a tap that found nothing: the quietest cue, because children tap fast.
+  perfect: { wave: "sine", peak: 0.28, ...tune(0.5, { at: 0, semi: 12, len: 0.08 }, { at: 0.07, semi: 19, len: 0.2 }) },
+  good: { wave: "sine", peak: 0.25, ...tune(0.4, { at: 0, semi: 16, len: 0.14 }) },
+  miss: { wave: "triangle", peak: 0.15, ...tune(0.3, { at: 0, semi: -5, len: 0.06 }) },
+
+  // The training games: a bug, a golden bug, a stack that falls, and one phrase for a run's result that grows with its band. The phrases start after a rest, so the run's last cue is not buried.
+  bug: { wave: "sine", peak: 0.28, ...tune(0.3, { at: 0, semi: 7, len: 0.07, to: 12 }) },
+  "bug-gold": { wave: "sine", peak: 0.28, ...tune(0.4, { at: 0, semi: 12, len: 0.07 }, { at: 0.06, semi: 16, len: 0.07 }, { at: 0.12, semi: 19, len: 0.14 }) },
+  topple: { wave: "triangle", peak: 0.3, ...tune(0.8, { at: 0, semi: 4, len: 0.16 }, { at: 0.16, semi: 0, len: 0.16 }, { at: 0.32, semi: -8, len: 0.3, to: -12 }) },
+  "band-bronze": { wave: "sine", peak: 0.25, ...tune(1.1, { at: 0.3, semi: 0, len: 0.15 }, { at: 0.45, semi: 4, len: 0.4 }) },
+  "band-silver": { wave: "sine", peak: 0.25, ...tune(1.2, { at: 0.3, semi: 0, len: 0.12 }, { at: 0.42, semi: 4, len: 0.12 }, { at: 0.54, semi: 7, len: 0.4 }) },
+  "band-gold": {
+    wave: "sine",
+    peak: 0.25,
+    ...tune(1.7, { at: 0.3, semi: 0, len: 0.12 }, { at: 0.42, semi: 4, len: 0.12 }, { at: 0.54, semi: 7, len: 0.12 }, { at: 0.66, semi: 12, len: 0.7 }),
+  },
+
+  // The Adult Mode extras: a new Bond level (after a rest, so the purr or the bite that caused it is heard first), an initiative's offer, something found in a field, a gift, a coin.
+  "level-up": {
+    wave: "sine",
+    peak: 0.22,
+    ...tune(1, { at: 0.25, semi: 7, len: 0.1 }, { at: 0.33, semi: 9, len: 0.1 }, { at: 0.41, semi: 12, len: 0.1 }, { at: 0.49, semi: 16, len: 0.3 }),
+  },
+  offer: { wave: "sine", peak: 0.22, ...tune(0.6, { at: 0, semi: 9, len: 0.1 }, { at: 0.12, semi: 14, len: 0.2 }) },
+  find: { wave: "sine", peak: 0.22, ...tune(0.5, { at: 0, semi: 19, len: 0.05 }, { at: 0.05, semi: 16, len: 0.05 }, { at: 0.1, semi: 21, len: 0.12 }) },
+  gift: { wave: "triangle", peak: 0.25, ...tune(0.9, { at: 0, semi: 0, len: 0.15 }, { at: 0.15, semi: 7, len: 0.15 }, { at: 0.3, semi: 12, len: 0.35 }) },
+  coin: { wave: "sine", peak: 0.25, ...tune(0.5, { at: 0, semi: 16, len: 0.06 }, { at: 0.07, semi: 21, len: 0.25 }) },
 };
 
 export const cueIds = Object.keys(cues) as CueId[];

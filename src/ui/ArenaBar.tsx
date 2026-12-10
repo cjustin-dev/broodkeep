@@ -6,6 +6,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { triggerPose } from "../art/idle";
+import { cue } from "../audio/cue";
 import type { IconName } from "../art/sprites";
 import { combatTuning } from "../data/combat";
 import { materials } from "../data/habitat";
@@ -236,6 +237,7 @@ export function ArenaBar({ game }: { game: Game }) {
     const status = game.fight();
     if (status === "started") {
       triggerPose(game.view, "hop");
+      cue("hop");
       setNote(null); // an old refusal does not belong to the fight that has just begun
     } else {
       const icon = refusalIcon[status];

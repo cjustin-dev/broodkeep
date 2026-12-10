@@ -2,6 +2,7 @@
 // a card for each item. A second tab, Requests, is the request board (ui/RequestsTab.tsx), beside the shop (the nav row has no room for a fifth button). The rules are in game/shop.ts; the list and the prices in data/shop.ts. The plan is docs/adult-a2-plan.md, section 9.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { faceSprite } from "../art/face";
+import { cue } from "../audio/cue";
 import { colourKey, legacyColour } from "../art/recolour";
 import { drawHomePreview, lookOf } from "../art/room";
 import { drawSprite, spriteCanvas } from "../art/pixel";
@@ -121,7 +122,9 @@ function ItemCard({ id, game, selected, onPick }: { id: ItemId; game: Game; sele
           class={refusal === null ? "btn card-btn primary" : "btn card-btn"}
           aria-label={`Buy ${item.name}`}
           aria-disabled={refusal !== null ? true : undefined}
-          onClick={() => refusal === null && game.act((s, now) => buy(s, id, now))}
+          onClick={() => {
+            if (refusal === null && game.act((s, now) => buy(s, id, now)) === "bought") cue("coin");
+          }}
         >
           Buy
         </button>
