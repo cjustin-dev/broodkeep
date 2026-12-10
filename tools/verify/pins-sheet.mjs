@@ -7,7 +7,7 @@
 //   lock-saved    the Lock part after a PIN was set (the status line)
 // Not taken: the shake after a wrong entry and the pulse while a PIN is checked (animations; a picture is taken with them settled).
 // Run: node pins-sheet.mjs --base http://127.0.0.1:4186 [--code family-code] [--out DIR] [--only id,id] [--sizes 360x640@2]   (run-pins.sh --sheet starts the server and the database)
-// Pictures: DIR/<W>x<H>@<ratio>-<scenario>.png. Exit: 0 every picture taken; 1 a scenario failed (named); 2 the script broke (bad flag, no Playwright).
+// Pictures: DIR/<W>x<H>@<ratio>-<scenario>.png. Exit: 0 every picture taken; 1 a scenario failed (named); 2 the script broke (bad flag, no Playwright, the output directory or Chromium could not be made or started).
 import { pbkdf2Sync, randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";

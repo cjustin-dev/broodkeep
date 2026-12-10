@@ -23,7 +23,7 @@
 - **Dev mode asks a PIN only when the grown-up has set one (profiles slice 2).** Settings, then tap the version line 7 times:
   in an adult profile with a PIN it asks that PIN (no other grown-up's), in an adult profile with no PIN it opens, in a kid
   profile it does nothing. A kid can still open a grown-up's player that has no PIN, and so its developer panel: the owner's
-  decision 5 (docs/profiles-plan.md section 3), and the Lock part of Settings says so in one line.
+  decision 4 (docs/profiles-plan.md section 3), and the Lock part of Settings says so in one line.
 - **Food and medicine are unlimited.** There is no inventory until the habitat and crafting phases.
 - **Bedtime uses the device clock** (`hourOf` uses local time). Travelling or changing timezone moves bedtime. Revisit
   with profiles in Phase 5.
@@ -773,7 +773,7 @@ Found while planning and reviewing A1.2, in the game as it is (none are new, non
 
 ## PIN lock (profiles slice 2, 2026-12-10)
 
-- **The lock has holes by design** (docs/profiles-plan.md section 3 decision 5 and 11.2 item 6e): a grown-up profile with no PIN opens for anyone, a kid
+- **The lock has holes by design** (docs/profiles-plan.md section 3 decisions 4 and 5 and 11.2 item 6e): a grown-up profile with no PIN opens for anyone, a kid
   there can set a first PIN and lock the grown-up out, nothing locks again while the game stays open, and the PIN is a screen lock (the server never
   checks it, and anyone holding a device's storage can try all 10,000 PINs offline). The owner's list in section 11.5 has each one.
 - **No focus trap, and the page behind the pad is not inert.** Focus goes back to the pad when a wait starts or ends (`PinPad.tsx:61`), but Tab can leave
@@ -788,8 +788,12 @@ Found while planning and reviewing A1.2, in the game as it is (none are new, non
 - **Escape on a pad that has a Cancel is not checked.** `pad-keys` presses Escape on the single player's pad (no Cancel), where a way past the lock would be
   at stake; a build whose Escape cancelled a start pad with a Cancel would pass, and gains nothing the Cancel key does not already give.
 - **A signed in device with no list is not a browser case.** The Lock part's guard has three overlapping tests (signed out, no list, no open profile), so no single
-  one can be mutated alone; the browser checks the signed out and the kid cases.
+  one can be mutated to a fault the browser can see (`lock-part-signed-out` mutates one alone and is argued equivalent); the browser checks the signed out and the kid cases.
 - **Two older tools do not compare `tsconfig.json`** (the JSX settings come from it): `BUILD_INPUTS` of `tools/verify/mutate-secret-ui.py` and `require_dist` in
   `tools/verify/lib.sh`. The PIN runner (`mutate-pins-ui.py`) does. Not fixed: those belong to merged slices.
+- **Two unexplained reads of `fit-pad` on 2026-12-10, open.** One full run of the browser script failed `fit-pad@740x360@2` and `fit-pad@844x390@2` with click timeouts
+  ("performing click action", 5,000 ms) while both passed alone; another read "the game behind the pad is 373 wide in a 360 window" once at 360x640@2. Neither came back
+  in later runs (a rerun of that window three times, and a full run of 28 of 28). The causes are **not established**. Closing each check's windows when it ends and waiting for
+  the width to settle were changes made for them, not proven fixes; a failing read now names the elements past the window. The game behind the Settings pad is read by `scrollWidth` against the window's width (a scan of element rects runs only to name what reaches past it); the Settings panel's rect is not compared with the page behind it (accepted, review 2B-18).
 - **The PIN write ran on wrangler's local D1 only.** The live database's `pin_hash` column and the `changes` count of the update are the owner's live check
   (`SELECT pin_hash FROM profiles;` in the D1 Console, plan 11.5).

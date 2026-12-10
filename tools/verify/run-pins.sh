@@ -33,5 +33,6 @@ if [ "$1" = "--sheet" ]; then
 fi
 node pins-browser.mjs --base "http://127.0.0.1:$PORT" --code "$CODE" "$@" > "$VERIFY_OUT/pins-browser.out" 2>&1
 rc=$?
-grep -E '^(FAIL|SUMMARY)|^script error' "$VERIFY_OUT/pins-browser.out" || tail -n 5 "$VERIFY_OUT/pins-browser.out" # (every failed check and the summary; a crash has neither, so its last lines; the whole output is in the file)
+grep -E '^(FAIL|SUMMARY)|^script error' "$VERIFY_OUT/pins-browser.out"
+grep -q '^SUMMARY' "$VERIFY_OUT/pins-browser.out" || tail -n 5 "$VERIFY_OUT/pins-browser.out" # (every failed check and the summary; a run with no summary crashed, so its last lines too; the whole output is in the file)
 exit $rc

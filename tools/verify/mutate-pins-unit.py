@@ -17,7 +17,7 @@
 #
 # Exit: 0 every mutant CAUGHT; 1 some mutant not CAUGHT (or an occurrence count is not 1); 2 baseline failed, the copy differs at the end, an unknown or empty --only id, or --equivalents with an empty EQUIVALENT list.
 # With --equivalents the codes are reversed for the mutants: 0 when every one of them SURVIVED (changed nothing), 1 when one is caught or fails any test; 2 as above.
-# The machinery below the lists is the one of mutate-secret-unit.py (A5), unchanged but for the names.
+# The machinery below the lists is the one of mutate-secret-unit.py (A5), unchanged but for the names and the EQUIVALENT guard in main().
 import argparse
 import json
 import os

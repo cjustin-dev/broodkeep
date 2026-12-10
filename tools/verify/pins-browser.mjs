@@ -2,7 +2,7 @@
 // the wait after five wrong entries, the Lock part of Settings, what follows the account's list, and the layout of the pad. Real clicks and keys throughout.
 //
 // Run: node pins-browser.mjs --base http://127.0.0.1:4186 --code family-code [--only id1,id2] [--sizes 320x568@1,360x640@2]   (run-pins.sh starts the server and the database)
-// Exit: 0 when no check failed and at least one ran; 1 when any FAIL; 2 when the script broke (a requested --only id ran zero times, an unknown id, a bad flag, no Playwright).
+// Exit: 0 when no check failed and at least one ran; 1 when any FAIL; 2 when the script broke (a requested --only id ran zero times, an unknown id, a bad flag, no Playwright, Chromium did not start, the browser failed to close).
 // A check that throws or times out prints a FAIL line, never a crash. Each check names the windows it runs in (META).
 // The accounts are made through the real sign up route of the server the run script started (a fresh local database each run), and the device's record is written into
 // IndexedDB the way a signed in device holds it. Expected values are literals or come from Node's own PBKDF2 (hashOf below), never from the game's code.
@@ -101,12 +101,14 @@ const sizeFilter =
 
 // ---------- small helpers ----------
 
-// The uncaught errors of every page a check opened (one list per window); the runner fails the check that raised one.
+// The uncaught errors of every page a check opened (one list per window); the runner fails the check that raised one. (A check that timed out keeps running: a window it
+// opens after that, and the errors of it, are blamed on the check that runs next. A misplaced FAIL in a run that already failed, never a pass.)
 const PAGE_ERRORS = [];
 // The windows a check opened; the runner closes them when the check ends, so a long run is not slowed by the canvases of the ones before.
 const OPEN_CONTEXTS = [];
 
-// How long a read of "nothing opened" waits. pad-pick prints how long an opening takes (the game on screen and its first save request, from the last key); this is several times that.
+// How long a read of "nothing opened" waits. pad-pick prints how long an opening takes (the game on screen and its first save request, from the last key: 73, 75 and 44 ms in the
+// three shake-out runs, whose outputs are not kept in the repo); 2,000 ms is a judgment, far above that, not a measured bound.
 const QUIET_MS = 2000;
 
 const oneLine = (text) => String(text).replace(/\s+/g, " ").slice(0, 600);
@@ -334,7 +336,7 @@ check("pad-reload", async ({ browser, size }) => {
   await waitPad(page);
   await clickKeys(page, "1234");
   await waitGame(page);
-  for (let waited = 0; seen.saves === 0 && waited < 50; waited++) await page.waitForTimeout(100); // (the game's first save is in, so none is on its way when the count restarts)
+  for (let waited = 0; seen.saves === 0 && waited < 50; waited++) await page.waitForTimeout(100); // (the first save is in; a later one in flight would still be counted after the reset and the count below would fail: a false FAIL, never a false pass)
   expect(seen.saves > 0, "the game opened but no /api/save request followed");
   seen.saves = 0;
   await page.reload();
@@ -813,7 +815,7 @@ check("lock-flows", async ({ browser, size }) => {
   await clickKeys(page, "5555");
   await clickKeys(page, "5555");
   for (let waited = 0; patches.length < 2 && waited < 80; waited++) await page.waitForTimeout(100); // (the second request, once the hash is made)
-  await page.waitForTimeout(500); // (and no third one)
+  await page.waitForTimeout(500); // (a third request would come from the same finished entry; 500 ms is a judgment, not a measured bound)
   expectEq(patches.length, 2, "requests sent after the change");
   expect(hashMatches(patches[1].pinHash, "5555"), "the changed hash is not made from 5555");
   // Removing asks for the current PIN first, and sends null.
@@ -1177,12 +1179,14 @@ check("fit-pad", async ({ browser, size }) => {
     await enterAs(dev, "Mia");
     // (read until two reads 150 ms apart agree: a page still laying out right after it opened may be wider for a moment; one that stays wider fails)
     let before = -1;
-    for (let reads = 0; reads < 20; reads++) {
+    let settled = false;
+    for (let reads = 0; reads < 20 && !settled; reads++) {
       const now = await page.evaluate(() => document.documentElement.scrollWidth);
-      if (now === before) break;
+      settled = now === before;
       before = now;
-      await page.waitForTimeout(150);
+      if (!settled) await page.waitForTimeout(150);
     }
+    expect(settled, `the width of the game behind the pad was still changing after 20 reads (last read ${before})`);
     if (before > W) {
       const wide = await page.evaluate((limit) => [...document.querySelectorAll("body *")].filter((el) => el.getBoundingClientRect().right > limit + 0.5).slice(0, 3).map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 40)}`), W);
       throw new Error(`the game behind the pad is ${before} wide in a ${W} window, after the width stopped changing; reaching past it: ${wide.join(", ") || "nothing found"}`);
@@ -1201,7 +1205,7 @@ check("fit-pad", async ({ browser, size }) => {
     await waitPad(page);
     await pad(page, "developer pad", { cancel: true, waiting: false });
   }
-  // 5. the Lock part of a grown-up with no PIN, the Set pad over Settings, and the part again once the PIN is saved
+  // 5. the Lock part of a grown-up with no PIN, the Set pad over Settings, the part again once the PIN is saved, and then the Change and Remove pads over it
   {
     const dev = await signedInDevice(browser, size, [{ name: "Dad", kind: "adult" }, MIA], options);
     const { page } = dev;
@@ -1255,7 +1259,8 @@ try {
       try {
         PAGE_ERRORS.length = 0;
         const note = await withTimeout(CHECKS[id]({ browser, size }), CHECK_TIMEOUT_MS);
-        const raised = PAGE_ERRORS.flat();
+        await new Promise((resolve) => setTimeout(resolve, 300)); // (an error the page raises a moment after the check's last step; 300 ms is a judgment, a later one is not seen)
+        const raised = PAGE_ERRORS.flat().map((message) => String(message).split("\n")[0]);
         if (raised.length > 0) throw new Error(`the page raised an uncaught error: ${raised.slice(0, 2).join(" | ")}`);
         passed += 1;
         console.log(`PASS ${label}: ${oneLine(note ?? "")}`);
@@ -1267,10 +1272,19 @@ try {
       }
     }
   }
+} catch (error) {
+  console.error(`script error: ${oneLine(error?.message ?? error)}`);
+  process.exitCode = 2;
 } finally {
-  await browser.close();
+  try {
+    await browser.close();
+  } catch (error) {
+    console.error(`script error: the browser did not close: ${oneLine(error?.message ?? error)}`);
+    process.exitCode = 2;
+  }
 }
 console.log(`SUMMARY passed=${passed} failed=${failed}`);
+if (process.exitCode === 2) process.exit(2);
 if (ONLY !== null && ranZero.length > 0) {
   console.error(`script error: ran zero times: ${ranZero.join(", ")}`);
   process.exit(2);
