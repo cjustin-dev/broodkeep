@@ -16,6 +16,7 @@ import { hungerGrace } from "./perks";
 import { perfectLine } from "./perfect";
 import type { PerfectLine } from "./perfect";
 import type { Owned } from "./perks";
+import { formName } from "./retire";
 import type { CallKind, Creature } from "./state";
 import { HOUR, MINUTE, localDay } from "./time";
 import type { FieldId, FoodId } from "./types";
@@ -242,7 +243,7 @@ function firstChange(c: Creature, cap: number, add: (n: number) => Added, done: 
   return null;
 }
 
-const name = (id: string | null): string => (id ? getForm(id).name : "nothing");
+const name = (id: string | null, soft: boolean): string => (id ? formName(id, soft) : "nothing"); // (a Soft Mode player reads a nickname where a form has one)
 
 // ---- the bounds behind "Locked" ----
 
@@ -405,8 +406,8 @@ const levelText = (names: string[], cells: number, unit: string): string =>
   cells === 0 ? `No ${unit} yet.` : `${names.join(" and ")} ${names.length === 1 ? "is" : "are"} level at ${plural(cells, "cell")}.`;
 
 // What decides the stage, from the tuning numbers.
-function ruleOf(c: Creature): string[] {
-  const special = name(specialId);
+function ruleOf(c: Creature, soft: boolean): string[] {
+  const special = name(specialId, soft);
   const neglect = `With no care for ${g.neglectHours} awake hours it becomes ${special} instead (a meal, clean-up, medicine, pet or tickle counts as care).`;
   switch (stageOf(c)) {
     case "baby":
@@ -433,13 +434,13 @@ function ruleOf(c: Creature): string[] {
     case "adult":
       return ["Growth is complete."];
     default:
-      return [`${name(c.formId)} is a special form. It grows no further.`];
+      return [`${name(c.formId, soft)} is a special form. It grows no further.`];
   }
 }
 
 // `simulatedMs` is how far the creature has been simulated (the save's `lastSimulatedAt`; the game catches up about once a second, so it can
 // lag `nowMs`). The bounds count from there, because the minutes in between have not happened to the creature yet.
-export function forecast(c: Creature, nowMs: number, simulatedMs = nowMs, owned: Owned = []): Forecast {
+export function forecast(c: Creature, nowMs: number, simulatedMs = nowMs, owned: Owned = [], soft = false): Forecast {
   const stage = stageOf(c);
   const leader = leadingForm(c);
   const timer = timerOf(c, nowMs);
@@ -456,7 +457,7 @@ export function forecast(c: Creature, nowMs: number, simulatedMs = nowMs, owned:
     tie: null,
     careClock: null,
     confidence: null,
-    rule: ruleOf(c),
+    rule: ruleOf(c, soft),
     log: logOf(c, nowMs),
     perfect: perfectLine(c),
   };
@@ -483,13 +484,13 @@ export function forecast(c: Creature, nowMs: number, simulatedMs = nowMs, owned:
     base.careClock = {
       minutes: awake,
       limitMinutes: limit,
-      text: `${formatHm(awake)} of ${formatHm(limit)} awake hours with no care (time away on a job does not count). At ${formatHm(limit)} it becomes ${name(specialId)} instead.`,
+      text: `${formatHm(awake)} of ${formatHm(limit)} awake hours with no care (time away on a job does not count). At ${formatHm(limit)} it becomes ${name(specialId, soft)} instead.`,
     };
   }
   if (growsNow) return base;
 
-  if (stage === "baby" || stage === "kid") base.rivals = tieAndRivals(c, base, left, owned);
-  else base.rivals = tierRivals(c, base, left);
+  if (stage === "baby" || stage === "kid") base.rivals = tieAndRivals(c, base, left, owned, soft);
+  else base.rivals = tierRivals(c, base, left, soft);
   if (stage === "baby" || stage === "kid") {
     const most = Math.max(...base.rows.map((r) => r.value));
     const top = base.rows.filter((r) => r.value === most);
@@ -497,14 +498,14 @@ export function forecast(c: Creature, nowMs: number, simulatedMs = nowMs, owned:
       base.tie = `${levelText(top.map((r) => r.label), most, "field cell")} A tie goes to the field of its egg pattern: ${fields[fieldOfForm(leader) ?? openFieldIds[0]!].name}.`;
     }
     if (stage === "kid" && top.length > 1) {
-      base.tie = `${levelText(top.map((r) => r.label), most, "field food")} A tie gives the fourth young: ${name(leader)}.`;
+      base.tie = `${levelText(top.map((r) => r.label), most, "field food")} A tie gives the fourth young: ${name(leader, soft)}.`;
     }
   }
   return base;
 }
 
 // Baby and kid: for each row that is not leading, how much it takes to change the leader.
-function tieAndRivals(c: Creature, f: Forecast, left: number, owned: Owned): Rival[] {
+function tieAndRivals(c: Creature, f: Forecast, left: number, owned: Owned, soft: boolean): Rival[] {
   const lead = f.leader;
   const baby = f.stage === "baby";
   const meals = baby ? 0 : mostMeals(c, left);
@@ -524,12 +525,12 @@ function tieAndRivals(c: Creature, f: Forecast, left: number, owned: Owned): Riv
       if (hit === null) text = `${r.label}: nothing it can add changes the leader.`;
       else if (!enough) text = `${r.label}: it takes ${plural(hit.n, unit)}, more than the time left allows.`;
       else {
-        text = `${r.label}: ${plural(hit.n, unit)} more would make ${name(hit.leader)} the leader`;
+        text = `${r.label}: ${plural(hit.n, unit)} more would make ${name(hit.leader, soft)} the leader`;
         const tied = !baby && hit.leader !== own;
         if (tied) {
           // A tie gives the fourth young; the food leads on its own a little later.
           const take = firstChange(c, cap, (n) => { const add: Added = {}; addInput(add, r.input, n); return add; }, (l) => l === own);
-          if (take) text += take.n <= room ? `, and ${take.n} more would give ${name(own)}` : `, and ${name(own)} would take ${take.n} more, more than the time left allows`;
+          if (take) text += take.n <= room ? `, and ${take.n} more would give ${name(own, soft)}` : `, and ${name(own, soft)} would take ${take.n} more, more than the time left allows`;
         }
         text += ".";
       }
@@ -538,7 +539,7 @@ function tieAndRivals(c: Creature, f: Forecast, left: number, owned: Owned): Riv
 }
 
 // Young: the tier above and the tier below.
-function tierRivals(c: Creature, f: Forecast, left: number): Rival[] {
+function tierRivals(c: Creature, f: Forecast, left: number, soft: boolean): Rival[] {
   const field = fieldOfForm(c.formId);
   const tier = f.tier;
   if (!field || !tier) return [];
@@ -555,8 +556,8 @@ function tierRivals(c: Creature, f: Forecast, left: number): Rival[] {
     const needHappy = g.careCellsMax - k.happyCells;
     const inTime = needHunger <= mostMeals(c, left) && needHappy <= mostHappyCells(left);
     const text = !reachable
-      ? `${label} (${name(better)}): out of reach in this stage, it has made ${plural(k.careMistakes, "mistake")}.`
-      : `${label} (${name(better)}): ${plural(needHunger, "more hunger cell")} and ${plural(needHappy, "more happy cell")}, with no mistakes${inTime ? "" : ". That is more than the time left allows"}.`;
+      ? `${label} (${name(better, soft)}): out of reach in this stage, it has made ${plural(k.careMistakes, "mistake")}.`
+      : `${label} (${name(better, soft)}): ${plural(needHunger, "more hunger cell")} and ${plural(needHappy, "more happy cell")}, with no mistakes${inTime ? "" : ". That is more than the time left allows"}.`;
     out.push({ label, becomes: better, amount: reachable ? needHunger + needHappy : null, unit: "cells", enough: reachable && inTime, text });
   }
   if (tier < 4) {
@@ -564,8 +565,8 @@ function tierRivals(c: Creature, f: Forecast, left: number): Rival[] {
     const hit = firstChange(c, g.tier3MaxMistakes + 1, (n) => ({ mistakes: n }), (l) => l !== f.leader);
     const allowed = mostMistakes(c, left);
     const text = hit
-      ? `Tier ${tier + 1} (${name(worse)}): after ${plural(hit.n, "more care mistake")}${hit.n > allowed ? `, more than the time left allows` : ""}.`
-      : `Tier ${tier + 1} (${name(worse)}): not in range.`;
+      ? `Tier ${tier + 1} (${name(worse, soft)}): after ${plural(hit.n, "more care mistake")}${hit.n > allowed ? `, more than the time left allows` : ""}.`
+      : `Tier ${tier + 1} (${name(worse, soft)}): not in range.`;
     out.push({ label: `Tier ${tier + 1}`, becomes: hit?.leader ?? null, amount: hit?.n ?? null, unit: "mistakes", enough: hit !== null && hit.n <= allowed, text });
   }
   return out;

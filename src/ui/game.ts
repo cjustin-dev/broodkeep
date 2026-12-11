@@ -560,7 +560,7 @@ export class Game {
       triggerPose(this.view, "happy");
       addHeart(this.view);
     }
-    this.say(legacyText.passed(kind, formName(c.legacy.from), c.legacy.stat));
+    this.say(legacyText.passed(kind, formName(c.legacy.from, isSoft(this.save)), c.legacy.stat));
     return result;
   }
 

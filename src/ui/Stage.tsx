@@ -33,7 +33,6 @@ import { Icon } from "./Icon";
 import type { IconName } from "../art/sprites";
 import { fields } from "../data/fields";
 import { foods } from "../data/foods";
-import { getForm } from "../data/forms";
 import { spots } from "../data/habitat";
 import { softLine, softText } from "../data/soft";
 import { tapTuning } from "../data/tappables";
@@ -41,6 +40,7 @@ import { PIECE_NAMES, TILE, roomsBuilt, wallRoomOf } from "../data/home";
 import { tapEgg, touch } from "../game/actions";
 import { BIG_BURST_LEVEL, bondAtLeast } from "../game/bond";
 import { isAdultMode } from "../game/hud";
+import { formName } from "../game/retire";
 import { isSoft } from "../game/soft";
 import { tappableAt, touches } from "../game/tappables";
 import type { CallKind, Save } from "../game/state";
@@ -64,14 +64,14 @@ function describe(save: Save, game: Game): string {
   }
   if (save.phase === "egg") return "An egg. Tap it to help it hatch.";
   if (!save.creature) return "";
-  const name = getForm(save.creature.formId).name;
+  const name = formName(save.creature.formId, isSoft(save));
   if (save.phase === "dead") return isSoft(save) ? softLine(softText.aria, name) : `${name} has passed away.`;
   const job = save.creature.job;
   if (job) return `${name} is out working at the ${spots[job.spot].name}.`;
   if (game.atArena) {
     const b = game.arena?.battle;
     if (!b) return save.creature.sleep ? `The arena. ${name} is asleep.` : `The arena. ${name} is ready to fight.`;
-    const foe = `the wild ${getForm(b.foe.formId).name}`;
+    const foe = `the wild ${formName(b.foe.formId, isSoft(save))}`;
     const percent = (f: { hp: number; maxHp: number }): number => Math.round((100 * f.hp) / f.maxHp);
     if (b.over === "won") return `${name} won against ${foe}.`;
     if (b.over === "lost") return `${name} lost to ${foe} and needs a rest.`;
@@ -665,7 +665,7 @@ export function Stage({ game }: { game: Game }) {
 
   useEffect(() => endHold, []); // stop any timers if the screen goes away
 
-  const label = game.save.creature ? getForm(game.save.creature.formId).name : "the egg";
+  const label = game.save.creature ? formName(game.save.creature.formId, isSoft(game.save)) : "the egg";
   return (
     <div class={adult ? "stage adult" : "stage"} ref={wrapRef}>
       <canvas

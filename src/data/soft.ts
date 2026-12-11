@@ -30,3 +30,20 @@ export const softLooks: Record<string, { palette: { I: string } }> = {
   smogrump: { palette: { I: "#f2b030" } },
   spinewad: { palette: { I: "#f2b030" } },
 };
+
+// Gentler names (the plan's decision 13): a form listed here shows its nickname to a Soft Mode player, wherever the player reads its name (the log lines keep the
+// real name). The key is a form id. A nickname is never longer than the name it replaces and is unique among all names and nicknames (tests/soft-words.test.ts).
+export const nicknames: Record<string, string> = {
+  murkfang: "Murky",
+  gutterfang: "Gutty",
+  rustgill: "Rusty",
+  spinewad: "Spiny",
+  sootsnarl: "Sooty",
+  spitewing: "Buzzy",
+  scrapjaw: "Scrappy",
+  tuskmole: "Tuskie",
+  bogviper: "Bogsy",
+  rampclaw: "Rampy",
+  chipclaw: "Chippy",
+  tatterwing: "Tatty",
+};

@@ -2,9 +2,11 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { useRegisterSW } from "virtual:pwa-register/preact";
 import { eggSprite } from "../art/sprites";
-import { getForm } from "../data/forms";
+import { softLine, softText } from "../data/soft";
 import { startNewEgg } from "../game/actions";
 import { isAdultMode } from "../game/hud";
+import { formName } from "../game/retire";
+import { isSoft } from "../game/soft";
 import { gateFor } from "../sync/lock";
 import type { PadMode } from "../sync/lock";
 import type { Roster } from "../sync/roster";
@@ -27,8 +29,6 @@ import { WhoChip } from "./PlayersSection";
 import { SettingsPanel } from "./SettingsPanel";
 import { ShopPanel } from "./ShopPanel";
 import { TrainGame } from "./TrainGame";
-import { softLine, softText } from "../data/soft";
-import { isSoft } from "../game/soft";
 import { Stage } from "./Stage";
 import { StatBars } from "./StatBars";
 import { useGame } from "./useGame";
@@ -44,8 +44,8 @@ const deathText = {
 
 function DeathCard({ game }: { game: Game }) {
   const { creature, death } = game.save;
-  const name = creature ? getForm(creature.formId).name : "Your creature";
   const soft = isSoft(game.save); // Soft Mode: the creature "fell asleep" (the save still says it died)
+  const name = creature ? formName(creature.formId, soft) : "Your creature";
   return (
     <section class="death">
       <p class="death-title">{soft ? softLine(softText.title, name) : `${name} has passed away.`}</p>

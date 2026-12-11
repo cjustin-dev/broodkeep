@@ -26,7 +26,7 @@ function Cell({ id, found, hint, soft }: { id: string; found: boolean; hint: str
     <li class="book-cell" data-found={found}>
       {/* one and a half times the drawing's size, so every size keeps its place against the others */}
       <Pic sprite={found ? sprite : silhouette(sprite)} id={`book:${found ? "face" : "dark"}:${id}${softKey(soft)}`} px={Math.round(sprite.rows.length * 1.5)} />
-      <span class="book-name">{found ? form.name : "???"}</span>
+      <span class="book-name">{found ? formName(id, soft) : "???"}</span>
       {!found && hint && <span class="book-hint">{hint}</span>}
     </li>
   );
@@ -42,10 +42,10 @@ function AdultCell({ id, found, perfect, open, onToggle, soft }: { id: string; f
   const sprite = faceSprite(form, "open", 0, null, null, soft);
   return (
     <li class="book-cell book-cell-adult" data-found={found} data-open={open}>
-      <button class="book-cell-btn" id={cellId(id)} aria-label={cellLabel(found, form.name, perfect)} aria-expanded={open} aria-controls={open ? cardId(id) : undefined} onClick={onToggle}>
+      <button class="book-cell-btn" id={cellId(id)} aria-label={cellLabel(found, formName(id, soft), perfect)} aria-expanded={open} aria-controls={open ? cardId(id) : undefined} onClick={onToggle}>
         <span class="book-star-strip">{perfect && <Icon name="star" px={16} />}</span>
         <Pic sprite={found ? sprite : silhouette(sprite)} id={`book:${found ? "face" : "dark"}:${id}${softKey(soft)}`} px={Math.round(sprite.rows.length * 1.5)} />
-        <span class="book-name">{found ? form.name : cardText.hidden}</span>
+        <span class="book-name">{found ? formName(id, soft) : cardText.hidden}</span>
       </button>
     </li>
   );
@@ -57,7 +57,7 @@ function RecipeCard({ id, found, perfect, raised, onClose, soft }: { id: string;
   const sprite = faceSprite(form, "open", 0, null, null, soft);
   const hidden = secretHidden(id, raised);
   const recipe = hidden ? null : recipeOf(id);
-  const name = found ? form.name : cardText.notRaised;
+  const name = found ? formName(id, soft) : cardText.notRaised;
   return (
     <div class="book-card" id={cardId(id)} role="group" aria-label={name}>
       <div class="book-card-head">
@@ -128,7 +128,7 @@ function GiftLine({ game, onClose }: { game: Game; onClose: () => void }) {
     return (
       <p class="hint gift-worn">
         <Icon name="gift" px={20} />
-        <span>{legacyText.wears(c.legacy)}</span>
+        <span>{legacyText.wears(c.legacy, isSoft(game.save))}</span>
       </p>
     );
   }
@@ -136,7 +136,7 @@ function GiftLine({ game, onClose }: { game: Game; onClose: () => void }) {
   if (!game.giftDue() || !life) return null;
   return (
     <>
-      <p class="hint">{legacyText.waiting(formName(life.formId))}</p>
+      <p class="hint">{legacyText.waiting(formName(life.formId, isSoft(game.save)))}</p>
       <button
         class="btn small retire-btn gift-pass"
         onClick={() => {
@@ -215,7 +215,7 @@ function RetireSection({ game, onClose }: { game: Game; onClose: () => void }) {
               </div>
               <p class="hint">{retireText.cardBody(status.name)}</p>
               {adult && <p class="hint retire-gift">{legacyText.retireGift(status.name)}</p>}
-              {older && <p class="hint retire-older">{legacyText.retireOlder(formName(older.formId), status.name)}</p>}
+              {older && <p class="hint retire-older">{legacyText.retireOlder(formName(older.formId, isSoft(game.save)), status.name)}</p>}
               <div class="retire-actions">
                 <button class="btn small retire-btn primary" onClick={confirm}>
                   {retireText.confirm}
@@ -249,7 +249,7 @@ function LivesSection({ game, adult }: { game: Game; adult: boolean }) {
           <li class="book-life">
             <Face formId={life.formId} soft={isSoft(game.save)} />
             <span class="book-life-text">
-              <span class="book-life-name">{formName(life.formId)}</span>
+              <span class="book-life-name">{formName(life.formId, isSoft(game.save))}</span>
               <span class="book-life-dates">{lifeDates(life)}</span>
               {adult && life.passed && (
                 <span class="book-life-gave">

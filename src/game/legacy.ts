@@ -107,8 +107,8 @@ export const legacyText = {
   logNotPassed: (name: string): string => `${name}'s gift was not passed on`,
   logNone: (name: string): string => `${name}'s gift was set aside`,
   // The Book's "This creature" line, in Adult Mode: what the creature was given.
-  wears: (legacy: Legacy): string => {
-    const name = formName(legacy.from);
+  wears: (legacy: Legacy, soft = false): string => {
+    const name = formName(legacy.from, soft);
     if (legacy.kind === "stat" && legacy.stat) return `Gift from ${name}: +${tuning.legacy.statBonus} ${statNames[legacy.stat]}`;
     if (legacy.kind === "toy") return `Gift from ${name}: its favourite toy, Bond started at level ${tuning.legacy.toyStartLevel}`;
     return `Gift from ${name}: its colour`;

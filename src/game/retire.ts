@@ -4,6 +4,8 @@
 
 import { forms } from "../data/forms";
 import { spots } from "../data/habitat";
+import { nicknames } from "../data/soft";
+import { isSoft } from "./soft";
 import type { Creature, RetiredLife, Save } from "./state";
 import type { Form } from "./types";
 
@@ -36,12 +38,18 @@ export function retireStatus(save: Save, fighting: boolean): RetireStatus {
   const c: Creature | null = save.creature;
   if (refusal === "unavailable" || !c) return { kind: "none" };
   if (refusal === "not-adult") return { kind: "teaser" };
-  const name = formName(c.formId);
+  const name = formName(c.formId, isSoft(save));
   if (refusal === "away") return { kind: "away", name, spot: c.job ? spots[c.job.spot].name : "" };
   return fighting ? { kind: "fighting", name } : { kind: "ready", name };
 }
 
-export const formName = (formId: string): string => formOf(formId)?.name ?? "A creature";
+// What the player reads for a form: its name, or its nickname when Soft Mode is on and the form has one ("A creature" for an id this version does not know).
+// Log lines call it without `soft`: they keep the real name.
+export function formName(formId: string, soft = false): string {
+  const form = formOf(formId);
+  if (!form) return "A creature";
+  return soft && Object.prototype.hasOwnProperty.call(nicknames, formId) ? nicknames[formId]! : form.name;
+}
 
 export const retireText = {
   teaser: "A grown-up creature can retire here, to be kept in the Book as a completed life.",

@@ -11,6 +11,7 @@ import { tuning } from "../data/tuning";
 import { forecast, whatIf } from "../game/forecast";
 import type { Forecast, Row } from "../game/forecast";
 import { perfectText } from "../game/perfect";
+import { formName } from "../game/retire";
 import { isSoft } from "../game/soft";
 import type { Creature } from "../game/state";
 import { useSecond } from "./AdultHud";
@@ -43,7 +44,7 @@ function Lead({ f, c, soft }: { f: Forecast; c: Creature; soft: boolean }) {
       <Pic sprite={sprite} id={`forecast:${shown}${colourKey(rc)}${softKey(soft)}`} px={Math.min(96, Math.round(sprite.rows.length * 3))} />
       <div>
         <p class="fc-kicker">{kicker}</p>
-        <p class="fc-name">{form.name}</p>
+        <p class="fc-name">{formName(shown, soft)}</p>
         <p class="fc-sub">
           {sub}
           {f.perfect?.kind === "kept" && (
@@ -93,7 +94,7 @@ export function ForecastPanel({ game, onClose }: { game: Game; onClose: () => vo
 
   const c = game.save.phase === "alive" ? game.save.creature : null;
   const now = game.now();
-  const f = c ? forecast(c, now, game.save.lastSimulatedAt, game.save.owned) : null;
+  const f = c ? forecast(c, now, game.save.lastSimulatedAt, game.save.owned, isSoft(game.save)) : null;
   const tried = f !== null && f.rows.some((r) => (taps[r.id] ?? 0) > 0);
   const out = c && tried ? whatIf(c, now, taps, game.save.owned) : null;
 
@@ -138,7 +139,7 @@ export function ForecastPanel({ game, onClose }: { game: Game; onClose: () => vo
                     <p>Two fields cannot both be first: the game gives the stage to whichever gets to {g.fieldCellsToKid} cells first. Try one field at a time.</p>
                   ) : out ? (
                     <p>
-                      With these changes: <strong>{out.leader ? getForm(out.leader).name : "nothing"}</strong>
+                      With these changes: <strong>{out.leader ? formName(out.leader, isSoft(game.save)) : "nothing"}</strong>
                       {out.tier && !(out.leader && isSecret(out.leader)) ? ` (tier ${out.tier})` : ""}. {out.leader === f.leader ? "That is the same as now." : "That is different from now."}
                       {out.growsNow && f.confidence?.kind !== "now" ? " It would grow up right away." : ""}
                     </p>
