@@ -17,6 +17,7 @@ import {
   detailLines,
   hudStats,
   shownValue,
+  deadLabel,
   stageLabel,
   statLevel,
   wellnessState,
@@ -81,7 +82,7 @@ function StatusStrip({ game, roster, now, onSwitch, onBook, onSettings, onForeca
     return () => window.clearTimeout(timer);
   }, [level, alive, c?.formId, c?.bornAt]);
   const name = save.phase === "egg" ? "Egg" : c ? getForm(c.formId).name : "";
-  const stage = save.phase === "dead" ? "Passed away" : save.phase === "alive" && c ? stageLabel(c) : "";
+  const stage = save.phase === "dead" ? deadLabel(save) : save.phase === "alive" && c ? stageLabel(c) : "";
   const bag = materialIds.filter((id) => (save.inventory[id] ?? 0) > 0);
   const percent = bookPercent(save);
   return (

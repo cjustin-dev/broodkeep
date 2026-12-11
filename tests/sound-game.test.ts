@@ -86,6 +86,22 @@ describe("a change the player watched", () => {
     expect(heard).toHaveLength(1);
   });
 
+  it("plays the lullaby, not the goodbye, when a soft player's creature dies, and nothing for the egg that follows", () => {
+    const save = aliveSave("blip", at(10));
+    save.settings.softMode = true;
+    const game = new Game(save);
+    game.act((s) => {
+      s.phase = "dead";
+      s.death = { at: Date.now(), cause: "neglect" };
+    });
+    expect(heard.map(([id]) => id)).toEqual(["lights-out"]);
+    game.act((s) => {
+      s.phase = "egg";
+      s.creature = null;
+    });
+    expect(heard).toHaveLength(1);
+  });
+
   it("is told the same thing by a device that only has its clock moving (nobody touches it)", () => {
     const game = new Game(hungrySoon());
     watch(game, 60); // only ticks

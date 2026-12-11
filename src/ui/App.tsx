@@ -27,6 +27,8 @@ import { WhoChip } from "./PlayersSection";
 import { SettingsPanel } from "./SettingsPanel";
 import { ShopPanel } from "./ShopPanel";
 import { TrainGame } from "./TrainGame";
+import { softLine, softText } from "../data/soft";
+import { isSoft } from "../game/soft";
 import { Stage } from "./Stage";
 import { StatBars } from "./StatBars";
 import { useGame } from "./useGame";
@@ -43,10 +45,11 @@ const deathText = {
 function DeathCard({ game }: { game: Game }) {
   const { creature, death } = game.save;
   const name = creature ? getForm(creature.formId).name : "Your creature";
+  const soft = isSoft(game.save); // Soft Mode: the creature "fell asleep" (the save still says it died)
   return (
     <section class="death">
-      <p class="death-title">{name} has passed away.</p>
-      {death && <p class="hint">{deathText[death.cause]}</p>}
+      <p class="death-title">{soft ? softLine(softText.title, name) : `${name} has passed away.`}</p>
+      {death && <p class="hint">{soft ? softText.hint[death.cause] : deathText[death.cause]}</p>}
       <button class="btn wide" onClick={() => game.act((s, now) => startNewEgg(s, now))}>
         <Pic sprite={eggSprite("speckled")} id="egg:speckled" px={48} />
         <span>New egg</span>

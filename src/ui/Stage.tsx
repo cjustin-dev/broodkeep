@@ -35,11 +35,13 @@ import { fields } from "../data/fields";
 import { foods } from "../data/foods";
 import { getForm } from "../data/forms";
 import { spots } from "../data/habitat";
+import { softLine, softText } from "../data/soft";
 import { tapTuning } from "../data/tappables";
 import { PIECE_NAMES, TILE, roomsBuilt, wallRoomOf } from "../data/home";
 import { tapEgg, touch } from "../game/actions";
 import { BIG_BURST_LEVEL, bondAtLeast } from "../game/bond";
 import { isAdultMode } from "../game/hud";
+import { isSoft } from "../game/soft";
 import { tappableAt, touches } from "../game/tappables";
 import type { CallKind, Save } from "../game/state";
 import type { FoodId } from "../game/types";
@@ -63,7 +65,7 @@ function describe(save: Save, game: Game): string {
   if (save.phase === "egg") return "An egg. Tap it to help it hatch.";
   if (!save.creature) return "";
   const name = getForm(save.creature.formId).name;
-  if (save.phase === "dead") return `${name} has passed away.`;
+  if (save.phase === "dead") return isSoft(save) ? softLine(softText.aria, name) : `${name} has passed away.`;
   const job = save.creature.job;
   if (job) return `${name} is out working at the ${spots[job.spot].name}.`;
   if (game.atArena) {
@@ -194,6 +196,7 @@ export function Stage({ game }: { game: Game }) {
     const spots = spotsOf(game.view.world);
     if (save.phase === "egg") return { x: spots.egg.x, y: spots.egg.y, size: ROOM.sprite };
     const side = sizeOf(save);
+    if (save.phase === "dead" && isSoft(save)) return { ...spots.bed(side), size: side }; // asleep in its bed (before the job check: a creature that died away keeps its job)
     if (save.creature?.job && game.view.world === "home") return { x: spots.bubble.x, y: spots.bubble.y, size: 14 };
     if (save.phase === "dead") return { ...spots.dead(side), size: side };
     if (save.creature?.sleep && (game.view.world === "line" || game.view.pose === "sleep")) return { ...spots.bed(side), size: side };

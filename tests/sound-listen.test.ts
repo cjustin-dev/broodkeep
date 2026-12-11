@@ -63,6 +63,36 @@ describe("cueBetween: sleep, waking and death", () => {
   });
 });
 
+describe("cueBetween: Soft Mode", () => {
+  const dead = { phase: "dead", bornAt: null } as const;
+
+  it("plays the lullaby, not the goodbye, when a soft player's creature runs out of care", () => {
+    expect(cueBetween(snap(), later(1, dead), true)).toBe("lights-out");
+    expect(cueBetween(snap(), later(1, dead), false)).toBe("died");
+    expect(cueBetween(snap(), later(1, dead))).toBe("died"); // the argument is optional: off
+  });
+
+  it("keeps the quiet rule for a death in both modes, at the minute", () => {
+    for (const soft of [true, false]) {
+      expect(cueBetween(snap(), later(2, dead), soft)).toBe(soft ? "lights-out" : "died");
+      expect(cueBetween(snap(), later(3, dead), soft)).toBeNull();
+      expect(cueBetween(snap(), later(-1, dead), soft)).toBeNull();
+    }
+  });
+
+  it("leaves every other cue as it is, soft or not", () => {
+    for (const soft of [true, false]) {
+      expect(cueBetween(snap({ asleep: true }), later(1), soft)).toBe("wake");
+      expect(cueBetween(snap(), later(1, { asleep: true }), soft)).toBe("lights-out");
+      expect(cueBetween(snap(), later(1, { call: "sick" }), soft)).toBe("call-sick");
+      expect(cueBetween(snap(), later(1, { bornAt: 6, asleep: true }), soft)).toBeNull(); // another creature
+      expect(cueBetween(snap({ phase: "dead", bornAt: null }), later(1, { phase: "egg", bornAt: null }), soft)).toBeNull(); // a new egg
+      expect(cueBetween(snap({ phase: "egg", bornAt: null }), later(1, dead), soft)).toBeNull();
+      expect(cueBetween(snap(), snap(), soft)).toBeNull();
+    }
+  });
+});
+
 describe("cueBetween: what is not a sound", () => {
   it("plays nothing for another creature, a retire, a new egg or a hatch", () => {
     expect(cueBetween(snap(), later(1, { bornAt: 6, call: "hungry", asleep: true }))).toBeNull(); // another creature

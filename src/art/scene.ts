@@ -122,22 +122,23 @@ export function drawScene(ctx: CanvasRenderingContext2D, save: Save, view: View,
   } else if (c) {
     const form = getForm(c.formId);
     const asleep = c.sleep !== null;
-    const dead = save.phase === "dead";
+    const softDead = save.phase === "dead" && isSoft(save); // Soft Mode: a creature that ran out of care is drawn asleep in its bed (the save still says dead)
+    const dead = save.phase === "dead" && !softDead; // the old grave scene: grey, no hat, at the grave spot, a tombstone
     const rc = legacyColour(c); // the gift's colour, when it wears one (a tint below goes on top of it)
     const soft = isSoft(save);
     // A hatch or evolve scene replaces the picture (and the usual extras) while it plays.
-    if (!dead && drawMomentUnder(ctx, view, form.id, rc, soft)) {
+    if (save.phase !== "dead" && drawMomentUnder(ctx, view, form.id, rc, soft)) {
       // drawn by the scene
     } else {
       const tint = dead
         ? { color: "#8a8a8a", amount: 0.75 }
-        : c.sick
+        : c.sick && !softDead // (a creature that died sick would otherwise keep the green tint while it sleeps)
           ? { color: "#7bdc6a", amount: 0.4 }
           : undefined;
       // Asleep or dead: lying flat with eyes shut. Sad or sick: slumped. Otherwise the picture
       // follows what it is doing and feeling (blinking, yawning, tired eyes, and so on).
       // In the home it lies down only once it has walked to the bed (its pose is "sleep" then); in the one-line room it lies on the bed at once.
-      const inBed = asleep && (!home || view.pose === "sleep");
+      const inBed = (asleep && (!home || view.pose === "sleep")) || softDead; // (a creature that fell asleep is already in bed: it does not walk there first)
       const lying = inBed || dead;
       const kind = pickFace(view, inBed, dead);
       const size = form.idle.length;
@@ -150,7 +151,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, save: Save, view: View,
       const bed = spots.bed(size);
       const grave = spots.dead(size);
       const x = Math.round(dead ? grave.x : onBed ? bed.x : view.x + off.dx); // whole pixels, so the tears and marks line up
-      const y = (dead ? grave.y : onBed ? bed.y : view.y - size) + (dead ? 0 : off.dy);
+      const y = (dead ? grave.y : onBed ? bed.y : view.y - size) + (dead || softDead ? 0 : off.dy); // (the view's pose offsets may be stale for a creature that died: none for a soft one either)
       // The lying and slumped pictures are wider than the standing one, so they start further left to stay centered.
       const flip = view.facing === -1;
       const drawX = x - (sprite.width - size) / 2;
