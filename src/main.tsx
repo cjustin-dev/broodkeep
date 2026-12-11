@@ -6,13 +6,15 @@ import { newSave } from "./game/state";
 import * as api from "./sync/cloud";
 import { canRemember, readChoice, writeChoice } from "./sync/choice";
 import { loadCloudMeta, loadRoster, loadSave, writeCloudMeta, writeRoster } from "./sync/local";
+import { gateFor, startPadCancelable } from "./sync/lock";
 import type { Profile } from "./sync/profiles";
-import { FIRST_KEYS, Roster, decideStart, keysFor, metaForProfile, parseStoredRoster } from "./sync/roster";
+import { FIRST_KEYS, Roster, decideStart, keysFor, metaForProfile, parseStoredRoster, refreshStored } from "./sync/roster";
 import { CloudSync, metaForNewGame, parseMeta } from "./sync/sync";
 import type { Api, CloudMeta } from "./sync/sync";
 import { App } from "./ui/App";
 import { Game } from "./ui/game";
 import { Picker } from "./ui/Picker";
+import { PinPad } from "./ui/PinPad";
 import "./ui/app.css";
 
 async function start(): Promise<void> {
@@ -21,26 +23,47 @@ async function start(): Promise<void> {
   if (!root) return;
   const device = parseMeta(await loadCloudMeta()); // the device's account record (the first profile's): the one place that says who is signed in
   const remember = canRemember();
-  const decision = decideStart({
-    username: device?.signedIn ? device.username : null,
-    roster: parseStoredRoster(await loadRoster()),
-    chosen: readChoice(),
-    canRemember: remember,
-  });
+  const username = device?.signedIn ? device.username : null;
+  const decision = decideStart({ username, roster: parseStoredRoster(await loadRoster()), chosen: readChoice(), canRemember: remember });
   root.textContent = ""; // remove the "loading" text from index.html
-  if (decision.kind === "pick") {
-    const { list } = decision;
-    let opening = false;
+
+  // The door: a profile with a PIN asks for it before its game loads (src/sync/lock.ts). The pad looks at the account's list while it is up, and
+  // with two or more players and a choice that can be kept it can be cancelled: the choice is forgotten and a new picker comes up in place.
+  const enter = (profile: Profile | null, list: Profile[] | null): void => {
+    const gate = gateFor("enter", profile?.id ?? null, list);
+    if (gate.answer !== "ask" || username === null || list === null) {
+      void open(root, device, remember, profile, list);
+      return;
+    }
+    render(
+      <PinPad
+        mode="unlock"
+        hashes={gate.hashes}
+        cancelable={startPadCancelable(list.length, remember)}
+        refresh={() => refreshStored(username, { list: api.fetchProfiles }, { write: writeRoster })}
+        regate={(fresh) => gateFor("enter", profile?.id ?? null, fresh)}
+        onFinish={() => void open(root, device, remember, profile, list)}
+        onCancel={() => {
+          writeChoice(null);
+          pick(list);
+        }}
+      />,
+      root,
+    );
+  };
+  const pick = (list: Profile[]): void => {
+    let opening = false; // (a new picker has a new one, so a tile tapped after Cancel works)
     const onPick = (profile: Profile): void => {
       if (opening) return; // a second tap while the first game loads must not start a second game on the same key
       opening = true;
       writeChoice(profile.id);
-      void open(root, device, remember, profile, list);
+      enter(profile, list);
     };
     render(<Picker list={list} onPick={onPick} />, root);
-    return;
-  }
-  await open(root, device, remember, decision.profile, decision.list);
+  };
+
+  if (decision.kind === "pick") pick(decision.list);
+  else enter(decision.profile, decision.list);
 }
 
 // profile null: the first profile, with no list known (a signed out device, or a signed in one that has not met the list yet).
@@ -66,7 +89,7 @@ async function open(root: HTMLElement, device: CloudMeta | null, remember: boole
     list,
     profile?.id ?? null,
     remember,
-    { list: api.fetchProfiles, add: api.addProfile, rename: api.renameProfile },
+    { list: api.fetchProfiles, add: api.addProfile, rename: api.renameProfile, setPin: api.setPin },
     { write: writeRoster },
   );
   void roster.refresh();

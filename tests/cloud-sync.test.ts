@@ -528,7 +528,7 @@ describe("profiles of one account", () => {
     const { phone } = await accountWithKid();
     const tablet = newDevice();
     await signIn(tablet);
-    const rosterApi = { list: () => ((activeJar = tablet.jar), client.fetchProfiles()), add: client.addProfile, rename: client.renameProfile };
+    const rosterApi = { list: () => ((activeJar = tablet.jar), client.fetchProfiles()), add: client.addProfile, rename: client.renameProfile, setPin: client.setPin };
     const roster = new Roster(USERNAME, null, null, true, rosterApi, { write: async () => undefined });
     await roster.refresh();
     expect(roster.list!.map((profile) => profile.name)).toEqual(["Player", "Mia"]);
@@ -541,7 +541,7 @@ describe("profiles of one account", () => {
   it("add and rename through the list the way Settings does, against the real routes", async () => {
     const { phone } = await accountWithKid();
     as(phone);
-    const roster = new Roster(USERNAME, null, null, true, { list: client.fetchProfiles, add: client.addProfile, rename: client.renameProfile }, { write: async () => undefined });
+    const roster = new Roster(USERNAME, null, null, true, { list: client.fetchProfiles, add: client.addProfile, rename: client.renameProfile, setPin: client.setPin }, { write: async () => undefined });
     await roster.refresh();
     expect(await roster.add("Leo", "kid")).toBeNull();
     expect(await roster.rename(3, "Leonie")).toBeNull();

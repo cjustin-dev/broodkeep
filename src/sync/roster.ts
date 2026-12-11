@@ -65,15 +65,28 @@ export interface RosterApi {
   list(): Promise<Reply<Profile[]>>;
   add(name: string, kind: ProfileKind): Promise<Reply<Profile>>;
   rename(id: number, name: string): Promise<Reply<Profile>>;
+  setPin(id: number, pinHash: string | null): Promise<Reply<Profile>>;
 }
 export interface RosterStore {
   write(record: StoredRoster): Promise<void>;
+}
+
+// The start pad's own look at the list, before a Roster exists (the game opens only after the pad lets the player in): fetches it, keeps it
+// for the picker like Roster.refresh does, and returns it, or null when the request failed or a newer one of these superseded it.
+let storedRequests = 0;
+export async function refreshStored(username: string, api: Pick<RosterApi, "list">, store: RosterStore): Promise<Profile[] | null> {
+  const request = ++storedRequests;
+  const reply = await api.list();
+  if (!reply.ok || request !== storedRequests) return null;
+  await store.write({ username, list: reply.value });
+  return reply.value;
 }
 
 export class Roster {
   list: Profile[] | null; // null: not known on this device yet
   message = ""; // the last thing worth telling the player
   busy = false;
+  private requests = 0; // the looks at the list sent so far (see refresh)
   private listeners = new Set<() => void>();
 
   constructor(
@@ -101,6 +114,11 @@ export class Roster {
   get firstId(): number | null {
     return this.list?.[0]?.id ?? null;
   }
+  // The profile that is open, from the list the page holds (null: the list is not known yet).
+  get openProfile(): Profile | null {
+    const id = this.openId ?? this.firstId;
+    return this.list?.find((profile) => profile.id === id) ?? null;
+  }
   get openIsFirst(): boolean {
     return this.openId === null || this.openId === this.firstId;
   }
@@ -120,26 +138,29 @@ export class Roster {
   // Who is signed in changed (the player signed in or out in Settings, which only the first profile offers). What was known belongs to
   // the account that was here: the list is dropped, and the open profile is the first one of whoever signs in. Signing in fetches the
   // list; signing out hides it.
-  account(username: string | null): Promise<void> {
-    if (username === this.username) return Promise.resolve();
+  async account(username: string | null): Promise<void> {
+    if (username === this.username) return;
     this.username = username;
     this.list = null;
     this.openId = null;
     this.message = "";
     this.notify();
-    return username === null ? Promise.resolve() : this.refresh();
+    if (username !== null) await this.refresh();
   }
 
-  // Looks at the account's list. Called at start, when the page comes back to the front, when Settings opens, and after signing in. A
-  // failure keeps what is known (offline is the usual reason) and only says so when nothing is.
-  async refresh(): Promise<void> {
+  // Looks at the account's list. Called at start, when the page comes back to the front, when Settings opens, when a PIN pad opens, and after
+  // signing in. A failure keeps what is known (offline is the usual reason) and only says so when nothing is. Only the answer to the newest
+  // request counts: an older one that arrives later is dropped. Returns the list it applied, or null when the request failed or was superseded.
+  async refresh(): Promise<Profile[] | null> {
     const username = this.username;
-    if (username === null) return;
+    if (username === null) return null;
+    const request = ++this.requests;
     const reply = await this.api.list();
-    if (this.username !== username) return; // the player signed out or in as someone else while it was on its way
+    if (this.username !== username || request !== this.requests) return null; // the player signed out or in as someone else, or a newer look is on its way
     if (reply.ok) await this.take(reply.value);
     else if (this.list === null || reply.error.kind === "refused") this.message = "The players could not be loaded."; // (offline with a list on hand is not worth saying)
     this.notify();
+    return reply.ok ? reply.value : null;
   }
 
   // Both return a message for the player when it did not work, and null when it did.
@@ -167,6 +188,20 @@ export class Roster {
       if (!reply.ok) return reply.error.message;
       const renamed = reply.value;
       await this.take(this.list.map((profile) => (profile.id === id ? renamed : profile)));
+      return null;
+    });
+  }
+
+  // Sets the PIN of the profile with this id, or clears it (null). The list changes only from the server's answer, and an answer that comes
+  // back after the account changed is not used and is said so (a PIN that may not have been saved must not read as saved).
+  async setPin(id: number, pinHash: string | null): Promise<string | null> {
+    return this.change(async () => {
+      const username = this.username;
+      const reply = await this.api.setPin(id, pinHash);
+      if (this.username !== username || this.list === null) return "The account changed while the PIN was being saved. Please check it.";
+      if (!reply.ok) return reply.error.kind === "offline" ? "Cannot reach the server." : reply.error.message; // (the offline text of cloud.ts is about the game)
+      const changed = reply.value;
+      await this.take(this.list.map((profile) => (profile.id === id ? changed : profile)));
       return null;
     });
   }

@@ -112,3 +112,21 @@ export async function writeRoster(record: unknown): Promise<void> {
     // The list is only a convenience: without it the next start asks the server again.
   }
 }
+
+// The wrong PIN tries on this device, one record for every profile and every lock (sync/lock.ts says what it holds). A record that cannot
+// be read counts as empty, and one that cannot be written is dropped: with storage blocked there is no wait.
+export async function loadTries(): Promise<unknown> {
+  try {
+    return (await get("pin-tries")) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function writeTries(record: unknown): Promise<void> {
+  try {
+    await put("pin-tries", record);
+  } catch {
+    // see loadTries
+  }
+}
