@@ -43,7 +43,23 @@ describe("stamped faces", () => {
       }
     }
     expect(wrong).toEqual([]);
-    expect(Object.keys(fixture)).toHaveLength(all.length * LOOKS.length * 2);
+    expect(Object.keys(fixture).filter((key) => !key.startsWith("soft/"))).toHaveLength(all.length * LOOKS.length * 2);
+  });
+
+  it("match the Python library's Soft Mode pictures too (the `soft/` keys of the same fixture), and there are as many of them as normal ones", () => {
+    const fixture = hashes as Record<string, string>;
+    const wrong: string[] = [];
+    for (const form of all) {
+      for (const look of LOOKS) {
+        for (const frame of [0, 1] as const) {
+          const rows = stampFace(frame === 1 ? form.idle2 : form.idle, form.stage, form.face, look, true).rows;
+          const hash = createHash("sha256").update(rows.join("\n")).digest("hex").slice(0, 16);
+          if (hash !== fixture[`soft/${form.id}/${look}/${frame}`]) wrong.push(`soft/${form.id}/${look}/${frame}`);
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect(Object.keys(fixture).filter((key) => key.startsWith("soft/"))).toHaveLength(all.length * LOOKS.length * 2);
   });
 
   for (const form of all) {

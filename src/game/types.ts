@@ -49,8 +49,13 @@ export interface FormSource {
   face: Face;
 }
 
+// What Soft Mode changes in a form's picture besides the face pattern: palette letters that are replaced (the six red or orange irises become amber; data/soft.ts).
+export interface SoftLook {
+  palette: Record<string, string>;
+}
+
 export interface Form extends FormSource {
-  softLook: null; // scary forms get a soft look in Phase 5
+  softLook: SoftLook | null; // null: Soft Mode only changes the face pattern
   baseStats: Record<CombatStat, number>; // worked out from the stage and role (see data/forms/stats.ts)
 }
 

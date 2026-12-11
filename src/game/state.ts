@@ -143,7 +143,7 @@ export interface Save {
   lastSimulatedAt: number; // game time the simulation has reached
   clockOffsetMs: number; // dev mode shifts game time forward with this
   rngState: number;
-  settings: { sleepStartHour: number; sleepEndHour: number; adultMode?: boolean }; // adultMode: show the numbers (ui/AdultHud.tsx); only `true` turns it on
+  settings: { sleepStartHour: number; sleepEndHour: number; adultMode?: boolean; softMode?: boolean }; // adultMode: show the numbers (ui/AdultHud.tsx); softMode: friendlier faces and "fell asleep" (game/soft.ts); only `true` turns either on
   log: LogEntry[]; // event log for dev mode, newest last
   coins: number;
   inventory: Partial<Record<MaterialId, number>>; // materials gathered so far

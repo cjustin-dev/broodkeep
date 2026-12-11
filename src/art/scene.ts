@@ -11,7 +11,7 @@ import { MEAL, eyesClosed, foodLeft, frameOf, poseOffsets, snackCut } from "./id
 import type { Mood, Snack, View } from "./idle";
 import type { Sprite } from "./pixel";
 import { ROOM, STONE_WIDTH } from "./layout";
-import { blanketBox, faceSprite, isWide, pickFace } from "./face";
+import { blanketBox, faceSprite, isWide, pickFace, softKey } from "./face";
 import { drawSprite, spriteCanvas } from "./pixel";
 import { eggSprite, icons } from "./sprites";
 import type { IconName } from "./sprites";
@@ -20,6 +20,7 @@ import { hatOf } from "./hat";
 import { drawTappables } from "./tappables";
 import { isBehind } from "./home";
 import { drawMomentOver, drawMomentUnder, fillScreen } from "./moment";
+import { isSoft } from "../game/soft";
 import { colourKey, legacyColour } from "./recolour";
 import { drawHomeBack, drawHomePieces, drawRoom, lookOf } from "./room";
 import { spotsOf } from "./spots";
@@ -123,8 +124,9 @@ export function drawScene(ctx: CanvasRenderingContext2D, save: Save, view: View,
     const asleep = c.sleep !== null;
     const dead = save.phase === "dead";
     const rc = legacyColour(c); // the gift's colour, when it wears one (a tint below goes on top of it)
+    const soft = isSoft(save);
     // A hatch or evolve scene replaces the picture (and the usual extras) while it plays.
-    if (!dead && drawMomentUnder(ctx, view, form.id, rc)) {
+    if (!dead && drawMomentUnder(ctx, view, form.id, rc, soft)) {
       // drawn by the scene
     } else {
       const tint = dead
@@ -142,8 +144,8 @@ export function drawScene(ctx: CanvasRenderingContext2D, save: Save, view: View,
       // Only a standing creature has two drawings to swap between (the slumped and lying ones come from the first).
       const frame = isWide(kind) ? 0 : frameOf(view);
       const hat = dead ? null : hatOf(save); // (a dead creature is drawn without it)
-      const picture = faceSprite(form, kind, frame, hat, rc);
-      const sprite = spriteCanvas(picture, `form:${form.id}:${kind}:${frame}${hat ? `:${hat}` : ""}${colourKey(rc)}`, tint);
+      const picture = faceSprite(form, kind, frame, hat, rc, soft);
+      const sprite = spriteCanvas(picture, `form:${form.id}:${kind}:${frame}${hat ? `:${hat}` : ""}${colourKey(rc)}${softKey(soft)}`, tint);
       const onBed = inBed && !dead;
       const bed = spots.bed(size);
       const grave = spots.dead(size);
@@ -154,7 +156,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, save: Save, view: View,
       const drawX = x - (sprite.width - size) / 2;
       drawSprite(ctx, sprite, drawX, y, { flipX: flip, height: sprite.height - (lying ? 0 : off.squash) });
 
-      if (onBed) drawBlanket(ctx, faceSprite(form, kind, frame), drawX, y, flip); // (the blanket is fitted to the hatless picture)
+      if (onBed) drawBlanket(ctx, faceSprite(form, kind, frame, null, null, soft), drawX, y, flip); // (the blanket is fitted to the hatless picture, soft or not: a form's own mouth row can differ)
       if (view.pose === "rumble" && !lying) drawRumble(ctx, x, y, size, view.poseTime);
 
       if (view.snack) drawSnack(ctx, view.snack, view.poseTime, view.facing);

@@ -2,7 +2,9 @@
 // A kid's Settings ask for any grown-up's PIN before they open (src/ui/App.tsx and src/sync/lock.ts decide).
 import { useEffect, useRef, useState } from "preact/hooks";
 import { soundEngine } from "../audio";
+import { softText } from "../data/soft";
 import { hourLabel, isAdultMode } from "../game/hud";
+import { isSoft } from "../game/soft";
 import { storage } from "../sync/local";
 import type { CloudSync } from "../sync/sync";
 import type { Roster } from "../sync/roster";
@@ -100,6 +102,20 @@ export function SettingsPanel({ game, cloud, update, roster, onClose, onDev }: P
             Shows the numbers: each stat as a number with the time until it runs out, a clock, your coins and bag, and a line about what
             is happening now. It is saved for this player only.
           </p>
+          <label class="check">
+            <input
+              type="checkbox"
+              checked={isSoft(game.save)}
+              onChange={(e) => {
+                const on = e.currentTarget.checked;
+                game.act((save) => {
+                  save.settings.softMode = on;
+                });
+              }}
+            />
+            Soft Mode
+          </label>
+          <p class="hint">{softText.settingsHint}</p>
         </fieldset>
 
         {sound && (

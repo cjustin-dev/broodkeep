@@ -2,7 +2,7 @@
 // what-if that only ever looks at a copy. Everything it says is worked out in game/forecast.ts, where tests check it against the game's rules.
 // The plan is docs/adult-a1-plan.md, section 3b.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { faceSprite } from "../art/face";
+import { faceSprite, softKey } from "../art/face";
 import { colourKey, legacyColour } from "../art/recolour";
 import { isSecret } from "../data/fields";
 import { getForm } from "../data/forms";
@@ -11,6 +11,7 @@ import { tuning } from "../data/tuning";
 import { forecast, whatIf } from "../game/forecast";
 import type { Forecast, Row } from "../game/forecast";
 import { perfectText } from "../game/perfect";
+import { isSoft } from "../game/soft";
 import type { Creature } from "../game/state";
 import { useSecond } from "./AdultHud";
 import type { Game } from "./game";
@@ -30,16 +31,16 @@ function Pips({ filled, total }: { filled: number; total: number }) {
   );
 }
 
-function Lead({ f, c }: { f: Forecast; c: Creature }) {
+function Lead({ f, c, soft }: { f: Forecast; c: Creature; soft: boolean }) {
   const shown = f.leader ?? c.formId;
   const form = getForm(shown);
   const rc = legacyColour(c); // the creature keeps its gift into the next stage
-  const sprite = faceSprite(form, "open", 0, null, rc);
+  const sprite = faceSprite(form, "open", 0, null, rc, soft);
   const kicker = f.stage === "adult" ? "Final form" : f.stage === "special" ? "Special form" : "Grows into, if the time were up now";
   const sub = isSecret(shown) ? `${stageWord(shown)} · secret` : f.tier ? `${stageWord(shown)} · tier ${f.tier} of 4` : stageWord(shown);
   return (
     <section class="fc-lead" aria-label="Leading form">
-      <Pic sprite={sprite} id={`forecast:${shown}${colourKey(rc)}`} px={Math.min(96, Math.round(sprite.rows.length * 3))} />
+      <Pic sprite={sprite} id={`forecast:${shown}${colourKey(rc)}${softKey(soft)}`} px={Math.min(96, Math.round(sprite.rows.length * 3))} />
       <div>
         <p class="fc-kicker">{kicker}</p>
         <p class="fc-name">{form.name}</p>
@@ -109,7 +110,7 @@ export function ForecastPanel({ game, onClose }: { game: Game; onClose: () => vo
           <p class="hint">Nothing is growing right now.</p>
         ) : (
           <>
-            <Lead f={f} c={c} />
+            <Lead f={f} c={c} soft={isSoft(game.save)} />
             {f.timer && <p class="fc-timer">{f.timer.text}</p>}
             {f.confidence && (
               <p class="fc-confidence" data-kind={f.confidence.kind}>
