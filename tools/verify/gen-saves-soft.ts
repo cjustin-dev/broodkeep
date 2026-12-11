@@ -1,4 +1,4 @@
-// Builds the saved games the Soft Mode browser checks and contact sheet start from (docs/soften-plan.md sections 4 to 6): saves/soft-<scenario>-<mode>-<on|off>.json, the
+// Builds the saved games the Soft Mode browser checks start from (docs/soften-plan.md sections 4 to 6): saves/soft-<scenario>-<mode>-<on|off>.json, the
 // kid and adult mode of each scenario with Soft Mode switched on and off. It uses the repo's game rules (read-only) to build each save and to prove, before it is written,
 // that the rules really do what the scenario is for (a creature dies, in a bed that was moved); it writes JSON to $VERIFY_OUT/saves and nothing to the repo.
 // Run it with ./gen-saves-soft.sh, which bundles it first and sets TZ=UTC (bedtime reads the clock's hour; the browser window is in UTC). The game time a scenario starts at is in

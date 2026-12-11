@@ -162,7 +162,7 @@ MUTANTS = [
     mut("soft-branch-skips-jump-rule", F_LISTEN, LISTEN_JUMP, '  if (soft && before.phase === "alive" && after.phase === "dead") return "lights-out";\n' + LISTEN_JUMP, QUIET_RULE, T_LISTEN),
     mut("listen-not-passing-flag", F_GAMEUI, "cueBetween(before, now, isSoft(this.save))", "cueBetween(before, now)", LULLABY_GAME, T_GAME),
     # ---- the names (cases 26 to 28) ----
-    mut("formname-no-fallback", F_RETIRE, '  if (!form) return "A creature";\n', "", FALLBACK, T_WORDS),
+    mut("formname-fallback-is-the-id", F_RETIRE, '  if (!form) return "A creature";\n', '  if (!form) return formId;\n', FALLBACK, T_WORDS),
     mut("formname-ignores-soft", F_RETIRE, SOFT_RETURN, SOFT_RETURN.replace("soft && ", "false && "), NICK_ONLY_SOFT, T_WORDS),
     mut("formname-nickname-when-off", F_RETIRE, SOFT_RETURN, SOFT_RETURN.replace("soft && ", ""), NICK_ONLY_SOFT, T_WORDS),
     mut("nickname-non-ascii", F_SOFT, SOOTSNARL_NICK, '  sootsnarl: "Sootÿ",', NICK_LETTERS, T_WORDS),
@@ -179,8 +179,10 @@ MUTANTS = [
 
 # Mutants argued to change nothing a test can see. Each must leave the whole suite passing (`--equivalents`); the argument is in the comment.
 EQUIVALENT = [
-    # The second `faceSprite` call of the hat branch makes the first drawing that `withHat` reads only for its crown row (the topmost body row and its centre, art/hat.ts `crownRow`);
-    # the face is stamped below the crown, so a soft or normal first drawing gives the same row: nothing that is drawn changes (docs/soften-plan.md case 12).
+    # The second `faceSprite` call of the hat branch makes the first drawing that `withHat` reads only for its crown row and its centre (art/hat.ts `crownRow`, which reads only which cells of
+    # a row are transparent) and is made only for a picture that is not wide (`second = frame === 1 && !isWide(kind)`, face.ts). For those, a soft picture has the same transparent cells as the
+    # normal one (a scratch check over every form, 13 kinds and both frames: the pictures whose cells differ are all droop* and lie*, which are wide), so nothing that is drawn changes
+    # (docs/soften-plan.md case 12).
     mut("soft-not-passed-at-second-hatless", F_FACE, HAT_SECOND, HAT_SECOND.replace(", recolour, soft)", ", recolour)"), "(none)"),
     # The kid style has no brows and its neutral mouth is the soft mouth, so a soft block on it gives the same pictures (docs/soften-plan.md, "Not mutated, argued equivalent").
     mut("soft-block-on-the-kid-style", F_PATTERNS, '        "sad": { "eyes": "open", "mouth": "frown", "blush": true, "tear": true }\n      }\n    },\n    "young": {',

@@ -454,7 +454,7 @@ function settingsFitProblems([width, label, hint]) {
 
 // Sootsnarl's iris in the picture of each place: its own red before the switch is turned on, the soft amber after. A picture the cache holds from before the flip, or one drawn without the
 // flag, still has the red. Each place: `modes` (the screens that exist in Kid Mode and Adult Mode), `scenario`, `panel` (a panel that covers the picture, so it is closed before Settings open
-// and opened again after), `show` (brings the place up and counts the irises in its picture) and `extra` (more colours the place counts, read as the same names).
+// and opened again after), `foe` (the place also counts the wild creature's iris), `show` (brings the place up and counts the irises in its picture) and `leave` (how a place that is not closed with its panel's Close button is left).
 const IRIS = { red: C.redIris, amber: C.softIris };
 const sumRows = (rows) => rows.reduce((total, row) => Object.fromEntries(Object.keys(row).map((k) => [k, (total[k] ?? 0) + row[k]])), {});
 async function irisIn(g, spec, more = {}) {
@@ -688,7 +688,7 @@ const checks = {
     return `soft: plain ${a.plainBody}, no sick tint; off: grey ${b.greyBody}`;
   },
 
-  // 23: the hat it wore is on the creature asleep in its bed (a grave has none).
+  // 23: the hat it wore is drawn on the creature that fell asleep (a grave has none): the check reads that the crown's gem is in the picture; where the creature lies is dead-bed's.
   "dead-hat": async (open) => {
     const on = await open("dead-hat", true);
     const a = (await counts(on, C)).counts;
@@ -724,7 +724,7 @@ const checks = {
   },
 
   // 18b: died on a job (the job stays in the save). Look away with the arrow keys and tap Find. Soft on, Find goes to the bed, where the creature lies when there is no job (the same box round its
-  // body as the same scene without the job). Soft off, today's behaviour: Find goes to the job's bubble, so the grave stays out of the picture (pinned, so a change is noticed).
+  // body as the same scene without the job). Soft off, today's behaviour: Find goes to the job's bubble, so the grave stays out of the picture; the check reads only that no grave, grey body or plain body is in the picture after Find (pinned, so a change is noticed).
   "dead-job": async (open, env) => {
     const tol = 2 * env.dpr;
     const home = await open("dead-home", true);
@@ -733,8 +733,8 @@ const checks = {
     await panAwayThenFind(on, "ArrowRight");
     const a = await counts(on, C);
     if (!a.bounds.blanket || !want) throw new Error(`soft: no blanket in view after Find (${JSON.stringify(a.counts)})`);
-    // The same scene without the job is framed by the same Find rule, so that comparison alone cannot tell the bed from the grave: the mattress, two tiles clear of the grave's
-    // column, must lie wholly inside the picture (the grave's frame cuts it at the left edge).
+    // The same scene without the job is framed by the same Find rule, so that comparison alone cannot tell the bed from the grave: the grave is five tiles to the right of the starter bed
+    // (src/data/home.ts: DEAD_TILE column 7, the bed's three columns from column 1), so the mattress lies wholly inside the picture only when Find goes to the bed.
     const bed = a.bounds.mattress;
     if (!bed || !(bed.x0 > 0 && bed.x1 < a.width - 1)) throw new Error(`soft: after Find the mattress is not wholly in the picture (${JSON.stringify(bed)}, picture ${a.width} px wide)`);
     for (const k of ["x0", "y0", "x1", "y1"]) if (Math.abs(a.bounds.blanket[k] - want[k]) > tol) throw new Error(`soft: after Find the blanket's ${k} is ${a.bounds.blanket[k]}, and ${want[k]} for the same creature that had no job (more than ${tol} px)`);
@@ -742,7 +742,7 @@ const checks = {
     await panAwayThenFind(off, "ArrowLeft");
     const b = (await counts(off, C)).counts;
     expectEq([b.greyBody, b.tomb, b.plainBody], [0, 0, 0], "grey body, tombstone and plain body in view after Find with the switch off");
-    return `soft: Find lands on the bed (blanket ${JSON.stringify(a.bounds.blanket)}); off: Find lands on the bubble, the grave is out of view`;
+    return `soft: Find lands on the bed (blanket ${JSON.stringify(a.bounds.blanket)}); off: no grave, grey body or plain body in view after Find`;
   },
 
   // 25: the switch flipped while the card is up: the picture and the words follow each time, and the saved death is untouched.
@@ -784,6 +784,7 @@ const checks = {
       if (after && after.dirty) break;
       await g.page.waitForTimeout(100); // real time: the page's own clock is held
     }
+    // (savedAt is the page's Date.now, which setFixedTime holds at the start time in openGame: runFor moves only the timers)
     expectEq(after, { ...CLOUD_BEFORE, savedAt: g.t, dirty: true }, "the cloud record after the tap");
     expectEq(g.seen.other, [], "requests other than the look at the account (nothing is sent yet)");
     return `dirty is true and savedAt is the frozen clock (${g.t}) after one tap, nothing sent`;

@@ -11,6 +11,7 @@ the browser checker recipes-browser.mjs runs with only the check ids that the mu
 Usage:
   python3 mutate-recipes-ui.py    --check-targets   verify each `old` occurs exactly once in the copy; print the table
   python3 mutate-recipes-ui.py    --check-targets --equivalents   the same for the EQUIVALENT list (a displaced one is only found this way)
+  python3 mutate-recipes-ui.py    --only id1,id2    by hand: only these mutants (with --equivalents: from the EQUIVALENT list), the clean baseline only on the ids they name
   python3 mutate-recipes-ui.py                      clean baseline, every mutant, final clean rebuild
   python3 mutate-recipes-ui.py    --equivalents     clean baseline, then the EQUIVALENT mutants: every check must still pass (SURVIVED) for the run to be OK
 
@@ -511,6 +512,14 @@ def run(args):
         raise Stop("coverage: " + "; ".join(gaps))
     if args.equivalents:
         MUTANTS[:] = EQUIVALENT  # (the coverage check above ran on the real list)
+    baseline_ids = ALL_IDS
+    if args.only:
+        wanted = args.only.split(",")
+        unknown = [i for i in wanted if i not in {m["id"] for m in MUTANTS}]
+        if unknown:
+            raise Stop(f"--only names mutants that are not in the list being run: {unknown}")
+        MUTANTS[:] = [m for m in MUTANTS if m["id"] in wanted]
+        baseline_ids = sorted({i for m in MUTANTS for i in m["expect"]})  # (a by-hand run: the clean build is checked only on the ids these mutants name)
     if not args.check_targets:
         gen = subprocess.run([os.path.join(HERE, "gen-saves-recipes.sh")], capture_output=True, text=True)
         if gen.returncode != 0:
@@ -533,7 +542,7 @@ def run(args):
         base = Server("baseline")
         base.start()
         verify_serving(base.base, dist)
-        rc, text = run_checker(base.base, ALL_IDS, None, BASELINE_TIMEOUT, base_log, SIZE)
+        rc, text = run_checker(base.base, baseline_ids, None, BASELINE_TIMEOUT, base_log, SIZE)
         # a mutant that names its own window gets a clean run in that window first: a clean build that fails there would make every mutant of that window read as caught
         own = {}
         for mu in MUTANTS:
@@ -599,6 +608,7 @@ def main():
     ap.add_argument("--check-targets", action="store_true",
                     help="only verify that each old text occurs exactly once in the copy, and print the table")
     ap.add_argument("--equivalents", action="store_true", help="run the EQUIVALENT mutants instead: each must leave every check passing (SURVIVED)")
+    ap.add_argument("--only", help="run only these mutants (ids, comma separated), with the clean baseline on the check ids they name: for a by-hand look; not a counted run")
     args = ap.parse_args()
     assert PORT in range(4180, 4190), "this runner may use only ports 4180-4189"
     os.makedirs(LOGS, exist_ok=True)

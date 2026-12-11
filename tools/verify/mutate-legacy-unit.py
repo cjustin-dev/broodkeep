@@ -201,7 +201,7 @@ MUTANTS = [
     mut("legacy-colour-any-kind", F_RC, 'if (legacy?.kind !== "tint") return null;', "if (!legacy) return null;", R_LEGACYCOLOUR, T_REC),
     mut("colour-key-empty", F_RC, 'export const colourKey = (colour: string | null): string => (colour ? `:rc${colour}` : "");', 'export const colourKey = (colour: string | null): string => "";', R_KEY, T_REC),
     mut("face-key-without-colour", F_FACE, "${rows === form.idle ? 0 : 1}${colourKey(recolour)}${softKey(soft)}`;", "${rows === form.idle ? 0 : 1}${softKey(soft)}`;", R_CACHE, T_REC),
-    mut("face-hat-first-plain", F_FACE, "withHat(faceSprite(form, kind, frame, null, recolour, soft), hat,", "withHat(faceSprite(form, kind, frame), hat,", R_HAT, T_REC),
+    mut("face-hat-first-plain", F_FACE, "withHat(faceSprite(form, kind, frame, null, recolour, soft), hat,", "withHat(faceSprite(form, kind, frame, null, null, soft), hat,", R_HAT, T_REC),
     mut("face-base-palette-plain", F_FACE, "const palette = recolour ? recolourPalette(form.palette, recolour) : form.palette;", "const palette = form.palette;", R_ROWS, T_REC),
     # ---- the words ----
     mut("words-banned-word", F_LEG, '  none: "No gift",', '  none: "Lose the gift",', L_WORDS),
@@ -238,7 +238,7 @@ EQUIVALENT = [
     # `legacyOf` is only asked for a life that earned the strength (`best.points >= 5`), which has `best`: the default stat is never read.
     mut("legacy-of-default-stat", F_LEG, 'stat: life.best?.stat ?? "str" }', 'stat: life.best?.stat ?? "vit" }', "(none)", T_LEG),
     # `withHat` reads only the ROWS of its `first` argument (the crown row it keeps the hat near), and a recolour never changes rows, so the plain picture gives the same hat as the recoloured one.
-    mut("face-hat-second-plain", F_FACE, "second ? faceSprite(form, kind, 0, null, recolour, soft) : undefined", "second ? faceSprite(form, kind, 0) : undefined", "(none)", T_REC),
+    mut("face-hat-second-plain", F_FACE, "second ? faceSprite(form, kind, 0, null, recolour, soft) : undefined", "second ? faceSprite(form, kind, 0, null, null, soft) : undefined", "(none)", T_REC),
     # The flag is only ever written as `true` (the retire, the loader), so `=== true` and truthy find the same record.
     mut("waiting-life-truthy", F_LEG, "find((life) => life.waiting === true)", "find((life) => life.waiting)", "(none)", T_LEG),
 ]

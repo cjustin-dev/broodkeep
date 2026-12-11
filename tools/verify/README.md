@@ -252,7 +252,7 @@ python3 tools/verify/mutate-sound-ui.py
 python3 tools/verify/mutate-sound-ui.py --equivalents
 tools/verify/run-kid.sh
 
-# Soft Mode; it edits arena.ts, face.ts, habitat.ts, moment.ts, scene.ts, listen.ts, face-patterns.json, two soft.ts, forecast.ts, hud.ts, legacy.ts, retire.ts, state.ts, types.ts, AdultHud.tsx, App.tsx, BookPanel.tsx, ForecastPanel.tsx, GiftCard.tsx, Picker.tsx, SettingsPanel.tsx, ShopPanel.tsx, Stage.tsx, TrainGame.tsx, game.ts and the forms' index.ts, so first run --list on every unit runner and --check-targets (and --check-targets --equivalents where the runner takes it) on every UI runner, the older ones too (the soft flag changed the text their mutants replace)
+# Soft Mode; the slice changed (git diff --name-only against main) arena.ts, face.ts, habitat.ts, moment.ts, scene.ts, listen.ts, face-patterns.json, two soft.ts, forecast.ts, hud.ts, legacy.ts, retire.ts, state.ts, types.ts, AdultHud.tsx, App.tsx, BookPanel.tsx, ForecastPanel.tsx, GiftCard.tsx, Picker.tsx, SettingsPanel.tsx, ShopPanel.tsx, Stage.tsx, TrainGame.tsx, game.ts and the forms' index.ts, so first run --list on every unit runner and --check-targets (and --check-targets --equivalents where the runner takes it) on every UI runner, the older ones too (the soft flag changed the text their mutants replace)
 tools/verify/gen-saves-soft.sh
 python3 tools/verify/mutate-soft-unit.py --list
 python3 tools/verify/mutate-soft-ui.py --check-targets

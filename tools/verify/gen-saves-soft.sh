@@ -1,5 +1,5 @@
 #!/bin/bash
-# Writes the saved games the Soft Mode browser checks and contact sheet start from to $VERIFY_OUT/saves (soft-<scenario>-<mode>-<on|off>.json).
+# Writes the saved games the Soft Mode browser checks start from to $VERIFY_OUT/saves (soft-<scenario>-<mode>-<on|off>.json).
 # The run scripts call it each time, so the saves follow src/game/state.ts. TZ=UTC: bedtime reads the clock's hour, and the browser window is in UTC.
 . "$(dirname "$0")/lib.sh"
 cd "$ROOT" || exit 2
