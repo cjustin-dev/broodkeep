@@ -458,7 +458,7 @@ function settingsFitProblems([width, label, hint]) {
 const IRIS = { red: C.redIris, amber: C.softIris };
 const LIVE = 6; // the reads of a place drawn live (irisIn)
 const sumRows = (rows) => rows.reduce((total, row) => Object.fromEntries(Object.keys(row).map((k) => [k, (total[k] ?? 0) + row[k]])), {});
-// A creature drawn live blinks (0.16 s every 2.5 to 5.5 s, src/art/idle.ts BLINK) and a blink has no iris: one read of the room, the habitat or the arena found 0 and 0 on a real run. A live place is
+// A creature drawn live blinks (0.16 s, then 2.5 to 5.5 s until the next, src/art/idle.ts BLINK) and a blink has no iris (the closed eyes are lid cells only, src/data/face-patterns.json): one read of the Kid habitat after the flip found 0 and 0 in a run. A live place is
 // read `samples` times, 100 ms of the page's clock apart, and each colour keeps its largest count: the red of a stale picture and the amber of a redrawn one are each in every sample that is not a blink (a blink spans at most two of the six).
 async function irisIn(g, spec, more = {}, samples = 1) {
   let best = null;
