@@ -733,8 +733,9 @@ const checks = {
     await panAwayThenFind(on, "ArrowRight");
     const a = await counts(on, C);
     if (!a.bounds.blanket || !want) throw new Error(`soft: no blanket in view after Find (${JSON.stringify(a.counts)})`);
-    // The same scene without the job is framed by the same Find rule, so that comparison alone cannot tell the bed from the grave: the grave is five tiles to the right of the starter bed
-    // (src/data/home.ts: DEAD_TILE column 7, the bed's three columns from column 1), so the mattress lies wholly inside the picture only when Find goes to the bed.
+    // The same scene without the job is framed by the same Find rule, so that comparison alone cannot tell the bed from the grave: the grave's middle is at x 180
+    // (src/data/home.ts DEAD_TILE column 7: 7 * 24 + 12) and the starter bed's at x 60 (column 1: 1 * 24 + 8, plus half of BED_WIDTH 56), 120 game pixels apart, so the mattress lies
+    // wholly inside the picture only when Find goes to the bed.
     const bed = a.bounds.mattress;
     if (!bed || !(bed.x0 > 0 && bed.x1 < a.width - 1)) throw new Error(`soft: after Find the mattress is not wholly in the picture (${JSON.stringify(bed)}, picture ${a.width} px wide)`);
     for (const k of ["x0", "y0", "x1", "y1"]) if (Math.abs(a.bounds.blanket[k] - want[k]) > tol) throw new Error(`soft: after Find the blanket's ${k} is ${a.bounds.blanket[k]}, and ${want[k]} for the same creature that had no job (more than ${tol} px)`);
