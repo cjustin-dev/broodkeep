@@ -456,11 +456,20 @@ function settingsFitProblems([width, label, hint]) {
 // flag, still has the red. Each place: `modes` (the screens that exist in Kid Mode and Adult Mode), `scenario`, `panel` (a panel that covers the picture, so it is closed before Settings open
 // and opened again after), `foe` (the place also counts the wild creature's iris), `show` (brings the place up and counts the irises in its picture) and `leave` (how a place that is not closed with its panel's Close button is left).
 const IRIS = { red: C.redIris, amber: C.softIris };
+const LIVE = 6; // the reads of a place drawn live (irisIn)
 const sumRows = (rows) => rows.reduce((total, row) => Object.fromEntries(Object.keys(row).map((k) => [k, (total[k] ?? 0) + row[k]])), {});
-async function irisIn(g, spec, more = {}) {
-  const rows = await g.page.evaluate(countIn, { ...spec, groups: { ...IRIS, ...more } });
-  if (rows.length === 0) throw new Error(`no picture for ${JSON.stringify(spec)}`);
-  return sumRows(rows);
+// A creature drawn live blinks (0.16 s every 2.5 to 5.5 s, src/art/idle.ts BLINK) and a blink has no iris: one read of the room, the habitat or the arena found 0 and 0 on a real run. A live place is
+// read `samples` times, 100 ms of the page's clock apart, and each colour keeps its largest count: the red of a stale picture and the amber of a redrawn one are each in every sample that is not a blink (a blink spans at most two of the six).
+async function irisIn(g, spec, more = {}, samples = 1) {
+  let best = null;
+  for (let i = 0; i < samples; i++) {
+    if (i > 0) await frames(g, 100);
+    const rows = await g.page.evaluate(countIn, { ...spec, groups: { ...IRIS, ...more } });
+    if (rows.length === 0) throw new Error(`no picture for ${JSON.stringify(spec)}`);
+    const now = sumRows(rows);
+    best = best ? Object.fromEntries(Object.keys(now).map((k) => [k, Math.max(best[k], now[k])])) : now;
+  }
+  return best;
 }
 const clickNamed = (g, name, opts = {}) => g.page.getByRole("button", { name, ...opts }).click({ timeout: 5000 });
 const gotoScreen = async (g, label) => {
@@ -489,14 +498,14 @@ const PLACES = {
   room: {
     modes: BOTH,
     panel: false,
-    show: (g) => irisIn(g, { selector: "canvas.room" }),
+    show: (g) => irisIn(g, { selector: "canvas.room" }, {}, LIVE),
   },
   habitat: {
     modes: BOTH,
     panel: false,
     show: async (g) => {
       await gotoScreen(g, "Habitat");
-      return irisIn(g, { selector: "canvas.room" });
+      return irisIn(g, { selector: "canvas.room" }, {}, LIVE);
     },
   },
   arena: {
@@ -511,7 +520,7 @@ const PLACES = {
         await frames(g, 1500);
         g.fighting = true;
       }
-      return irisIn(g, { selector: "canvas.room" }, { foeRed: C.foeIris });
+      return irisIn(g, { selector: "canvas.room" }, { foeRed: C.foeIris }, LIVE);
     },
   },
   // The arena before a fight starts: only the player's creature is drawn (a different picture id from the fight's, src/art/arena.ts).
@@ -524,7 +533,7 @@ const PLACES = {
         await gotoScreen(g, "Arena");
         g.inArena = true;
       }
-      return irisIn(g, { selector: "canvas.room" });
+      return irisIn(g, { selector: "canvas.room" }, {}, LIVE);
     },
   },
   "book-cell": {
