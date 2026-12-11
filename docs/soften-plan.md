@@ -3,7 +3,8 @@
 Started 2026-12-11 on the owner's "start the soften mode plan", the next item of the order I gave (Kid-compare Book page, PINs, soften mode), under the
 standing orders of 2026-11-25 ("build out the rest", one pull request per slice, the owner merges) and 2026-11-28 ("a beautiful, engaging game").
 Branch `soften-mode` in ~/broodkeep-a3, off `origin/main` 7ac232c.
-Status: **plan version 1, not reviewed. Nothing is built.** Facts below were read in the code on that commit; a number written "will" is a plan, and a
+Status: **plan version 2** (version 1 had one cheap-model review that found 18 problems; section 8 and `docs/progress.md` say what was done with each; version 2 is
+not reviewed yet). **Nothing is built.** Facts below were read in the code on that commit; a number written "will" is a plan, and a
 behaviour written "not tried" has not been run.
 
 What the spec already says (all in CLAUDE.md): line 140, "creatures with a scary edge get a rounder, friendlier 'soft look' and a cute nickname for that
@@ -54,7 +55,10 @@ only in the developer panel (`src/ui/DevPanel.tsx:227`; the other `.log` hits in
 (`src/art/scene.ts`): `dead` at `:124`, a grey tint at `:130-133`, no hat at `:144`, not on the bed and at the grave spot at `:147-149`, a tombstone at
 `:163-165`; the lights-off overlay is for `alive && c.sleep` only (`:193-194`). `pickFace` returns the lying picture for asleep and dead alike, but only an asleep
 creature breathes (`src/art/face.ts:240-241`). Both worlds have `spots.bed`, `spots.dead` and `spots.stone` (`src/art/spots.ts`; the home's bed is
-`bedLying`). The camera's Find button aims at the grave for a dead creature and at the bed for an asleep one (`src/ui/Stage.tsx:198-199`).
+`bedLying`). The camera's Find button aims at the grave for a dead creature and at the bed for an asleep one (`src/ui/Stage.tsx:198-199`). A dead creature is always in the home world: `worldOf` (`Stage.tsx:109-112`) gives the one-line
+world only to an alive creature in a field, the habitat or the arena. Death clears `call` and `sleep` (`care.ts:134-135`) but not `sick`, so a creature that
+died sick would keep the green sick tint (`scene.ts:130-134`) if it were drawn as an asleep one. `Nav` shows only for an alive creature (`App.tsx:156`), so it
+is hidden while dead.
 
 **Sound.** `cueBetween` returns `"died"` for alive to dead (`src/audio/listen.ts:29`); `Game.listen()` calls it (`src/ui/game.ts:822-828`). The `died` cue is at
 `src/data/sounds.ts:178` and the bedtime cue `lights-out` at `:172`. Tests: `tests/sound-listen.test.ts` (the pure function) and `tests/sound-game.test.ts`
@@ -74,13 +78,16 @@ least 0.6): scorchlet `#ff6a3a`, ashwing `#ff6a3a`, sootsnarl `#ff5a2a`, spitewi
 
 **Where a creature is drawn.** `faceSprite(form, kind, frame, hat, recolour)` (`face.ts:215`) is the one factory, cached by a key that ends in
 `colourKey(recolour)` (`:217`). It has **15 calls in 9 files** outside `face.ts` (`ForecastPanel` 1, `Picker` 1, `ShopPanel` 1, `moment` 2, `BookPanel` 4,
-`TrainGame` 1, `habitat` 1, `arena` 2, `scene` 2), and **11 picture ids built with `colourKey`** in the same 9 files (`ForecastPanel.tsx:42`,
+`TrainGame` 1, `habitat` 1, `arena` 2, `scene` 2; `face.ts` also calls itself twice, at `:221`, for the hatless picture and the second frame), and **11 picture ids built with `colourKey`** in the same 9 files (`ForecastPanel.tsx:42`,
 `Picker.tsx:20`, `ShopPanel.tsx:56`, `moment.ts:155` and `:164`, `BookPanel.tsx:119`, `TrainGame.tsx:351`, `habitat.ts:127`, `arena.ts:185` and `:264`,
-`scene.ts:146`). A picture whose id lacks the new flag would keep showing the old picture after the switch is flipped.
+`scene.ts:146`), plus **3 Book ids**, `book:${found ? "face" : "dark"}:${id}` at `BookPanel.tsx:27,46,64`, which have no colour part (a Book silhouette is the same
+picture in one colour, `src/art/silhouette.ts`), 14 ids in all. `Pic` and `spriteCanvas` cache by id (`src/ui/Icon.tsx:15-19`, `src/art/pixel.ts:34-37`; read, not
+run). A picture whose id lacks the new flag would keep showing the old picture after the switch is flipped.
 
-**Names.** A form's name is read at 15 places the player sees (`Stage.tsx:65,72,665`, `ForecastPanel.tsx:45,140`, `BookPanel.tsx:28,44,47,59,217`,
-`AdultHud.tsx:83,231`, `App.tsx:45`, `retire.ts:44`, `forecast.ts:245`) and in log lines (`sim.ts`, `book.ts`, `actions.ts`, `perfect.ts`, `fight.ts`), which
-only the developer panel prints.
+**Names.** A form's name reaches the player at 20 lines (review 1 counted them; checked): `Stage.tsx:65,72,665`, `ForecastPanel.tsx:45,140`,
+`BookPanel.tsx:28,44,47,59,130,138,217,251` (`:130` goes through `legacyText.wears`, which calls `formName` at `src/game/legacy.ts:111`), `AdultHud.tsx:83,231`,
+`App.tsx:45`, `GiftCard.tsx:63` (the heading and the intro), `retire.ts:39` (the retire card's name; `:44` is where `formName` is defined), `game.ts:562` (a spoken
+line) and `forecast.ts:245`. The log lines (`sim.ts`, `book.ts`, `actions.ts`, `perfect.ts`, `fight.ts`) are printed only by the developer panel (`DevPanel.tsx:227`).
 
 **Size.** The main chunk is 658.15 kB (the counted build of slice 2; `src`, `tests` and `tools` have not changed since) against the warning limit 670
 (`vite.config.ts:38`): 11.85 kB of room.
@@ -109,9 +116,11 @@ idle must not win over the device in use, and the older save goes to the backups
    purpose:** tusks (Brinetusk, Tuskmole, Rustgill), horns (Gravelhorn), spikes (Spinewad, Murkfang's fins), bat wings (Ashwing, Sootsnarl): with a smiling
    face they read as features, not threats. The owner may name a form to redraw; that would be its own art step.
 6. **Which looks change.** In the young and adult styles only `open` and `up` (the two with angry brows) take a soft version: no brows, the mouth `soft`
-   (the kid style's smile, 6 wide, which centres on every canvas size: 20, 24, 36 and 48). Every other look keeps its pattern. **A form's own custom mouths are
-   ignored in every look while soft is on** (Murkfang's `smile` is also jagged, and `happy` uses `smile`). A form with `mouth: null` stays mouthless. A
-   kid or baby form is pixel-identical in soft mode, so the rule can run on every form without a case per stage.
+   (the kid style's `neutral` mouth, `M....M` over `.MMMM.`, 6 wide, which centres on every canvas size: 20, 24, 36 and 48; not the kid `smile`, which is 4 wide).
+   Every other look keeps the style's standard pattern, **except that a form's own custom mouths are ignored in every look while soft is on** (Murkfang's
+   `smile` is also jagged, and `happy` uses `smile`; so the 11 custom-mouth forms change in `half`, `closed`, `happy`, `yawn` and `sad` too). A form with
+   `mouth: null` stays mouthless. A kid or baby form is pixel-identical in soft mode (no brows, the same mouth, no custom mouths), so the rule can run on
+   every form without a case per stage.
 7. **One source for the patterns.** The soft entries go in `face-patterns.json` (a `soft` block per style: the two looks and the `soft` mouth), read by
    `face.ts` and by `lib.stamp_face` (a new `soft` argument), so a contact sheet still shows what the game shows, and `face_hashes.py` writes a `soft` set
    of hashes into the same fixture that `tests/face.test.ts` already compares.
@@ -119,25 +128,40 @@ idle must not win over the device in use, and the older save goes to the backups
    into `Form.softLook` in `src/data/forms/index.ts:15` (the type gets `{ palette: Record<string, string> } | null`). The amber is chosen on the contact sheet
    (the mock used hue 0.11, saturation 0.8, brightness 0.95). A recoloured creature (the legacy gift) keeps its soft iris: the colour swap never touches the
    face letters (`FACE_LETTERS`, `src/art/recolour.ts:9`, which includes `I`).
-9. **Plumbing, so a site cannot be missed.** `faceSprite` gets a sixth parameter, `soft: boolean`, **required** (no default), so a call that does not pass it
-   fails `npm run typecheck`. The cache key and every picture id gain a `softKey(soft)` next to `colourKey(...)`; one exported helper builds the id string
-   for the seven `spriteCanvas` ids of the form `form:...` (`moment` 2, `habitat`, `arena` 2, `scene`, `ShopPanel`),
-   and a source-scan test fails any line outside `face.ts` and `recolour.ts` that calls `colourKey(` without `softKey(`. `isSoft(save)` lives in a small new
-   `src/game/soft.ts`. `moment.ts` and `habitat.ts` do not have the save today, so they take the flag as a parameter from their caller.
-10. **The fell-asleep picture is the asleep picture.** In `scene.ts` a dead creature with soft on is drawn exactly as an asleep one in bed: the breathing lying
-    picture, the hat, the blanket and the floating z, at `spots.bed(size)`, with no grey tint and no tombstone, and in the home it does not walk first (it is
-    placed at the bed, as the old room places an asleep one). No lights-off overlay (the room stays lit; the overlay is for `alive && c.sleep` already). The
-    camera's Find goes to the bed (`Stage.tsx:198`). The grave and tombstone code stay for soft off, so nothing about the old scene changes.
+9. **Plumbing, so a site cannot be missed.** `faceSprite` gets a sixth parameter `soft`, optional and `false` by default. It is not required because
+   `tsconfig.json` includes `tests`, and a required parameter would fail `npm run typecheck` at the 49 `faceSprite(` lines in `tests/` (`book` 1, `face` 9,
+   `hats` 21, `recolour` 18). What catches a missed `src` site is the scan that already exists: `tests/recolour.test.ts:215-238` reads every `faceSprite(` call
+   in `src`, pins the count (15) and pins the text of the calls that pass no fifth argument. It is extended to require the sixth argument in all 15 (its
+   pinned list of plain calls goes: the blanket call in `scene.ts` and the three Book calls pass `soft` too, the blanket because its rows come from the soft
+   picture), and its count is recomputed from the code. The cache key and every picture id gain a `softKey(soft)` next to `colourKey(...)`: the 14 ids of
+   section 2, of which the 7 `spriteCanvas` ids of the form `form:...` (`moment` 2, `habitat`, `arena` 2, `scene`, `ShopPanel`) are built by one exported
+   helper. A second scan reads the 9 files, finds each picture id (a template literal passed as a `Pic` `id` or as the second argument of `spriteCanvas`),
+   pins their count at 14 and fails any that lacks `softKey(`. `isSoft(save)` lives in a small new `src/game/soft.ts`. `drawHabitat` already has the save
+   (`habitat.ts:136`); `drawMomentUnder` does not (`moment.ts:126`), so it takes the flag as a parameter from its caller.
+10. **The fell-asleep picture is the asleep picture, through a soft-dead branch.** A dead creature is not `asleep` in the scene (death clears `c.sleep`,
+    `care.ts:135`), so `scene.ts` gets one flag, `softDead = dead && soft`, and treats it as asleep and in bed wherever the code asks: `inBed` and `onBed` true at
+    once (in the home it does not walk first), the face from `pickFace(view, true, false)` (the breathing lying picture; `pickFace` never breathes for a dead
+    one, `face.ts:241`), the hat worn (`scene.ts:144` is `dead ? null : ...`), the blanket and the floating z, at `spots.bed(size)`, no tombstone, and **no
+    tint at all**: a creature that died sick would otherwise get the green sick tint, so the tint is skipped for `softDead`. The room does not dim: the
+    lights-out overlay stays for `alive && c.sleep`, because a dim room under the card all day would look like a fault (section 7 question 3 asks if you
+    want it dimmed). The camera's Find goes to the bed (`Stage.tsx:198`). `Nav` and the action bar stay hidden while dead, as now. The grave, the tombstone
+    and `MEMORIAL` (the reserved floor, `src/data/home.ts:191`) stay as they are, so the old scene and the layout rules do not change; a soft player just
+    cannot put a solid piece on the old grave tiles, which nobody sees. A dead creature is always in the home world, so the one-line room's `spots.dead` is
+    not reached and needs no soft case.
 11. **Words.** A new `src/data/soft.ts` table holds every soft string (the card title and a hint per cause, the screen reader line, the HUD label); the old
     strings stay where they are. Proposed text (the owner's copy review, section 7 question 3): title `"{name} fell asleep."`; hints `hunger` "It got very
     hungry and needed a long rest.", `sickness` "It was not feeling well and needed a long rest.", `neglect` "It was alone for a long time and needed a long
-    rest."; screen reader "{name} fell asleep."; HUD "Fell asleep". The button stays "New egg".
-12. **Sound.** `cueBetween(before, after, soft)` (a required third parameter) returns `"lights-out"` instead of `"died"` for alive to dead when soft is on;
-    every other transition, and the jump rule that silences a catch-up, are untouched. `Game.listen()` passes `isSoft(this.save)`.
+    rest."; screen reader "{name} fell asleep."; HUD "Fell asleep". The button stays "New egg". CLAUDE.md:124 says "goes to sleep" and :140 "fell asleep"; the card uses "fell asleep" because it shows what has
+    already happened, and :124 needs no edit.
+12. **Sound.** `cueBetween(before, after, soft)` (an optional third parameter, `false` by default, so the 26 calls in `tests/sound-listen.test.ts` stay) returns
+    `"lights-out"` instead of `"died"` for alive to dead when soft is on; every other transition, and the jump rule that silences a catch-up, are untouched.
+    `Game.listen()` (`game.ts:822-828`, the only `src` caller) passes `isSoft(this.save)`, and `tests/sound-game.test.ts` covers that wiring. The cue is a lullaby of
+    four slow notes down (`sounds.ts:171-175`), which fits a creature going to sleep; `lights-out` is only its id.
 13. **Nicknames (the last step).** A table in `src/data/soft.ts`: formId to nickname, only for names that sound scary. Proposed (the owner's call, question 4):
     Murkfang Murky, Gutterfang Gutty, Rustgill Rusty, Spinewad Spiny, Sootsnarl Sooty, Spitewing Buzzy, Scrapjaw Scrappy, Tuskmole Tuskie, Bogviper Bogsy,
-    Rampclaw Rampy, Chipclaw Chippy, Tatterwing Tatty. One helper `nameOf(formId, soft)` returns the nickname when soft and listed, else the form's name; the
-    the 15 player-facing sites call it. The log lines keep real names (developer panel only). A nickname is never longer than the name it replaces, is
+    Rampclaw Rampy, Chipclaw Chippy, Tatterwing Tatty. One helper `nameOf(formId, soft)` returns the nickname when soft and listed, else the form's name; `formName` (`retire.ts:44`, used by the Book, the gift card,
+    the retire card and the spoken line) takes the flag, and the 20 sites of section 2 call one or the other. This is the costly part of the slice (20 sites, one
+    of them through `legacyText.wears`), which is why it is last and can be cut. The log lines keep real names (developer panel only). A nickname is never longer than the name it replaces, is
     unique among all names and nicknames, and is plain ASCII, so the Book cells that fit now still fit.
 14. **Dev panel unchanged.** "Egg after death" and "Dev: creature died" keep their words (adult only, behind the 7 taps and the PIN).
 15. **Bundle.** Estimate 3 to 5 kB (patterns, two small tables, three branches); it stays under 670 if so. It is measured after the build, not assumed. If it
@@ -169,18 +193,21 @@ idle must not win over the device in use, and the older save goes to the backups
     A form that is not on the list has `softLook: null`.
 12. Soft with the legacy colour (recolour) and with a hat: the body hue and the hat are as normal, the iris is the soft one (unit on the sprite rows and palette).
 13. The cache: soft and normal are separate entries; the same call twice returns the same object; flipping soft on and off returns each entry again (unit).
-14. Every caller passes the flag (typecheck), and no line outside `face.ts` and `recolour.ts` calls `colourKey(` without `softKey(` (source scan, a count
-    computed from the code, not a constant in the test).
-15. Flipping the switch while a screen is open redraws at once, with no reload: the room, an open Book card, the Forecast picture, the arena (both fighters,
-    the foe too), the hatch scene, the Shop preview, the Picker tile of another profile (it reads its own save, not the open one's) (browser, each by a pixel
-    read of the iris at a known spot; expected colours are literals from the data).
+14. Every `faceSprite(` call in `src` outside `face.ts` passes the sixth argument, and each of the 14 picture ids contains `softKey(` (the two scans of decision 9;
+    the counts are computed from the code, and a new site changes a count and fails the test).
+15. Flipping the switch while a screen is open redraws at once, with no reload, on every screen that draws a creature: the room, a Book cell and an open Book
+    card, the Forecast picture, the arena (both fighters, the foe too), the habitat, the Train game's face, the hatch scene and the Shop preview (browser, each by a
+    pixel read of the iris at a known spot; expected colours are literals from the data).
+15b. The Picker tile reads its own profile's soft flag when it mounts (the picker shows only at the start of a session, so nothing flips under it): two
+    profiles, one soft and one not, and the two tiles' irises differ accordingly (browser).
 
 **Fell asleep.**
 16. Soft off, dead: unchanged. The tombstone pixels are there and the body is grey tinted (browser, literal colours); the card reads "has passed away."
-17. Soft on, dead, in the old one-line room and in the home: the lying creature is at the bed's spot, the blanket and z are drawn, the tombstone spot shows
-    the floor, and no body pixel has the grey tint (browser).
-18. Soft on, dead, in the home with the bed moved in Decorate mode: the creature is at the moved bed (browser; `bedLying` reads the layout). The camera's Find
-    goes to the bed, not the grave.
+17. Soft on, dead, in the home (a dead creature is always in the home world): the lying creature is at the bed's spot, the blanket and z are drawn, the
+    tombstone spot shows the floor, and no body pixel has the grey tint (browser).
+17b. Soft on, dead of sickness (`sick` true): no body pixel has the green sick tint either (browser).
+18. Soft on, dead, in the home with the bed moved in Decorate mode: the creature is at the moved bed (browser; the expected position is a literal pixel position worked out by hand for the saved layout, not read from `bedLying`). The
+    camera's Find goes to the bed, not the grave.
 19. Soft on, dead: the visible words contain "fell asleep" and none of "passed away", "died", "dead", "death" (browser reads the page text; a unit test scans
     the whole `softText` table for the same words as well).
 20. Each death cause (`hunger`, `sickness`, `neglect`) has a soft hint (unit over the keys of `deathText`, so a new cause without one fails).
@@ -196,8 +223,9 @@ idle must not win over the device in use, and the older save goes to the backups
 26. `nameOf` returns the nickname only when soft is on and the form is listed; unknown ids keep the existing fallback ("A creature" in `retire.ts:44`).
 27. The table: every key is a real form id; nicknames are unique, differ from every form name, are never longer than the name they replace, plain ASCII
     letters, and contain none of the banned words (unit).
-28. No file in `src/ui` reads a form's `.name` except through `nameOf` (source scan with a short allow list: `DevTree.tsx` and the fields' own names; the list
-    is computed at build and written in the test).
+28. No file in `src/ui` or `src/game` prints a form's name except through `nameOf` or `formName` (a source scan that matches `.name` on a form, `formName(`,
+    `getForm(` and `forms[`, with an allow list: the 20 sites of section 2, `DevTree.tsx`, `DevPanel.tsx` and the log lines; the list is computed at build and
+    written in the test).
 29. The Book shows the nickname in a raised cell and on its card with soft on, the real name with it off, and an unraised cell stays "???" (browser). Each
     name fits its box: a Range measure at 320, 360, 390 and `scrollWidth <= W` on every screen touched.
 
@@ -207,16 +235,21 @@ where W is the width the run set.
 ## 5. Mutants (a unit runner `mutate-soft-unit.py` and a screen runner `mutate-soft-ui.py`, in the pattern of `mutate-pins-*`; each names the check that must fail)
 
 Unit (the failing test is named when the runner is written): `isSoft` as `Boolean(...)` (case 1); the soft brows kept on `open`; on `up` not overridden; the
-soft mouth not applied; custom mouths ignored only for `open` and `up`; custom mouths not ignored; soft applied to the kid style; soft changing the `sad`
-brows; a mouth added to a mouthless form (case 9); the soft mouth off centre by one; a soft iris dropped from each of the six (six mutants, or one that
-drops the last; the runner decides); a soft iris equal to the old one; the soft palette replacing the whole palette; recolour dropped when soft; the soft
-cache key missing from the key; `softKey` missing from one of the 11 id lines (the scan); the death hint missing for one cause; a banned word in a hint;
+soft mouth not applied; custom mouths ignored only for `open` and `up`; custom mouths not ignored; soft changing the `sad` brows; a mouth added to a mouthless form (case 9); the soft mouth off centre by one; a soft iris dropped from each of the six (six mutants, one per form); a soft iris equal to the old one; the soft palette replacing the whole palette; recolour dropped when soft; the soft
+cache key missing from the key; `softKey` missing from one of the 14 id lines (the scan); a 15th id added without it (the count); one `faceSprite(` call left without the sixth argument (the scan); the death hint missing for one cause; a banned word in a hint;
 `contextLine` soft label ignored; the AdultHud label ignored; `cueBetween` ignoring soft; the jump rule skipped in the soft branch; `Game.listen` not
-passing the flag; `nameOf` ignoring soft; `nameOf` returning a nickname when soft is off; a duplicate nickname; a `.name` read left in `src/ui`.
+passing the flag; `nameOf` ignoring soft; `nameOf` returning a nickname when soft is off; a duplicate nickname; a nickname longer than its name; a nickname with a banned word; a name read left in
+`src/ui` or `src/game` (the scan).
 
-Screen: the checkbox missing; the checkbox writing `adultMode`; the toggle not saving; the Settings gate not reaching the checkbox (a kid profile with an adult
-PIN shows it with no pad); `softKey` dropped from the `scene` id, from the `arena` ids, from the `moment` ids, from `ShopPanel`, from `Picker`, from
-`BookPanel`, from `Forecast` (each fails the redraw check of case 15 on its own screen); the scene ignoring soft; the tombstone drawn when soft; the grey tint
+Not mutated, argued equivalent: soft applied to the kid style. The kid style has no brows and its `neutral` mouth is the soft mouth, and no kid form has custom
+mouths, so the output is equal and no test can fail it (case 7 stays as a plain test). It is applied once by hand at build before it is written into an
+equivalents list.
+
+Screen: the checkbox missing; the checkbox writing `adultMode`; the toggle not saving; the checkbox 30 px high (case 3); the checkbox changing the save without `game.act`, so the flip is not a touch (case 5); the Settings gate not reaching the
+checkbox (a kid profile with an adult PIN shows it with no pad); `softKey` dropped from the `scene` id, from the `arena` ids, from the `moment` ids, from
+`ShopPanel`, from `Picker` (case 15b), from `habitat`, from `TrainGame`, from the three Book ids, from `Forecast` (each fails the redraw check of case 15 on its own
+screen); the hat left off the fell-asleep picture (case 23); the sick tint kept (case 17b); the flip clearing `save.death` (case 25); a nickname wider than a Book
+cell (case 29); the Settings hint set to no wrap (case 30); the scene ignoring soft; the tombstone drawn when soft; the grey tint
 kept when soft; the bed spot not used in the home; Find still at the grave; the card text not swapped; the New egg button missing on the soft card; a
 nickname not used in the Book; a nickname used when soft is off. Argued equivalents (if any) are applied once by hand before they are written down.
 
@@ -229,12 +262,12 @@ Each step ends with the gates that apply, and the review of each new script come
    Choose the amber there.
 2. **The switch and the data:** `settings.softMode`, `src/game/soft.ts`, the Settings checkbox, `src/data/soft.ts`, the patterns in `face-patterns.json`,
    `stampFace` soft, `Form.softLook`. No screen draws soft yet. Unit tests (cases 1, 2, 6 to 14).
-3. **Plumbing:** the required `soft` argument and `softKey` at the 15 calls and 11 ids. Gate: **Kid compare against `main` with soft off must say 0 differences
+3. **Plumbing:** the optional `soft` argument at the 15 calls, and `softKey` at the 14 ids; the extended scans in `tests/recolour.test.ts` (decision 9). Gate: **Kid compare against `main` with soft off must say 0 differences
    over 78 pages** (the regression gate for the plumbing). It does not visit Settings (`known-issues.md:757`) and it throws on any
    save that is neither an egg nor alive (`tools/verify/kid-compare.mjs:111-112`), so a dead creature is never compared; Settings and the dead scene are
    the browser script's job (the start pad and the developer panel are not touched by this slice). Then the browser cases 3, 4, 15.
 4. **Fell asleep:** scene, the card, the aria text, the HUDs, the sound, Find. Browser cases 16 to 25.
-5. **Nicknames:** `nameOf` and its 15 sites; cases 26 to 29.
+5. **Nicknames:** `nameOf`, `formName` and the 20 sites; cases 26 to 29.
 6. **Verification tools:** `tools/verify/soft-browser.mjs` (with `run-soft.sh` on `lib.sh`, saves from a `gen-saves-soft.ts`), the two mutation runners, a
    contact sheet script for the browser screens. Reviewed (cheap model, no files created) before any run; then the counted batch under one `touch`.
 7. **Older runners:** after the edits, run every unit runner's `--list` and every screen runner's `--check-targets` and `--check-targets --equivalents`
@@ -254,7 +287,7 @@ and `src/audio/README.md` if they list what they hold, and, after the owner's ye
 1. **Name of the switch.** Default "Soft Mode", with the hint "Friendlier faces. A creature that runs out of care falls asleep instead of passing away. It is
    saved for this player only." (parallel to "Adult Mode").
 2. **Default for a new kid profile.** Default: off, and the grown-up turns it on. Alternative: on for every new kid profile (more plumbing).
-3. **The "fell asleep" words** in decision 11. Say what you want to read to a child.
+3. **The "fell asleep" words** in decision 11, and whether the room should dim (default: it does not; decision 10). Say what you want to read to a child.
 4. **Nicknames** in decision 13: keep, change a name, or drop them (the last step can be left out).
 5. **Tusks, horns, spikes and wings stay** (decision 5). Name any form you want redrawn and I will plan it as its own art step.
 6. **Befriending visitors and the Book wording "met"** wait for their own slice (section 1). Say if you want either in this one.
@@ -262,7 +295,17 @@ and `src/audio/README.md` if they list what they hold, and, after the owner's ye
    save, and soften mode comes with its own slice.` with `settings)`. The settings, soft mode included, live inside the save.`; line 140, replace the last
    sentence ("Which of the 64 forms ... Phase 5 starts.") with the decision as built.
 8. **The holes** (decision 2): a profile without an adult PIN can be flipped by the child using it. Same as the other Settings holes; no new lock.
+9. **A suggestion, not in the plan:** on the Picker, show a creature that fell asleep with closed eyes (today a dead creature's tile shows the awake face,
+   `Picker.tsx:19`). One condition and one more case. Default: not done.
 
 ## 8. Review log
 
-(none yet)
+**Review 1** (cheap-model `reviewer`, version 1 at 695c66f, brief `brief-soften-plan-1.md`, scratch-only): **18 findings**, report saved verbatim as
+`review-soften-plan-1.md` (scratch-only). All 18 were checked against the code and taken (the full dispositions, with the reviewer's words, are in
+`docs/progress.md`): 1 (20 name sites, not 15), 2 and 3 (the tests would not typecheck with a required argument; decision 9 now makes it optional and extends the
+existing scan in `tests/recolour.test.ts`), 4 (decision 6 reworded), 5 (CLAUDE.md:124 named in decision 11), 6 (a dead creature is home-only), 7 (habitat and
+TrainGame added), 8 (Book ids), 9 (the equivalent mutant dropped), 10 (literal bed pixels), 11 (mutants added), 12 (habitat has the save), 13 (the soft-dead
+scene branch written out), 14 (`neutral`), 15 (the lullaby choice stated), 16 (the Picker case restated), 17 (sick tint), 18 (`MEMORIAL` stays).
+The reviewer also reported one stray redirect attempt, denied; no file was created.
+
+(Version 2 has not been reviewed.)
