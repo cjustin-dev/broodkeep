@@ -76,19 +76,19 @@ STATE = "src/game/state.ts"
 ACT = "src/game/actions.ts"
 
 # Text the cell, the card and the lives list share with other lines is anchored on a neighbour.
-CELL_LABEL = "aria-label={cellLabel(found, form.name, perfect)} aria-expanded={open}"
+CELL_LABEL = "aria-label={cellLabel(found, formName(id, soft), perfect)} aria-expanded={open}"
 COUNT_STAR = "{adult && stars > 0 && perfectText.count(stars)}"
 LIFE_STAR_IF = "{adult && life.perfect === true && ("
 FC_KEPT_IF = '{f.perfect?.kind === "kept" && ('
 STRIP_CSS = ".book-star-strip {\n  width: 100%;\n  height: 16px;"
 CARD_BLOCK = (
     "                {adult && open !== null && row.includes(open) && (\n"
-    "                  <RecipeCard id={open} found={found.has(open)} perfect={found.has(open) && starred.has(open)} raised={found} onClose={() => close(open)} />\n"
+    "                  <RecipeCard id={open} found={found.has(open)} perfect={found.has(open) && starred.has(open)} raised={found} onClose={() => close(open)} soft={soft} />\n"
     "                )}\n"
 )
 UL_OPEN = '              <>\n                <ul class={row.length === 1 ? "book-row single" : row.length === 3 ? "book-row triple" : "book-row"}>\n'
 LEAD_STAR_ON_SUB = (
-    '        <p class="fc-name">{form.name}</p>\n'
+    '        <p class="fc-name">{formName(shown, soft)}</p>\n'
     '        <p class="fc-sub">\n'
     "          {sub}\n"
     '          {f.perfect?.kind === "kept" && (\n'
@@ -100,7 +100,7 @@ LEAD_STAR_ON_SUB = (
 )
 LEAD_STAR_ON_NAME = (
     '        <p class="fc-name">\n'
-    "          {form.name}\n"
+    "          {formName(shown, soft)}\n"
     '          {f.perfect?.kind === "kept" && (\n'
     '            <span class="fc-star" role="img" aria-label={perfectText.star}>\n'
     '              <Icon name="star" px={16} />\n'
@@ -121,9 +121,9 @@ def m(id, expect, what, edits, size="360x640@2", kid_only=False):
 
 MUTANTS = [
     # the cells
-    m("cell-name-starts-with-a-verb", ["adult-cells"], "the cell's button name starts with Open, not the word the cell shows", [(BOOK, CELL_LABEL, "aria-label={`Open ${cellLabel(found, form.name, perfect)}`} aria-expanded={open}")]),
+    m("cell-name-starts-with-a-verb", ["adult-cells"], "the cell's button name starts with Open, not the word the cell shows", [(BOOK, CELL_LABEL, "aria-label={`Open ${cellLabel(found, formName(id, soft), perfect)}`} aria-expanded={open}")]),
     m("cell-is-pressed-too", ["adult-cells"], "the cell has aria-pressed as well as aria-expanded", [(BOOK, "aria-expanded={open} aria-controls={open ? cardId(id) : undefined}", "aria-expanded={open} aria-pressed={open} aria-controls={open ? cardId(id) : undefined}")]),
-    m("unraised-name-is-the-creatures", ["adult-cells"], "an unraised cell's button is named with the creature's name", [(BOOK, CELL_LABEL, 'aria-label={`${form.name}, ${found ? "raised" : "not raised yet"}`} aria-expanded={open}')]),
+    m("unraised-name-is-the-creatures", ["adult-cells"], "an unraised cell's button is named with the creature's name", [(BOOK, CELL_LABEL, 'aria-label={`${formName(id, soft)}, ${found ? "raised" : "not raised yet"}`} aria-expanded={open}')]),
     m("cell-is-a-div", ["adult-cells"], "the cell is a div inside the row's list, not an li", [(BOOK, ADULT_LI_OPEN, '<div class="book-cell book-cell-adult" data-found={found} data-open={open}>'), (BOOK, ADULT_LI_CLOSE, "      </button>\n    </div>\n  );\n}\n\n// The card under a cell's row")]),
     # opening and closing a card
     m("cell-has-no-aria-controls", ["card-toggle"], "an open cell does not say which card it controls", [(BOOK, " aria-controls={open ? cardId(id) : undefined}", "")]),
@@ -138,7 +138,7 @@ MUTANTS = [
     # the card's words
     m("steps-in-reverse", ["card-texts"], "the steps are listed last first", [(BOOK, "{recipe.steps.map((step) => (", "{[...recipe.steps].reverse().map((step) => (")]),
     m("note-not-shown", ["card-texts"], "the care note under the steps is never drawn", [(BOOK, '{recipe?.note && <p class="hint">{recipe.note}</p>}', '{false && <p class="hint">{recipe?.note}</p>}')]),
-    m("unraised-card-names-the-creature", ["card-texts"], "an unraised creature's card says its name", [(BOOK, "  const name = found ? form.name : cardText.notRaised;", "  const name = form.name;")]),
+    m("unraised-card-names-the-creature", ["card-texts"], "an unraised creature's card says its name", [(BOOK, "  const name = found ? formName(id, soft) : cardText.notRaised;", "  const name = formName(id, soft);")]),
     m("raised-word-missing", ["card-texts"], "a raised creature's card does not say Raised", [(BOOK, '{found && <p class="hint">{cardText.raised}</p>}', '{false && <p class="hint">{cardText.raised}</p>}')]),
     m("close-button-says-done", ["card-texts"], "the card's button says Done, not Close", [(BOOK, "        {cardText.close}\n      </button>", "        {cardText.done}\n      </button>")]),
     # the Done marks
@@ -157,7 +157,7 @@ MUTANTS = [
     m("count-counts-unraised-stars", ["count-line"], "the count includes a star for a form that is not raised", [(BOOK, ".filter((id) => found.has(id) && starred.has(id)).length", ".filter((id) => starred.has(id)).length")]),
     # the stars on the cells
     m("unraised-cell-gets-the-star", ["stars-show"], "a form with a star that is not raised wears it", [(BOOK, "perfect={found.has(id) && starred.has(id)} open={open === id}", "perfect={starred.has(id)} open={open === id}")]),
-    m("star-not-in-the-name", ["stars-show"], "the cell's button name never says Perfect star", [(BOOK, CELL_LABEL, "aria-label={cellLabel(found, form.name, false)} aria-expanded={open}")]),
+    m("star-not-in-the-name", ["stars-show"], "the cell's button name never says Perfect star", [(BOOK, CELL_LABEL, "aria-label={cellLabel(found, formName(id, soft), false)} aria-expanded={open}")]),
     m("card-star-line-missing", ["stars-show"], "the open card does not say Perfect star", [(BOOK, '          {perfect && (\n            <p class="book-card-star">', '          {false && (\n            <p class="book-card-star">')]),
     m("strip-never-draws-the-star", ["stars-show", "layout-cells"], "the strip never draws a star", [(BOOK, '{perfect && <Icon name="star" px={16} />}</span>', '{false && <Icon name="star" px={16} />}</span>')]),
     # Kid Mode

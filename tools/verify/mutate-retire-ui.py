@@ -91,7 +91,7 @@ MUTANTS = [
          edits=[(BOOK, "[...lives].reverse().map((life) => (", "[...lives].map((life) => (")]),
     dict(id="unknown-form-blank-name", expect=["life-unknown"], kid_only=False,
          what='unknown form falls back to "" instead of "A creature"',
-         edits=[(RET, 'formOf(formId)?.name ?? "A creature"', 'formOf(formId)?.name ?? ""')]),
+         edits=[(RET, 'if (!form) return "A creature";', 'if (!form) return "";')]),
     dict(id="kid-mode-hides-section", expect=["sec-ready"], kid_only=True,
          what="the section is hidden in Kid Mode",
          edits=[(BOOK, "function RetireSection({ game, onClose }: { game: Game; onClose: () => void }) {",

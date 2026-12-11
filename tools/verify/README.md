@@ -1,4 +1,4 @@
-# tools/verify: browser checks and mutation runs (Retire, A1.4; habitat cards and call back, A2.1; the shop, A2.2a; the shop's foods, A2.2b; the request board, A2.3; the home, H0, H1 and H2a; Bond, A3.1)
+# tools/verify: browser checks and mutation runs (Retire, A1.4; habitat cards and call back, A2.1; the shop, A2.2a; the shop's foods, A2.2b; the request board, A2.3; the home, H0, H1 and H2a; Bond, A3.1; Soft Mode)
 
 These scripts are not part of the game, the build or `npm test`. They check the Retire card in the Creature Book (A1.4) and the habitat's spot
 card, job card and call back (A2.1), the shop (A2.2a), its foods in the Feed tray (A2.2b) and the request board (A2.3) on a real browser, and check the checks: a mutation run breaks the code on purpose and the named check must fail. What they found and how often they were run is
@@ -97,6 +97,10 @@ Playwright is not a dependency of the game. The scripts take it from `~/homelab-
 | `mutate-legacy-ui.py` | Mutation run for the screen side of Legacy (the card's words, keys and focus, who sees it, the choices, "Decide later" and "No gift", the Book, the picture cache names and the colour on every screen, the hatch scene gate, the layout and the touch rules): 58 mutants plus 5 argued equivalents (the body lock, the dim part's touch rule, the card's and the dim part's scroll chaining each removed alone, and a plain `width: 420px`), each rebuilt and served on port 4188, only its named check ids run at its own window. `--check-targets` proves every `old` occurs once (`--equivalents` for the five); `--equivalents` runs them, and each must survive; `--only id,id`. Works on `$VERIFY_OUT/legacy-ui-copy`. Unmutated and why: known-issues.md, "Legacy, A4.5". |
 | `run-sheet-recipes.sh`, `sheet-recipes.mjs`, `stitch-recipes.py` | The Book recipe contact sheet (24 states at 320, 360 and 390 wide, ratio 2: the egg's, kid's, stars', full and Kid Mode's Book, a card open for a baby, a kid, a young, tier 1 and tier 4 adults and the special, the starred card, the bottom row's card, the completed lives, and the Forecast's Perfect line in seven states), then one joined sheet per window and group. No assertions: look at it first. Port 4178. |
 | `stack-bands.ts` | Prints the score percentiles of the stand-in player's 1000 seeded runs for each stage (`tests/stackBot.ts`), the best a steady tapper and the best player who drops once and waits reach, how many runs end in a topple, and where the lines in `src/data/stack.ts` stand. The band lines are written from this output. Run it with the esbuild line in its header (`PLAYER='{"sigmaMs":60}'` tries other numbers). No assertions. |
+| `gen-saves-soft.sh`, `gen-saves-soft.ts` | Writes the 32 saved games of the Soft Mode checks (`saves/soft-<scenario>-<kid or adult>-<on or off>.json`: 8 scenarios, `living`, `arena`, `egg`, `dead-home`, `dead-sick`, `dead-job`, `dead-hat` and `dead-bed-moved`, with the switch on and off; a save with it off has no `softMode`). Each save is proven to do what its check needs before it is written (a creature dead of hunger or of sickness, one that died on a job, a bed moved two tiles, the wild creature the Arena draws, an egg `isUntouched` accepts). |
+| `run-soft.sh`, `soft-browser.mjs` | The Soft Mode checks against `dist/` (26 ids, listed by `node soft-browser.mjs --list`): the Settings checkbox and its layout, a creature that ran out of care asleep in its bed with the switch on and at its grave with it off (grey, tombstone and card words), sick, hatted, in a moved bed and dead on a job, the switch turned while the card is up, the New egg button, the idle device's touch on a signed-in device (a frozen clock, moved once by one second so the game's save runs), the Book's names and layout, the PIN gate on a kid profile, and one `redraw-<place>` id for every place a creature is drawn (the iris must change from red to amber the moment the switch turns). Output: `$VERIFY_OUT/soft-browser.out`. |
+| `mutate-soft-unit.py` | Mutation run for Soft Mode's rules and pictures (`src/game/soft.ts`, `state.ts`, `retire.ts`, `hud.ts`, `forecast.ts`, `src/data/soft.ts`, `src/data/face-patterns.json`, `src/art/face.ts`, `src/audio/listen.ts`, `src/sync/sync.ts`, and in `src/ui` `game.ts`, `AdultHud.tsx`, `BookPanel.tsx`, `ForecastPanel.tsx`, `Picker.tsx` and `TrainGame.tsx`): 49 mutants plus 2 argued equivalents (`soft-not-passed-at-second-hatless`, `soft-block-on-the-kid-style`; `--equivalents` runs them and each must pass every test). Each mutant must fail its named test in `tests/soft.test.ts`, `soft-words.test.ts`, `face.test.ts`, `recolour.test.ts`, `cloud-sync.test.ts`, `sound-listen.test.ts` or `sound-game.test.ts`. Works on a copy. |
+| `mutate-soft-ui.py` | Mutation run for Soft Mode's screen side (the checkbox, the death scene, the card's words, Find, the picture ids of every place, the Book's names): 43 mutants plus 2 argued equivalents (`checkbox-checked-by-setting`, `find-test-by-setting`) on port 4181, at 360x640 ratio 2 (the 320 wide ones name their own window). `--check-targets` proves every `old` text occurs exactly once; `--only` runs the named mutants. |
 | `lib.sh` | Shared by the run scripts: where output goes, and a server that refuses a port that already answers. |
 
 ## The usual order
@@ -246,6 +250,18 @@ python3 tools/verify/mutate-sound-unit.py
 python3 tools/verify/mutate-sound-unit.py --equivalents
 python3 tools/verify/mutate-sound-ui.py
 python3 tools/verify/mutate-sound-ui.py --equivalents
+tools/verify/run-kid.sh
+
+# Soft Mode; it edits arena.ts, face.ts, habitat.ts, moment.ts, scene.ts, listen.ts, face-patterns.json, two soft.ts, forecast.ts, hud.ts, legacy.ts, retire.ts, state.ts, types.ts, AdultHud.tsx, App.tsx, BookPanel.tsx, ForecastPanel.tsx, GiftCard.tsx, Picker.tsx, SettingsPanel.tsx, ShopPanel.tsx, Stage.tsx, TrainGame.tsx, game.ts and the forms' index.ts, so first run --list on every unit runner and --check-targets (and --check-targets --equivalents where the runner takes it) on every UI runner, the older ones too (the soft flag changed the text their mutants replace)
+tools/verify/gen-saves-soft.sh
+python3 tools/verify/mutate-soft-unit.py --list
+python3 tools/verify/mutate-soft-ui.py --check-targets
+python3 tools/verify/mutate-soft-ui.py --check-targets --equivalents
+tools/verify/run-soft.sh
+python3 tools/verify/mutate-soft-unit.py
+python3 tools/verify/mutate-soft-unit.py --equivalents
+python3 tools/verify/mutate-soft-ui.py
+python3 tools/verify/mutate-soft-ui.py --equivalents
 tools/verify/run-kid.sh
 ```
 

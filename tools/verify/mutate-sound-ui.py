@@ -147,7 +147,7 @@ MUTANTS = [
     m("call-kind-wrong", ["calls"], "every call plays the hungry tune", [(LISTEN, "return `call-${after.call}`;", 'return "call-hungry";')]),
     m("call-repeats", ["calls"], "a call is voiced again at every step while it lasts", [(LISTEN, "if (after.call !== null && after.call !== before.call) return", "if (after.call !== null) return")]),
     m("call-sleepy-wave-wrong", ["calls"], "the sleepy call is a triangle wave", [(SOUNDS, '"call-sleepy": { wave: "sine"', '"call-sleepy": { wave: "triangle"')]),
-    m("died-silent", ["time-cues"], "a death plays nothing", [(LISTEN, '  if (before.phase === "alive" && after.phase === "dead") return "died";', '  if (false) return "died";')]),
+    m("died-silent", ["time-cues"], "a death plays nothing", [(LISTEN, '  if (before.phase === "alive" && after.phase === "dead") return soft ? "lights-out" : "died"; // Soft Mode: the bedtime lullaby, not the goodbye', '  if (false) return "died";')]),
     m("wake-silent", ["time-cues"], "the morning plays nothing", [(LISTEN, '  if (before.asleep && !after.asleep) return "wake";', '  if (false) return "wake";')]),
     m("lights-out-silent", ["time-cues"], "bedtime plays nothing", [(LISTEN, '  if (!before.asleep && after.asleep) return "lights-out";', '  if (false) return "lights-out";')]),
     # time the player did not watch
