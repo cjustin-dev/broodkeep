@@ -229,10 +229,10 @@ describe("every drawing of the creature passes the colour (a grep over src)", ()
     for (const file of all) for (const args of file.calls) if (args.length < 5 || args[4]?.trim() === "null") plain.push(`${file.path}: faceSprite(${args.join(", ")})`);
     expect(plain.sort()).toEqual(
       [
-        'src/art/scene.ts: faceSprite(form, kind, frame)', // the blanket is fitted to the rows only
-        'src/ui/BookPanel.tsx: faceSprite(form, "open")', // the Book's pictures of forms (three)
-        'src/ui/BookPanel.tsx: faceSprite(form, "open")',
-        'src/ui/BookPanel.tsx: faceSprite(form, "open")',
+        "src/art/scene.ts: faceSprite(form, kind, frame, null, null, soft)", // the blanket is fitted to the rows only
+        'src/ui/BookPanel.tsx: faceSprite(form, "open", 0, null, null, soft)', // the Book's pictures of forms (three)
+        'src/ui/BookPanel.tsx: faceSprite(form, "open", 0, null, null, soft)',
+        'src/ui/BookPanel.tsx: faceSprite(form, "open", 0, null, null, soft)',
       ].sort(),
     );
   });
@@ -242,6 +242,23 @@ describe("every drawing of the creature passes the colour (a grep over src)", ()
       const text = readFileSync(file.path, "utf8");
       const passes = file.calls.some((args) => args.length >= 5);
       if (passes) expect(text, file.path).toContain("colourKey(");
+    }
+  });
+
+  // Soft Mode (docs/soften-plan.md decision 9, case 14): the same kind of scan for the sixth argument. A call that passes nothing compiles (the argument is optional),
+  // so this is what catches a missed site; that each picture id carries the flag is the browser's cross-screen check and its mutants (case 15).
+  it("each call passes a sixth argument that is not a literal (true, false, null, undefined): Soft Mode, from the save", () => {
+    const wrong: string[] = [];
+    for (const file of all) for (const args of file.calls) if (args.length < 6 || ["true", "false", "null", "undefined"].includes(args[5]!.trim())) wrong.push(`${file.path}: faceSprite(${args.join(", ")})`);
+    expect(wrong).toEqual([]);
+  });
+
+  it("a file that passes it mentions softKey( (that each id carries the flag is the browser's cross-screen check and its mutants)", () => {
+    for (const file of all) {
+      const text = readFileSync(file.path, "utf8");
+      const passes = file.calls.some((args) => args.length >= 6);
+      expect(passes, `${file.path} passes the sixth argument`).toBe(true);
+      expect(text, file.path).toContain("softKey(");
     }
   });
 });

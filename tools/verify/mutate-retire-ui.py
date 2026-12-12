@@ -8,6 +8,7 @@ the browser checker retire-browser.mjs runs with only the check ids that the mut
 
 Usage:
   python3 mutate-retire-ui.py --check-targets   verify each `old` occurs exactly once in the copy; print the table
+  python3 mutate-retire-ui.py --only id1,id2    by hand: only these mutants, the clean baseline only on the ids they name
   python3 mutate-retire-ui.py                   clean baseline, every mutant, final clean rebuild
 
 Exit codes: 0 every mutant CAUGHT and the final checks pass; 1 some mutant not caught, or a final check
@@ -91,7 +92,7 @@ MUTANTS = [
          edits=[(BOOK, "[...lives].reverse().map((life) => (", "[...lives].map((life) => (")]),
     dict(id="unknown-form-blank-name", expect=["life-unknown"], kid_only=False,
          what='unknown form falls back to "" instead of "A creature"',
-         edits=[(RET, 'formOf(formId)?.name ?? "A creature"', 'formOf(formId)?.name ?? ""')]),
+         edits=[(RET, 'if (!form) return "A creature";', 'if (!form) return "";')]),
     dict(id="kid-mode-hides-section", expect=["sec-ready"], kid_only=True,
          what="the section is hidden in Kid Mode",
          edits=[(BOOK, "function RetireSection({ game, onClose }: { game: Game; onClose: () => void }) {",
@@ -451,6 +452,14 @@ def run(args):
     gaps = coverage_problems()
     if gaps:
         raise Stop("coverage: " + "; ".join(gaps))
+    baseline_ids = ALL_IDS
+    if args.only:
+        wanted = args.only.split(",")
+        unknown = [i for i in wanted if i not in {m["id"] for m in MUTANTS}]
+        if unknown:
+            raise Stop(f"--only names mutants that are not in the list being run: {unknown}")
+        MUTANTS[:] = [m for m in MUTANTS if m["id"] in wanted]
+        baseline_ids = sorted({i for m in MUTANTS for i in m["expect"]})  # (a by-hand run: the clean build is checked only on the ids these mutants name)
     ensure_copy()
     same, diff_text = copy_matches_real()
     if not same:
@@ -469,7 +478,7 @@ def run(args):
         base = Server("baseline")
         base.start()
         verify_serving(base.base, dist)
-        rc, text = run_checker(base.base, ALL_IDS, None, BASELINE_TIMEOUT, base_log)
+        rc, text = run_checker(base.base, baseline_ids, None, BASELINE_TIMEOUT, base_log)
         base.stop()
     except Infra as e:
         raise Stop(f"clean build: {e}")
@@ -521,6 +530,7 @@ def main():
     ap = argparse.ArgumentParser(description="Mutation runner for the Retire screen checks (A1.4).")
     ap.add_argument("--check-targets", action="store_true",
                     help="only verify that each old text occurs exactly once in the copy, and print the table")
+    ap.add_argument("--only", help="run only these mutants (ids, comma separated), with the clean baseline on the check ids they name: for a by-hand look; not a counted run")
     args = ap.parse_args()
     assert PORT in range(4180, 4190), "this runner may use only ports 4180-4189"
     os.makedirs(LOGS, exist_ok=True)

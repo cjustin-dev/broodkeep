@@ -7,6 +7,7 @@ import { declineGift } from "../game/actions";
 import { giftOffers, legacyOf, legacyText, waitingLife } from "../game/legacy";
 import type { Offer } from "../game/legacy";
 import { formName, lifeDates } from "../game/retire";
+import { isSoft } from "../game/soft";
 import type { GiftKind, RetiredLife } from "../game/state";
 import type { Game } from "./game";
 import { Icon } from "./Icon";
@@ -60,7 +61,7 @@ export function GiftCard({ game }: { game: Game }) {
     return () => document.removeEventListener("keydown", trap);
   }, [showing]);
   if (!showing || !life) return null;
-  const name = formName(life.formId);
+  const name = formName(life.formId, isSoft(game.save));
 
   return (
     <section class="gift" role="dialog" aria-modal="true" aria-label={legacyText.heading(name)}>

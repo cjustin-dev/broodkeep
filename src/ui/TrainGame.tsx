@@ -3,7 +3,7 @@
 // every frame stay here (the engine's own functions on `game.training.run`, the numbers and the places of the bugs or the notes written into the page through refs), so a session never touches the save and never
 // makes the app redraw 60 times a second.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { faceSprite } from "../art/face";
+import { faceSprite, softKey } from "../art/face";
 import { colourKey, legacyColour } from "../art/recolour";
 import { goldenBug, icons } from "../art/sprites";
 import type { IconName } from "../art/sprites";
@@ -15,6 +15,7 @@ import { stackTuning } from "../data/stack";
 import { trainGameIds, trainGames, trainTuning } from "../data/training";
 import type { TrainGameId, TrainStage } from "../data/training";
 import { saidLine, stepRhythm, tapRhythm } from "../game/rhythm";
+import { isSoft } from "../game/soft";
 import type { RhythmState } from "../game/rhythm";
 import { blockX, dropStack, heightOf, perfectWindowMs, saidLine as stackSaidLine, scoreOf, stepStack } from "../game/stack";
 import type { StackState } from "../game/stack";
@@ -298,7 +299,8 @@ function RhythmRun({ game, run }: { game: Game; run: RhythmState }) {
   };
 
   const rc = legacyColour(c);
-  const face = c ? faceSprite(getForm(c.formId), "open", 0, null, rc) : null;
+  const soft = isSoft(game.save);
+  const face = c ? faceSprite(getForm(c.formId), "open", 0, null, rc, soft) : null;
 
   return (
     <div class="train-play">
@@ -348,7 +350,7 @@ function RhythmRun({ game, run }: { game: Game; run: RhythmState }) {
         <p class="rhythm-said" ref={saidEl} style={{ top: `${LINE * 100 - 14}%` }} />
         {face && (
           <span class="rhythm-face" key={hops} data-hop={hops > 0 ? "yes" : undefined} aria-hidden="true">
-            <Pic sprite={face} id={`face:open:${c!.formId}${colourKey(rc)}`} px={Math.round(face.rows.length * 1.5)} />
+            <Pic sprite={face} id={`face:open:${c!.formId}${colourKey(rc)}${softKey(soft)}`} px={Math.round(face.rows.length * 1.5)} />
           </span>
         )}
         <button

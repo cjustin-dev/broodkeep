@@ -23,10 +23,10 @@ export function snapOf(save: Save): Snap {
 // The one cue for a step, by priority: a death, a waking, a falling asleep, a new call. Nothing when the clock moved back or more than
 // `liveJumpMinutes` forward in one step: that is a catch-up after the app was closed, a skip, a sped-up clock or a saved game from another device,
 // and the player did not watch it happen. Nothing either when it is another creature (a hatch, a retire) or the phase changed some other way.
-export function cueBetween(before: Snap, after: Snap): CueId | null {
+export function cueBetween(before: Snap, after: Snap, soft = false): CueId | null {
   const moved = after.at - before.at;
   if (moved < 0 || moved > soundTuning.liveJumpMinutes * MINUTE) return null;
-  if (before.phase === "alive" && after.phase === "dead") return "died";
+  if (before.phase === "alive" && after.phase === "dead") return soft ? "lights-out" : "died"; // Soft Mode: the bedtime lullaby, not the goodbye
   if (before.phase !== "alive" || after.phase !== "alive" || before.bornAt !== after.bornAt) return null;
   if (before.asleep && !after.asleep) return "wake";
   if (!before.asleep && after.asleep) return "lights-out";

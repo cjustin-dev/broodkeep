@@ -2,7 +2,6 @@
 // that says what matters now. Everything it says is worked out in game/hud.ts, where tests check it against the simulation.
 // Kid Mode keeps its own header (App.tsx). The plan is docs/adult-a1-plan.md.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { getForm } from "../data/forms";
 import { materialIds, materials } from "../data/habitat";
 import { bondLevel } from "../game/bond";
 import {
@@ -14,6 +13,7 @@ import {
   cellSpan,
   clockText,
   contextLine,
+  deadLabel,
   detailLines,
   hudStats,
   shownValue,
@@ -22,6 +22,8 @@ import {
   wellnessState,
 } from "../game/hud";
 import type { FightInfo, HudStat } from "../game/hud";
+import { formName } from "../game/retire";
+import { isSoft } from "../game/soft";
 import { realClock } from "../game/time";
 import type { Roster } from "../sync/roster";
 import type { Game } from "./game";
@@ -80,8 +82,8 @@ function StatusStrip({ game, roster, now, onSwitch, onBook, onSettings, onForeca
     const timer = window.setTimeout(() => setPop(false), POP_MS);
     return () => window.clearTimeout(timer);
   }, [level, alive, c?.formId, c?.bornAt]);
-  const name = save.phase === "egg" ? "Egg" : c ? getForm(c.formId).name : "";
-  const stage = save.phase === "dead" ? "Passed away" : save.phase === "alive" && c ? stageLabel(c) : "";
+  const name = save.phase === "egg" ? "Egg" : c ? formName(c.formId, isSoft(save)) : "";
+  const stage = save.phase === "dead" ? deadLabel(save) : save.phase === "alive" && c ? stageLabel(c) : "";
   const bag = materialIds.filter((id) => (save.inventory[id] ?? 0) > 0);
   const percent = bookPercent(save);
   return (
@@ -228,7 +230,7 @@ export function AdultHeader({ game, roster, onSwitch, onBook, onSettings, onFore
   }, [bondC === null]);
   // A fight is not in the save: the arena screen's own state says which foe it is.
   const fight: FightInfo | null =
-    game.fighting && game.arena ? { foeName: getForm(game.arena.battle.foe.formId).name, rung: game.arena.battle.rung } : null;
+    game.fighting && game.arena ? { foeName: formName(game.arena.battle.foe.formId, isSoft(game.save)), rung: game.arena.battle.rung } : null;
   return (
     <header class="adult-top">
       <StatusStrip

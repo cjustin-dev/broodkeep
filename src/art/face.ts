@@ -3,6 +3,8 @@
 //   drooping    (sad or sick: slumped and a bit wider, with the sad or half look, or with eyes shut, yawning or happy, so a
 //                slumped creature never pops upright for those)
 //   lying down  (sleeping, and after death): squashed flat and wider
+//   soft        (Soft Mode, docs/soften-plan.md): the two looks with angry brows have none and take a plain smile, a form's own mouths are
+//               not used, and six forms get an amber iris. It is one more argument everywhere a picture is made, and part of every cache key.
 //
 // A drawing has no face. The engine stamps one from the pattern file (data/face-patterns.json, the same file the Python drawing
 // tools read, so a contact sheet shows what the game shows) at the form's anchor: the left eye's top left pixel and the top row of
@@ -74,6 +76,13 @@ interface MouthPiece {
   dy?: number;
   rows: string[];
 }
+interface LookSpec {
+  eyes: string;
+  mouth: string;
+  brows?: string;
+  tear?: boolean;
+  blush?: boolean;
+}
 interface StylePatterns {
   eye: { w: number; h: number };
   eyes: Record<string, string[]>;
@@ -81,7 +90,8 @@ interface StylePatterns {
   tear: Piece;
   blush: Piece | null;
   mouths: Record<string, MouthPiece>;
-  looks: Record<Look, { eyes: string; mouth: string; brows?: string; tear?: boolean; blush?: boolean }>;
+  looks: Record<Look, LookSpec>;
+  soft?: { mouths: Record<string, MouthPiece>; looks: Partial<Record<Look, LookSpec>> }; // Soft Mode: replaces the looks and mouths of the same name (young and adult only)
 }
 const styles = patterns.styles as unknown as Record<"kid" | "young" | "adult", StylePatterns>;
 const styleOf: Record<Stage, "kid" | "young" | "adult"> = { baby: "kid", kid: "kid", young: "young", adult: "adult" };
@@ -95,8 +105,9 @@ export interface Stamped {
 }
 
 // Stamp the face for a look onto a body drawing. Throws if a piece lands off the picture or a mouth is not centered: the data
-// tests stamp every look of every form, so a bad anchor is found there and never while drawing.
-export function stampFace(body: readonly string[], stage: Stage, face: Face, look: Look): Stamped {
+// tests stamp every look of every form, so a bad anchor is found there and never while drawing. `soft` is the Soft Mode face: the
+// style's `soft` block (if it has one) replaces the looks and mouths of the same name, and the form's own mouths are not used.
+export function stampFace(body: readonly string[], stage: Stage, face: Face, look: Look, soft = false): Stamped {
   const h = body.length;
   const w = body[0]?.length ?? 0;
   const grid = body.map((row) => row.split(""));
@@ -129,13 +140,14 @@ export function stampFace(body: readonly string[], stage: Stage, face: Face, loo
   };
 
   const style = styles[styleOf[stage]];
-  const spec = style.looks[look];
+  const softPart = soft ? style.soft : undefined;
+  const spec = softPart?.looks[look] ?? style.looks[look];
   for (const x of [face.x, w - style.eye.w - face.x]) paste(style.eyes[spec.eyes]!, x, face.y); // the right eye is the left one moved over
   if (spec.brows) pair(style.brows[spec.brows]!);
   if (spec.tear) pair(style.tear);
   if (spec.blush && style.blush) pair(style.blush);
   if (face.mouth !== null) {
-    const mouth = face.mouths?.[spec.mouth] ?? style.mouths[spec.mouth]!;
+    const mouth = (soft ? undefined : face.mouths?.[spec.mouth]) ?? softPart?.mouths[spec.mouth] ?? style.mouths[spec.mouth]!;
     const width = Math.max(...mouth.rows.map((row) => row.length));
     const left = mouth.x ?? Math.floor((w - width) / 2);
     if (left * 2 + width !== w) throw new Error(`a ${width} wide mouth at x ${left} is not centered on a ${w} wide picture`);
@@ -212,21 +224,25 @@ export function lieDown(sprite: Sprite, keepRows: number[], keepCols: number[], 
 // is never squashed or doubled.
 const made = new Map<string, Sprite>();
 
-export function faceSprite(form: Form, kind: FaceKind, frame: 0 | 1 = 0, hat: HatId | null = null, recolour: string | null = null): Sprite {
+// The part of a picture's cache key, and of its picture id on screen, that says whether it is the Soft Mode picture (as colourKey does for a colour).
+export const softKey = (soft: boolean): string => (soft ? ":soft" : "");
+
+export function faceSprite(form: Form, kind: FaceKind, frame: 0 | 1 = 0, hat: HatId | null = null, recolour: string | null = null, soft = false): Sprite {
   const rows = frame === 1 && !isWide(kind) ? form.idle2 : form.idle;
-  const key = `${form.id}:${kind}:${rows === form.idle ? 0 : 1}${colourKey(recolour)}`; // (a recoloured picture has its own entry: art/recolour.ts)
+  const key = `${form.id}:${kind}:${rows === form.idle ? 0 : 1}${colourKey(recolour)}${softKey(soft)}`; // (a recoloured picture has its own entry: art/recolour.ts)
   if (hat !== null) {
     const hatKey = `${key}:${hat}`; // (the hatless picture below stays as it is: a hat is made from a copy)
     const second = frame === 1 && !isWide(kind);
-    const worn = made.get(hatKey) ?? withHat(faceSprite(form, kind, frame, null, recolour), hat, form.stage, second ? faceSprite(form, kind, 0, null, recolour) : undefined);
+    const worn = made.get(hatKey) ?? withHat(faceSprite(form, kind, frame, null, recolour, soft), hat, form.stage, second ? faceSprite(form, kind, 0, null, recolour, soft) : undefined);
     made.set(hatKey, worn);
     return worn;
   }
   const hit = made.get(key);
   if (hit) return hit;
 
-  const stamped = stampFace(rows, form.stage, form.face, lookOf[kind]);
-  const base: Sprite = { rows: stamped.rows, palette: recolour ? recolourPalette(form.palette, recolour) : form.palette };
+  const stamped = stampFace(rows, form.stage, form.face, lookOf[kind], soft);
+  const palette = recolour ? recolourPalette(form.palette, recolour) : form.palette;
+  const base: Sprite = { rows: stamped.rows, palette: soft && form.softLook ? { ...palette, ...form.softLook.palette } : palette }; // (the colour swap never touches the iris letter, so a soft iris survives it)
   let sprite: Sprite;
   if (kind.startsWith("lie")) sprite = lieDown(base, stamped.faceRows, stamped.faceCols, kind === "lie1" ? 1 : 0);
   else if (kind.startsWith("droop")) sprite = lieDown(base, stamped.faceRows, stamped.faceCols, 0, DROOP_SQUISH);

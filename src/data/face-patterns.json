@@ -1,5 +1,5 @@
 {
-  "about": "Face pieces for the Paradise creatures. The Python drawing tools (tools/art/paradise/) and the game read this one file, so a contact sheet shows what the game shows. A creature's drawing has no face: the engine stamps these patterns at the creature's anchor (left eye column and row, mouth row). In a pattern a dot leaves the drawing as it is. The letters are reserved for faces: I iris, W gloss, K pupil and brows, A lid and happy arch, M mouth, T tooth, P blush, U tear. Eyes are placed once on the left and moved over unchanged on the right. Brows, tears and blush are mirrored. Mouths are centered, so their width must have the same parity as the picture (all pictures are even, so all mouths are even). dx and dy move a piece from the left eye's top left corner (mouths: dy from the mouth row).",
+  "about": "Face pieces for the Paradise creatures. The Python drawing tools (tools/art/paradise/) and the game read this one file, so a contact sheet shows what the game shows. A creature's drawing has no face: the engine stamps these patterns at the creature's anchor (left eye column and row, mouth row). In a pattern a dot leaves the drawing as it is. The letters are reserved for faces: I iris, W gloss, K pupil and brows, A lid and happy arch, M mouth, T tooth, P blush, U tear. Eyes are placed once on the left and moved over unchanged on the right. Brows, tears and blush are mirrored. Mouths are centered, so their width must have the same parity as the picture (all pictures are even, so all mouths are even). dx and dy move a piece from the left eye's top left corner (mouths: dy from the mouth row). The young and adult styles also have a `soft` block, used when a profile has Soft Mode on: its `looks` replace the standard ones of the same name, its `mouths` are looked up before the style's, and a form's own mouths are skipped.",
   "styles": {
     "kid": {
       "eye": { "w": 4, "h": 4 },
@@ -61,6 +61,16 @@
         "happy": { "eyes": "happy", "brows": "arch", "mouth": "smile" },
         "yawn": { "eyes": "closed", "mouth": "yawn" },
         "sad": { "eyes": "open", "brows": "worried", "mouth": "frown", "tear": true }
+      },
+      "soft": {
+        "about": "Soft mode (docs/soften-plan.md decision 6 and 7): the two looks that have angry brows lose them and take the kid style's neutral smile; every other look keeps the style's own pattern. A form's own custom mouths are ignored while soft is on.",
+        "mouths": {
+          "soft": { "dy": 0, "rows": ["M....M", ".MMMM."] }
+        },
+        "looks": {
+          "open": { "eyes": "open", "mouth": "soft" },
+          "up": { "eyes": "up", "mouth": "soft" }
+        }
       }
     },
     "adult": {
@@ -94,6 +104,16 @@
         "happy": { "eyes": "happy", "brows": "arch", "mouth": "smile" },
         "yawn": { "eyes": "closed", "mouth": "yawn" },
         "sad": { "eyes": "open", "brows": "worried", "mouth": "frown", "tear": true }
+      },
+      "soft": {
+        "about": "Soft mode (docs/soften-plan.md decision 6 and 7): the two looks that have angry brows lose them and take the kid style's neutral smile; every other look keeps the style's own pattern. A form's own custom mouths are ignored while soft is on.",
+        "mouths": {
+          "soft": { "dy": 0, "rows": ["M....M", ".MMMM."] }
+        },
+        "looks": {
+          "open": { "eyes": "open", "mouth": "soft" },
+          "up": { "eyes": "up", "mouth": "soft" }
+        }
       }
     }
   }

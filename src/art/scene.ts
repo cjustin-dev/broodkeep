@@ -11,7 +11,7 @@ import { MEAL, eyesClosed, foodLeft, frameOf, poseOffsets, snackCut } from "./id
 import type { Mood, Snack, View } from "./idle";
 import type { Sprite } from "./pixel";
 import { ROOM, STONE_WIDTH } from "./layout";
-import { blanketBox, faceSprite, isWide, pickFace } from "./face";
+import { blanketBox, faceSprite, isWide, pickFace, softKey } from "./face";
 import { drawSprite, spriteCanvas } from "./pixel";
 import { eggSprite, icons } from "./sprites";
 import type { IconName } from "./sprites";
@@ -20,6 +20,7 @@ import { hatOf } from "./hat";
 import { drawTappables } from "./tappables";
 import { isBehind } from "./home";
 import { drawMomentOver, drawMomentUnder, fillScreen } from "./moment";
+import { isSoft } from "../game/soft";
 import { colourKey, legacyColour } from "./recolour";
 import { drawHomeBack, drawHomePieces, drawRoom, lookOf } from "./room";
 import { spotsOf } from "./spots";
@@ -121,40 +122,42 @@ export function drawScene(ctx: CanvasRenderingContext2D, save: Save, view: View,
   } else if (c) {
     const form = getForm(c.formId);
     const asleep = c.sleep !== null;
-    const dead = save.phase === "dead";
+    const softDead = save.phase === "dead" && isSoft(save); // Soft Mode: a creature that ran out of care is drawn asleep in its bed (the save still says dead)
+    const dead = save.phase === "dead" && !softDead; // the old grave scene: grey, no hat, at the grave spot, a tombstone
     const rc = legacyColour(c); // the gift's colour, when it wears one (a tint below goes on top of it)
+    const soft = isSoft(save);
     // A hatch or evolve scene replaces the picture (and the usual extras) while it plays.
-    if (!dead && drawMomentUnder(ctx, view, form.id, rc)) {
+    if (save.phase !== "dead" && drawMomentUnder(ctx, view, form.id, rc, soft)) {
       // drawn by the scene
     } else {
       const tint = dead
         ? { color: "#8a8a8a", amount: 0.75 }
-        : c.sick
+        : c.sick && !softDead // (a creature that died sick would otherwise keep the green tint while it sleeps)
           ? { color: "#7bdc6a", amount: 0.4 }
           : undefined;
       // Asleep or dead: lying flat with eyes shut. Sad or sick: slumped. Otherwise the picture
       // follows what it is doing and feeling (blinking, yawning, tired eyes, and so on).
       // In the home it lies down only once it has walked to the bed (its pose is "sleep" then); in the one-line room it lies on the bed at once.
-      const inBed = asleep && (!home || view.pose === "sleep");
+      const inBed = (asleep && (!home || view.pose === "sleep")) || softDead; // (a creature that fell asleep is already in bed: it does not walk there first)
       const lying = inBed || dead;
       const kind = pickFace(view, inBed, dead);
       const size = form.idle.length;
       // Only a standing creature has two drawings to swap between (the slumped and lying ones come from the first).
       const frame = isWide(kind) ? 0 : frameOf(view);
       const hat = dead ? null : hatOf(save); // (a dead creature is drawn without it)
-      const picture = faceSprite(form, kind, frame, hat, rc);
-      const sprite = spriteCanvas(picture, `form:${form.id}:${kind}:${frame}${hat ? `:${hat}` : ""}${colourKey(rc)}`, tint);
+      const picture = faceSprite(form, kind, frame, hat, rc, soft);
+      const sprite = spriteCanvas(picture, `form:${form.id}:${kind}:${frame}${hat ? `:${hat}` : ""}${colourKey(rc)}${softKey(soft)}`, tint);
       const onBed = inBed && !dead;
       const bed = spots.bed(size);
       const grave = spots.dead(size);
       const x = Math.round(dead ? grave.x : onBed ? bed.x : view.x + off.dx); // whole pixels, so the tears and marks line up
-      const y = (dead ? grave.y : onBed ? bed.y : view.y - size) + (dead ? 0 : off.dy);
+      const y = (dead ? grave.y : onBed ? bed.y : view.y - size) + (dead || softDead ? 0 : off.dy); // (the view's pose offsets may be stale for a creature that died: none for a soft one either)
       // The lying and slumped pictures are wider than the standing one, so they start further left to stay centered.
       const flip = view.facing === -1;
       const drawX = x - (sprite.width - size) / 2;
       drawSprite(ctx, sprite, drawX, y, { flipX: flip, height: sprite.height - (lying ? 0 : off.squash) });
 
-      if (onBed) drawBlanket(ctx, faceSprite(form, kind, frame), drawX, y, flip); // (the blanket is fitted to the hatless picture)
+      if (onBed) drawBlanket(ctx, faceSprite(form, kind, frame, null, null, soft), drawX, y, flip); // (the blanket is fitted to the hatless picture, soft or not: a form's own mouth row can differ)
       if (view.pose === "rumble" && !lying) drawRumble(ctx, x, y, size, view.poseTime);
 
       if (view.snack) drawSnack(ctx, view.snack, view.poseTime, view.facing);

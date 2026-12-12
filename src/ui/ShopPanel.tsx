@@ -1,7 +1,7 @@
 // The Shop (Adult Mode): what the coins and materials buy. A preview of the room with the chosen item, the wallet, a 10 second undo after a buy, and
 // a card for each item. A second tab, Requests, is the request board (ui/RequestsTab.tsx), beside the shop (the nav row has no room for a fifth button). The rules are in game/shop.ts; the list and the prices in data/shop.ts. The plan is docs/adult-a2-plan.md, section 9.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { faceSprite } from "../art/face";
+import { faceSprite, softKey } from "../art/face";
 import { cue } from "../audio/cue";
 import { colourKey, legacyColour } from "../art/recolour";
 import { drawHomePreview, lookOf } from "../art/room";
@@ -15,6 +15,7 @@ import { getForm } from "../data/forms";
 import { itemIds, items } from "../data/shop";
 import type { HatId, ItemId } from "../data/shop";
 import { buy, buyRefusal, poorText, undoBuy, undoLeftMs, useHat, useWall } from "../game/shop";
+import { isSoft } from "../game/soft";
 import { hourOf, realClock } from "../game/time";
 import type { Save } from "../game/state";
 import { useSecond } from "./AdultHud";
@@ -42,6 +43,7 @@ interface Wearing {
   formId: string;
   hat: HatId;
   colour: string | null; // the creature's gift colour: the buyer sees the hat on the creature as it is
+  soft: boolean; // and with its own face (Soft Mode)
 }
 
 function Preview({ look, hour, room, label, wearing }: { look: Look; hour: number; room: RoomId; label: string; wearing: Wearing | null }) {
@@ -53,10 +55,10 @@ function Preview({ look, hour, room, label, wearing }: { look: Look; hour: numbe
     drawHomePreview(ctx, hour, look, room);
     if (wearing) {
       const form = getForm(wearing.formId);
-      const sprite = spriteCanvas(faceSprite(form, "open", 0, wearing.hat, wearing.colour), `form:${form.id}:open:0:${wearing.hat}${colourKey(wearing.colour)}`);
+      const sprite = spriteCanvas(faceSprite(form, "open", 0, wearing.hat, wearing.colour, wearing.soft), `form:${form.id}:open:0:${wearing.hat}${colourKey(wearing.colour)}${softKey(wearing.soft)}`);
       drawSprite(ctx, sprite, Math.round((ROOM.w - sprite.width) / 2), PREVIEW_FEET - form.idle.length);
     }
-  }, [look.walls[room], look.bed, look.mat, look.rooms, hour, room, wearing?.formId, wearing?.hat, wearing?.colour]);
+  }, [look.walls[room], look.bed, look.mat, look.rooms, hour, room, wearing?.formId, wearing?.hat, wearing?.colour, wearing?.soft]);
   return <canvas ref={ref} class="shop-preview" width={ROOM.w} height={ROOM.h} role="img" aria-label={label} />;
 }
 
@@ -146,7 +148,7 @@ export function ShopPanel({ game, onClose }: { game: Game; onClose: () => void }
   const seconds = left === null ? 0 : Math.ceil(left / 1000);
   const c = save.phase === "alive" ? save.creature : null;
   const pickedHat = items[picked].kind === "hat";
-  const wearing: Wearing | null = pickedHat && c ? { formId: c.formId, hat: picked as HatId, colour: legacyColour(c) } : null;
+  const wearing: Wearing | null = pickedHat && c ? { formId: c.formId, hat: picked as HatId, colour: legacyColour(c), soft: isSoft(save) } : null;
   // The undo is on both tabs: a purchase that counts toward a request can be undone from either one while its 10 seconds last.
   const undoBar = last && (
     <div class="shop-undo" role="status">

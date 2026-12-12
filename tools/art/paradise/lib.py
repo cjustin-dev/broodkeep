@@ -52,10 +52,10 @@ class Creature:
     def body(self, frame=0):
         return self.draw(frame)
 
-    def look(self, look="open", frame=0):
-        """A fresh Canvas with the face for this look stamped on."""
+    def look(self, look="open", frame=0, soft=False):
+        """A fresh Canvas with the face for this look stamped on (soft: the Soft Mode face, see stamp_face)."""
         b = self.draw(frame)
-        stamp_face(b.canvas, self.style, look, b.anchor, b.mouths)
+        stamp_face(b.canvas, self.style, look, b.anchor, b.mouths, soft)
         return b.canvas
 
 
@@ -114,9 +114,12 @@ def mouth_origin(c, pattern):
     return left
 
 
-def stamp_face(c, style, look, anchor, custom_mouths=None):
+def stamp_face(c, style, look, anchor, custom_mouths=None, soft=False):
+    """Stamp one look. soft is the Soft Mode face (docs/soften-plan.md decisions 6 and 7): the style's `soft` block, if it has one, replaces
+    the looks and mouths of the same name, and the creature's own mouths are not used. src/art/face.ts (stampFace) must match this."""
     p = PATTERNS[style]
-    spec = p["looks"][look]
+    soft_p = (p.get("soft") or {}) if soft else {}
+    spec = soft_p.get("looks", {}).get(look) or p["looks"][look]
     ew = p["eye"]["w"]
     for ex in (anchor.x, c.w - ew - anchor.x):  # the right eye is the left one moved over, not reflected
         paste(c, p["eyes"][spec["eyes"]], ex, anchor.y)
@@ -127,7 +130,8 @@ def stamp_face(c, style, look, anchor, custom_mouths=None):
     if spec.get("blush") and p["blush"]:
         paste_pair(c, p["blush"], anchor.x, anchor.y)
     if anchor.mouth is not None:
-        pattern = (custom_mouths or {}).get(spec["mouth"]) or p["mouths"][spec["mouth"]]
+        own = None if soft else (custom_mouths or {}).get(spec["mouth"])
+        pattern = own or soft_p.get("mouths", {}).get(spec["mouth"]) or p["mouths"][spec["mouth"]]
         paste(c, pattern["rows"], mouth_origin(c, pattern), anchor.mouth + pattern.get("dy", 0))
 
 
@@ -168,6 +172,22 @@ def validate_patterns():
                 out.append(f"{style} {label}: a letter that is not a face letter")
         if set(p["looks"]) != set(LOOKS):
             out.append(f"{style}: looks differ from LOOKS in lib.py")
+        soft = p.get("soft")
+        if soft is not None:
+            for name, m in soft["mouths"].items():
+                if not m["rows"] or any(len(r) % 2 for r in m["rows"]) or len({len(r) for r in m["rows"]}) > 1:
+                    out.append(f"{style} soft mouth {name}: rows must be one even width")
+                if set("".join(m["rows"])) - set(FACE_LETTERS + "."):
+                    out.append(f"{style} soft mouth {name}: a letter that is not a face letter")
+            for name, spec in soft["looks"].items():
+                if name not in LOOKS:
+                    out.append(f"{style} soft look {name}: not a look in LOOKS")
+                if spec.get("eyes") not in p["eyes"]:
+                    out.append(f"{style} soft look {name}: no eyes {spec.get('eyes')}")
+                if spec.get("brows") and spec["brows"] not in p["brows"]:
+                    out.append(f"{style} soft look {name}: no brows {spec['brows']}")
+                if spec.get("mouth") not in soft["mouths"] and spec.get("mouth") not in p["mouths"]:
+                    out.append(f"{style} soft look {name}: no mouth {spec.get('mouth')}")
     for style in sorted(set(STYLE.values()) - set(PATTERNS)):
         out.append(f"no style {style}")
     return out
@@ -264,6 +284,27 @@ def mid_palette(baby, adult, keys="BDL"):
     return out
 
 
+# ---------- soft mode ----------
+SOFT_FILE = HERE.parents[2] / "src" / "data" / "soft.ts"
+
+
+def soft_irises():
+    """{form id: iris colour} from the `softLooks` table in src/data/soft.ts (one `id: { palette: { I: "#rrggbb" } },` line each), so a
+    soft contact sheet shows the colours the game uses. Exits with a message if the table is missing or empty."""
+    import re
+    text = SOFT_FILE.read_text() if SOFT_FILE.exists() else ""
+    found = dict(re.findall(r'^\s*(\w+): \{ palette: \{ I: "(#[0-9a-fA-F]{6})" \} \},?\s*$', text, re.M))
+    if not found:
+        sys.exit(f"no softLooks lines found in {SOFT_FILE}")
+    return found
+
+
+def soft_palette(cr, irises=None):
+    """The creature's palette with its soft iris, if it has one."""
+    iris = (irises if irises is not None else soft_irises()).get(cr.id)
+    return {**cr.palette, "I": iris} if iris else cr.palette
+
+
 # ---------- pictures ----------
 def render(rows, pal, k, bg=None):
     from PIL import Image, ImageDraw
@@ -281,12 +322,14 @@ SHEET_BG = (28, 22, 40)
 
 
 def strip(cr, looks, k=4, gap=6, cell=None):
-    """One creature in a row of looks [(look, frame), ...], each in a cell the size of the biggest creature, standing on its floor."""
+    """One creature in a row of looks [(look, frame) or (look, frame, soft), ...], each in a cell the size of the biggest creature, standing on its floor."""
     from PIL import Image
     cell = (cell or SIZES["adult"]) * k
     img = Image.new("RGB", (len(looks) * cell + (len(looks) - 1) * gap, cell), SHEET_BG)
-    for i, (look, frame) in enumerate(looks):
-        art = render(cr.look(look, frame).rows(), cr.palette, k)
+    irises = soft_irises() if any(len(entry) > 2 and entry[2] for entry in looks) else None
+    for i, (look, frame, *rest) in enumerate(looks):
+        soft = bool(rest and rest[0])
+        art = render(cr.look(look, frame, soft).rows(), soft_palette(cr, irises) if soft else cr.palette, k)
         bg = Image.new("RGB", (cell, cell), CELL_BG[:3])
         bg.paste(art, ((cell - art.width) // 2, cell - art.height), art)
         img.paste(bg, (i * (cell + gap), 0))
@@ -294,6 +337,7 @@ def strip(cr, looks, k=4, gap=6, cell=None):
 
 
 SHEET_LOOKS = [("open", 0), ("open", 1), ("happy", 0), ("sad", 0), ("closed", 0)]
+SOFT_SHEET_LOOKS = [(look, 0, soft) for look in ("open", "happy", "sad") for soft in (False, True)]  # each look as it is, then Soft Mode
 
 
 def sheet(creatures, k=4, looks=None, cell=None, gap=6):

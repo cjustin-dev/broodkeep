@@ -90,10 +90,10 @@ LIFE_BUTTON_CSS = ".btn.gift-pick,\n.gift-row {\n  display: flex;\n  align-items
 CARD_CSS = ".gift-card {\n  width: min(420px, 100%);\n  max-height: 100%;\n  overflow-y: auto;\n  overscroll-behavior: contain;\n  touch-action: pan-y;"
 BODY_LOCK_CSS = "body:has(.gift) {\n  overflow: hidden;\n}"
 GIFT_TOUCH_CSS = "  background: rgba(18, 12, 32, 0.78);\n  overscroll-behavior: contain;\n  touch-action: none;\n"
-FACE_RETIRE_WHO = '{formId && <Face formId={formId} colour={colour} />}\n          <p class="hint">'
-SCENE_KEY = '${hat ? `:${hat}` : ""}${colourKey(rc)}`, tint);'
-HAB_KEY = '${hat ? `:${hat}` : ""}${colourKey(rc)}`, tint);'
-ARENA_IDLE = "faceSprite(form, kind, blink ? 0 : (frame as 0 | 1), null, rc), `form:${form.id}:${kind}:${blink ? 0 : frame}${colourKey(rc)}`);"
+FACE_RETIRE_WHO = '{formId && <Face formId={formId} colour={colour} soft={isSoft(game.save)} />}\n          <p class="hint">'
+SCENE_KEY = '${hat ? `:${hat}` : ""}${colourKey(rc)}${softKey(soft)}`, tint);'
+HAB_KEY = '${hat ? `:${hat}` : ""}${colourKey(rc)}${softKey(soft)}`, tint);'
+ARENA_IDLE = "faceSprite(form, kind, blink ? 0 : (frame as 0 | 1), null, rc, soft), `form:${form.id}:${kind}:${blink ? 0 : frame}${colourKey(rc)}${softKey(soft)}`);"
 
 
 # edits: (file, old, new), applied in order. `old` must occur exactly once in that file of the copy.
@@ -127,7 +127,7 @@ MUTANTS = [
     # choosing
     m("colour-button-passes-the-strength", ["choose-colour"], "every gift on the card passes the strength", [(CARD, PICK_CLICK, 'onClick={() => game.passGift("stat")}')]),
     m("toy-button-passes-the-colour", ["choose-others"], "the toy passes the colour", [(CARD, PICK_CLICK, 'onClick={() => game.passGift(offer.kind === "toy" ? "tint" : offer.kind)}')]),
-    m("passing-says-nothing", ["choose-others"], "no note over the room says what was given", [(GAME, "this.say(legacyText.passed(kind, formName(c.legacy.from), c.legacy.stat));", "void 0;")]),
+    m("passing-says-nothing", ["choose-others"], "no note over the room says what was given", [(GAME, "this.say(legacyText.passed(kind, formName(c.legacy.from, isSoft(this.save)), c.legacy.stat));", "void 0;")]),
     m("loader-drops-the-gift", ["choose-colour"], "the loader forgets the creature's gift", [(STATE, "    if (legacy) value.creature.legacy = legacy;\n    else delete value.creature.legacy;", "    delete value.creature.legacy;")]),
     # putting off and setting aside
     m("later-sets-the-gift-aside", ["later-none"], "Decide later throws the gift away for good", [(CARD, LATER_CLICK, NONE_CLICK)]),
@@ -149,19 +149,19 @@ MUTANTS = [
     m("kid-retire-leaves-a-gift-waiting", ["retire-lines"], "a Kid Mode retire leaves a gift waiting too", [(ACT, "    ...(isAdultSave(save) ? { waiting: true as const } : {}),", "    waiting: true as const,")]),
     m("the-newest-life-always-waits", ["pre-a45"], "a save with no waiting gift is shown its newest life's gift", [(LEG, "return save.retired.find((life) => life.waiting === true) ?? null;", "return save.retired[save.retired.length - 1] ?? null;")]),
     # the Book's picture
-    m("book-picture-of-the-creature-is-plain", ["book-face"], "the Book's picture of the creature does not wear its colour", [(BOOK, FACE_RETIRE_WHO, '{formId && <Face formId={formId} />}\n          <p class="hint">')]),
-    m("book-picture-id-ignores-the-colour", ["book-face"], "the Book's pictures of a form share one cache name, coloured or not", [(BOOK, "id={`book:face:${formId}${colourKey(colour)}`}", "id={`book:face:${formId}`}")]),
-    m("lives-row-wears-the-creatures-colour", ["book-face"], "a completed life's picture wears the living creature's colour", [(BOOK, "<Face formId={life.formId} />", "<Face formId={life.formId} colour={legacyColour(game.save.creature)} />")]),
+    m("book-picture-of-the-creature-is-plain", ["book-face"], "the Book's picture of the creature does not wear its colour", [(BOOK, FACE_RETIRE_WHO, '{formId && <Face formId={formId} soft={isSoft(game.save)} />}\n          <p class="hint">')]),
+    m("book-picture-id-ignores-the-colour", ["book-face"], "the Book's pictures of a form share one cache name, coloured or not", [(BOOK, "id={`book:face:${formId}${colourKey(colour)}${softKey(soft)}`}", "id={`book:face:${formId}${softKey(soft)}`}")]),
+    m("lives-row-wears-the-creatures-colour", ["book-face"], "a completed life's picture wears the living creature's colour", [(BOOK, "<Face formId={life.formId} soft={isSoft(game.save)} />", "<Face formId={life.formId} colour={legacyColour(game.save.creature)} soft={isSoft(game.save)} />")]),
     # the colour on every screen
-    m("room-picture-is-plain", ["choose-colour", "screens"], "the room draws the plain picture under the colour's key", [(SCENE, "const picture = faceSprite(form, kind, frame, hat, rc);", "const picture = faceSprite(form, kind, frame, hat);")]),
-    m("room-key-ignores-the-colour", ["choose-colour", "screens"], "the room's picture is cached without the colour in its key", [(SCENE, SCENE_KEY, '${hat ? `:${hat}` : ""}`, tint);')]),
-    m("habitat-picture-is-plain", ["screens"], "the habitat draws the plain picture", [(HAB, "const picture = faceSprite(form, kind, frame, hat, rc);", "const picture = faceSprite(form, kind, frame, hat);")]),
-    m("habitat-key-ignores-the-colour", ["screens"], "the habitat's picture is cached without the colour in its key", [(HAB, HAB_KEY, '${hat ? `:${hat}` : ""}`, tint);')]),
-    m("arena-picture-is-plain", ["screens"], "the arena draws the plain picture (the fifth argument of faceSprite, the colour, is null; its key still names the colour)", [(ARENA, ARENA_IDLE, "faceSprite(form, kind, blink ? 0 : (frame as 0 | 1), null), `form:${form.id}:${kind}:${blink ? 0 : frame}${colourKey(rc)}`);")]),
-    m("arena-key-ignores-the-colour", ["screens"], "the arena's picture is cached without the colour in its key", [(ARENA, ARENA_IDLE, "faceSprite(form, kind, blink ? 0 : (frame as 0 | 1), null, rc), `form:${form.id}:${kind}:${blink ? 0 : frame}`);")]),
-    m("hat-is-put-on-the-plain-body", ["screens-sick-hat"], "a hat is drawn on the plain body, not the coloured one", [(FACE, "withHat(faceSprite(form, kind, frame, null, recolour), hat,", "withHat(faceSprite(form, kind, frame, null), hat,")]),
+    m("room-picture-is-plain", ["choose-colour", "screens"], "the room draws the plain picture under the colour's key", [(SCENE, "const picture = faceSprite(form, kind, frame, hat, rc, soft);", "const picture = faceSprite(form, kind, frame, hat, null, soft);")]),
+    m("room-key-ignores-the-colour", ["choose-colour", "screens"], "the room's picture is cached without the colour in its key", [(SCENE, SCENE_KEY, '${hat ? `:${hat}` : ""}${softKey(soft)}`, tint);')]),
+    m("habitat-picture-is-plain", ["screens"], "the habitat draws the plain picture", [(HAB, "const picture = faceSprite(form, kind, frame, hat, rc, soft);", "const picture = faceSprite(form, kind, frame, hat, null, soft);")]),
+    m("habitat-key-ignores-the-colour", ["screens"], "the habitat's picture is cached without the colour in its key", [(HAB, HAB_KEY, '${hat ? `:${hat}` : ""}${softKey(soft)}`, tint);')]),
+    m("arena-picture-is-plain", ["screens"], "the arena draws the plain picture (the fifth argument of faceSprite, the colour, is null; its key still names the colour)", [(ARENA, ARENA_IDLE, "faceSprite(form, kind, blink ? 0 : (frame as 0 | 1), null, null, soft), `form:${form.id}:${kind}:${blink ? 0 : frame}${colourKey(rc)}${softKey(soft)}`);")]),
+    m("arena-key-ignores-the-colour", ["screens"], "the arena's picture is cached without the colour in its key", [(ARENA, ARENA_IDLE, "faceSprite(form, kind, blink ? 0 : (frame as 0 | 1), null, rc, soft), `form:${form.id}:${kind}:${blink ? 0 : frame}${softKey(soft)}`);")]),
+    m("hat-is-put-on-the-plain-body", ["screens-sick-hat"], "a hat is drawn on the plain body, not the coloured one", [(FACE, "withHat(faceSprite(form, kind, frame, null, recolour, soft), hat,", "withHat(faceSprite(form, kind, frame, null, null, soft), hat,")]),
     m("hat-pictures-share-one-name", ["screens-sick-hat"], "the plain and the coloured picture with a hat share one cache name", [(FACE, "const hatKey = `${key}:${hat}`;", "const hatKey = `${form.id}:${kind}:${rows === form.idle ? 0 : 1}:${hat}`;")]),
-    m("sick-green-is-dropped-under-a-colour", ["screens-sick-hat"], "a sick creature that wears a colour is not tinted", [(SCENE, '        : c.sick\n          ? { color: "#7bdc6a", amount: 0.4 }', '        : c.sick && !rc\n          ? { color: "#7bdc6a", amount: 0.4 }')]),
+    m("sick-green-is-dropped-under-a-colour", ["screens-sick-hat"], "a sick creature that wears a colour is not tinted", [(SCENE, '        : c.sick && !softDead // (a creature that died sick would otherwise keep the green tint while it sleeps)\n          ? { color: "#7bdc6a", amount: 0.4 }', '        : c.sick && !softDead && !rc\n          ? { color: "#7bdc6a", amount: 0.4 }')]),
     # the layout of the card
     m("card-is-420-wide", ["fit-card"], "the card is at least 420 px wide, whatever the window (a plain `width: 420px` is card-is-420-wide-plain in --equivalents: it must pass, because the flex item shrinks to the window)", [(CSS, ".gift-card {\n  width: min(420px, 100%);", ".gift-card {\n  min-width: 420px;\n  width: min(420px, 100%);")], size=SMALL),
     m("gift-button-is-short", ["fit-card"], "the gifts' buttons are 30 px high", [(CSS, LIFE_BUTTON_CSS, LIFE_BUTTON_CSS.replace("min-height: 64px;", "min-height: 20px;\n  height: 30px;\n  overflow: hidden;"))]),

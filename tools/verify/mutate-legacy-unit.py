@@ -200,9 +200,9 @@ MUTANTS = [
     mut("legacy-colour-gold-ignored", F_RC, "return legacy.perfect === true ? tuning.legacy.gold : formColour(legacy.from);", "return formColour(legacy.from);", R_LEGACYCOLOUR, T_REC),
     mut("legacy-colour-any-kind", F_RC, 'if (legacy?.kind !== "tint") return null;', "if (!legacy) return null;", R_LEGACYCOLOUR, T_REC),
     mut("colour-key-empty", F_RC, 'export const colourKey = (colour: string | null): string => (colour ? `:rc${colour}` : "");', 'export const colourKey = (colour: string | null): string => "";', R_KEY, T_REC),
-    mut("face-key-without-colour", F_FACE, "${rows === form.idle ? 0 : 1}${colourKey(recolour)}`;", "${rows === form.idle ? 0 : 1}`;", R_CACHE, T_REC),
-    mut("face-hat-first-plain", F_FACE, "withHat(faceSprite(form, kind, frame, null, recolour), hat,", "withHat(faceSprite(form, kind, frame), hat,", R_HAT, T_REC),
-    mut("face-base-palette-plain", F_FACE, "palette: recolour ? recolourPalette(form.palette, recolour) : form.palette }", "palette: form.palette }", R_ROWS, T_REC),
+    mut("face-key-without-colour", F_FACE, "${rows === form.idle ? 0 : 1}${colourKey(recolour)}${softKey(soft)}`;", "${rows === form.idle ? 0 : 1}${softKey(soft)}`;", R_CACHE, T_REC),
+    mut("face-hat-first-plain", F_FACE, "withHat(faceSprite(form, kind, frame, null, recolour, soft), hat,", "withHat(faceSprite(form, kind, frame, null, null, soft), hat,", R_HAT, T_REC),
+    mut("face-base-palette-plain", F_FACE, "const palette = recolour ? recolourPalette(form.palette, recolour) : form.palette;", "const palette = form.palette;", R_ROWS, T_REC),
     # ---- the words ----
     mut("words-banned-word", F_LEG, '  none: "No gift",', '  none: "Lose the gift",', L_WORDS),
     mut("words-toy-need", F_LEG, "const need = `Needs Bond level ${tuning.legacy.toyLevel}`;", "const need = `Bond level ${tuning.legacy.toyLevel} is needed`;", L_SENTENCES),
@@ -223,10 +223,10 @@ MUTANTS = [
     mut("scene-end-wakes-nobody", F_GAME, "    this.sceneWas = on;\n    this.listeners.forEach((listener) => listener());", "    this.sceneWas = on;\n    if (on) this.listeners.forEach((listener) => listener());", G_SCENE, T_GAME),
     mut("changed-forgets-the-scene", F_GAME, "    this.sceneWas = this.sceneOn(); //", "    //", G_SCENE_SLEEP, T_GAME),
     mut("menu-always-wakes", F_GAME, "    if (this.menuOpen === open) return;\n", "", G_MENU, T_GAME),
-    mut("pass-no-note", F_GAME, "    this.say(legacyText.passed(kind, formName(c.legacy.from), c.legacy.stat));\n", "", G_PASS_COLOUR, T_GAME),
+    mut("pass-no-note", F_GAME, "    this.say(legacyText.passed(kind, formName(c.legacy.from, isSoft(this.save)), c.legacy.stat));\n", "", G_PASS_COLOUR, T_GAME),
     mut("pass-no-hop", F_GAME, '      triggerPose(this.view, "happy");\n', "", G_PASS_COLOUR, T_GAME),
     mut("pass-hops-asleep", F_GAME, "    if (!c.sleep && !c.job) {\n      triggerPose", "    if (true) {\n      triggerPose", G_ASLEEP, T_GAME),
-    mut("pass-note-wrong-stat", F_GAME, "formName(c.legacy.from), c.legacy.stat));", "formName(c.legacy.from), undefined));", G_PASS_STAT, T_GAME),
+    mut("pass-note-wrong-stat", F_GAME, "formName(c.legacy.from, isSoft(this.save)), c.legacy.stat));", "formName(c.legacy.from, isSoft(this.save)), undefined));", G_PASS_STAT, T_GAME),
     mut("visit-ignores-card", F_GAME, "    return this.cardBlocked() || this.giftShowing();", "    return this.cardBlocked();", TAP_ROW, T_TAP),
     mut("initiative-ignores-card", F_GAME, "this.view.snack !== null || this.giftShowing();", "this.view.snack !== null;", INIT_ROW, T_INIT),
 ]
@@ -238,7 +238,7 @@ EQUIVALENT = [
     # `legacyOf` is only asked for a life that earned the strength (`best.points >= 5`), which has `best`: the default stat is never read.
     mut("legacy-of-default-stat", F_LEG, 'stat: life.best?.stat ?? "str" }', 'stat: life.best?.stat ?? "vit" }', "(none)", T_LEG),
     # `withHat` reads only the ROWS of its `first` argument (the crown row it keeps the hat near), and a recolour never changes rows, so the plain picture gives the same hat as the recoloured one.
-    mut("face-hat-second-plain", F_FACE, "second ? faceSprite(form, kind, 0, null, recolour) : undefined", "second ? faceSprite(form, kind, 0) : undefined", "(none)", T_REC),
+    mut("face-hat-second-plain", F_FACE, "second ? faceSprite(form, kind, 0, null, recolour, soft) : undefined", "second ? faceSprite(form, kind, 0, null, null, soft) : undefined", "(none)", T_REC),
     # The flag is only ever written as `true` (the retire, the loader), so `=== true` and truthy find the same record.
     mut("waiting-life-truthy", F_LEG, "find((life) => life.waiting === true)", "find((life) => life.waiting)", "(none)", T_LEG),
 ]

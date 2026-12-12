@@ -17,7 +17,10 @@ Edge cases, one test each:
   odd mouth          a 3 wide mouth on an even canvas, and a custom mouth that is not in the middle, are reported, not a crash
   blank drawing      an empty canvas, and a zero-size canvas, are reported, not a crash
   pattern file       odd-width mouth, a mouth with no rows, ragged and wrong-size pieces, a look that names a missing part,
-                     a foreign letter in an eye, a mouth or a brow, a missing look, a missing style
+                     a foreign letter in an eye, a mouth or a brow, a missing look, a missing style; the same for the `soft` block
+                     (an odd mouth, a look that names a missing eye, brow or mouth, a look that is not in LOOKS, a foreign letter)
+  soft face          a creature's own mouth is not used when soft; a kid is the same soft and normal; an adult's open look is not;
+                     the soft mouth is stamped in the middle of every adult and young creature; the soft mode leaves the other looks' brows alone
   field emitter      (emit_ts.field_source) a 128 x 128 picture comes out as 128 rows of 128 letters, the same every time; a
                      picture one pixel narrow or short, a see-through (RGBA) picture, and one with 63 colors stop with exit 3;
                      one with exactly 62 colors is fine
@@ -195,6 +198,43 @@ pattern_case("pattern: foreign letter in a mouth", lambda p: p["adult"]["mouths"
 pattern_case("pattern: foreign letter in a brow", lambda p: p["adult"]["brows"]["angry"].update(rows=["DD"]), "adult brows angry: a letter that is not a face letter")
 pattern_case("pattern: foreign letter in a tear", lambda p: p["kid"]["tear"].update(rows=["D", "D"]), "kid tear: a letter that is not a face letter")
 pattern_case("pattern: a look with no mouth key", lambda p: p["kid"]["looks"]["happy"].pop("mouth"), "kid look happy: no mouth None")
+
+pattern_case("soft pattern: odd-width soft mouth", lambda p: p["young"]["soft"]["mouths"]["soft"].update(rows=["MMM"]), "young soft mouth soft: rows must be one even width")
+pattern_case("soft pattern: ragged soft mouth", lambda p: p["adult"]["soft"]["mouths"]["soft"].update(rows=["MMMM", "MM"]), "adult soft mouth soft: rows must be one even width")
+pattern_case("soft pattern: foreign letter in the soft mouth", lambda p: p["adult"]["soft"]["mouths"]["soft"].update(rows=["ZZ"]), "adult soft mouth soft: a letter that is not a face letter")
+pattern_case("soft pattern: soft look names a missing eye", lambda p: p["adult"]["soft"]["looks"]["open"].update(eyes="nope"), "adult soft look open: no eyes nope")
+pattern_case("soft pattern: soft look names a missing brow", lambda p: p["young"]["soft"]["looks"]["up"].update(brows="nope"), "young soft look up: no brows nope")
+pattern_case("soft pattern: soft look names a missing mouth", lambda p: p["young"]["soft"]["looks"]["open"].update(mouth="nope"), "young soft look open: no mouth nope")
+pattern_case("soft pattern: a soft look that is not a look", lambda p: p["adult"]["soft"]["looks"].update(extra=copy.deepcopy(p["adult"]["soft"]["looks"]["open"])), "adult soft look extra: not a look in LOOKS")
+
+# ---------- the soft face ----------
+def soft_check(name, ok, detail=""):
+    if ok:
+        print("ok  ", name)
+    else:
+        FAILS.append(f"{name}: {detail}")
+
+
+by_id = {cr.id: cr for mod in (land_all, water_all, sky_all, special, secret) for cr in mod.ROSTER}
+murk = by_id["murkfang"]
+bare = wrap(murk, lambda b, f: setattr(b, "mouths", {}))  # (assign a new dict: clearing could empty one that other pictures share)
+soft_check("soft: a creature's own mouths are not used", all(murk.look(look, 0, True).rows() == bare.look(look, 0, True).rows() for look in lib.LOOKS), "murkfang soft differs from murkfang with no own mouths")
+soft_check("soft: murkfang's own mouth is used when not soft", murk.look("open", 0).rows() != bare.look("open", 0).rows(), "murkfang normal equals the one with no own mouths")
+kids = [cr for cr in by_id.values() if cr.style == "kid"]
+soft_check("soft: a kid or baby is the same soft and normal", bool(kids) and all(cr.look(look, f).rows() == cr.look(look, f, True).rows() for cr in kids for look in lib.LOOKS for f in (0, 1)), "a kid differs")
+grown = [cr for cr in by_id.values() if cr.style != "kid" and not cr.draw(0).mouths]
+soft_check("soft: an adult or young without own mouths changes on open and up", bool(grown) and all(cr.look(look, 0).rows() != cr.look(look, 0, True).rows() for cr in grown for look in ("open", "up")), "a form is the same soft")
+soft_check("soft: the looks without angry brows keep them as they are", all(cr.look(look, 0).rows() == cr.look(look, 0, True).rows() for cr in grown for look in ("half", "closed", "happy", "yawn", "sad")), "a look other than open and up changed")
+def brow_rows_untouched(cr, look, soft):
+    """The two rows above the eyes (where the angry brows go) are the body's own."""
+    b = cr.draw(0)
+    y = b.anchor.y
+    return cr.look(look, 0, soft).rows()[y - 2 : y] == b.canvas.rows()[y - 2 : y]
+
+
+soft_check("soft: no brow pixels on open and up", all(brow_rows_untouched(cr, look, True) for cr in grown for look in ("open", "up")), "a soft open or up still has brows")
+soft_check("soft: the normal open and up do have brows (the check above can fail)", all(not brow_rows_untouched(cr, look, False) for cr in grown for look in ("open", "up")), "a normal open or up has no brows")
+soft_check("soft: the mouth is centred on every young and adult form", all(lib.problems(cr) == [] for cr in by_id.values()) and all(cr.look(look, f, True) for cr in by_id.values() for look in lib.LOOKS for f in (0, 1)), "a soft stamp threw or the checks failed")
 
 # ---------- field emitter ----------
 try:

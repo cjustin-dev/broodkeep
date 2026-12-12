@@ -8,6 +8,7 @@ the browser checker shop-browser.mjs runs with only the check ids that the mutan
 
 Usage:
   python3 mutate-shop-ui.py    --check-targets   verify each `old` occurs exactly once in the copy; print the table
+  python3 mutate-shop-ui.py    --only id1,id2    by hand: only these mutants, the clean baseline only on the ids they name
   python3 mutate-shop-ui.py                      clean baseline, every mutant, final clean rebuild
 
 Exit codes: 0 every mutant CAUGHT and the final checks pass; 1 some mutant not caught, or a final check
@@ -136,7 +137,7 @@ MUTANTS = [
          edits=[(SHOP, 'if (item.kind === "wallpaper") return { ...look, walls: { ...look.walls, living: id } };', 'if (item.kind === "wallpaper") return { ...look };')]),
     dict(id="preview-not-redrawn", expect=["preview-room"], kid_only=False,
          what="the preview canvas is redrawn only when the hour changes",
-         edits=[(SHOP, "}, [look.walls[room], look.bed, look.mat, look.rooms, hour, room, wearing?.formId, wearing?.hat, wearing?.colour]);", "}, [hour]);")]),
+         edits=[(SHOP, "}, [look.walls[room], look.bed, look.mat, look.rooms, hour, room, wearing?.formId, wearing?.hat, wearing?.colour, wearing?.soft]);", "}, [hour]);")]),
     dict(id="picked-card-not-pressed", expect=["preview-room"], kid_only=False,
          what="the card being previewed is not marked pressed",
          edits=[(SHOP, "aria-pressed={selected}", "aria-pressed={false}")]),
@@ -199,25 +200,25 @@ MUTANTS = [
          edits=[(SHOP, "aria-pressed={worn} onClick={() => game.act((s) => useHat", "aria-pressed={false} onClick={() => game.act((s) => useHat")]),
     dict(id="hat-scene-key-without-the-hat", expect=["hat-wear"], kid_only=False,
          what="the room keeps one canvas for a creature's picture, hat or not (a hat put on later does not show)",
-         edits=[(SCENE, "`form:${form.id}:${kind}:${frame}${hat ? `:${hat}` : \"\"}${colourKey(rc)}`, tint);", "`form:${form.id}:${kind}:${frame}${colourKey(rc)}`, tint);")]),
+         edits=[(SCENE, "`form:${form.id}:${kind}:${frame}${hat ? `:${hat}` : \"\"}${colourKey(rc)}${softKey(soft)}`, tint);", "`form:${form.id}:${kind}:${frame}${colourKey(rc)}${softKey(soft)}`, tint);")]),
     dict(id="hat-habitat-key-without-the-hat", expect=["hat-wear"], kid_only=False,
          what="the habitat keeps one canvas for a creature's picture, hat or not",
-         edits=[(HABITAT, "`form:${form.id}:${kind}:${frame}${hat ? `:${hat}` : \"\"}${colourKey(rc)}`, tint);", "`form:${form.id}:${kind}:${frame}${colourKey(rc)}`, tint);")]),
+         edits=[(HABITAT, "`form:${form.id}:${kind}:${frame}${hat ? `:${hat}` : \"\"}${colourKey(rc)}${softKey(soft)}`, tint);", "`form:${form.id}:${kind}:${frame}${colourKey(rc)}${softKey(soft)}`, tint);")]),
     dict(id="hat-on-the-dead", expect=["hat-places"], kid_only=False,
          what="a dead creature's picture wears the hat",
          edits=[(SCENE, "const hat = dead ? null : hatOf(save);", "const hat = hatOf(save);")]),
     dict(id="hat-habitat-at-home-bare", expect=["hat-places"], kid_only=False,
          what="the habitat draws the creature at home with no hat",
-         edits=[(HABITAT, "drawCreature(ctx, c, view, HOME.centerX, HOME.feetY, false, hatOf(save));", "drawCreature(ctx, c, view, HOME.centerX, HOME.feetY, false, null);")]),
+         edits=[(HABITAT, "drawCreature(ctx, c, view, HOME.centerX, HOME.feetY, false, hatOf(save), isSoft(save));", "drawCreature(ctx, c, view, HOME.centerX, HOME.feetY, false, null, isSoft(save));")]),
     dict(id="hat-habitat-at-work-bare", expect=["hat-places"], kid_only=False,
          what="the habitat draws the creature at work with no hat",
-         edits=[(HABITAT, "drawCreature(ctx, c, view, place.centerX, place.feetY, true, hatOf(save));", "drawCreature(ctx, c, view, place.centerX, place.feetY, true, null);")]),
+         edits=[(HABITAT, "drawCreature(ctx, c, view, place.centerX, place.feetY, true, hatOf(save), isSoft(save));", "drawCreature(ctx, c, view, place.centerX, place.feetY, true, null, isSoft(save));")]),
     dict(id="hat-preview-bare", expect=["hat-preview"], kid_only=False,
          what="a hat's preview shows no creature",
-         edits=[(SHOP, "pickedHat && c ? { formId: c.formId, hat: picked as HatId, colour: legacyColour(c) } : null;", "null;")]),
+         edits=[(SHOP, "pickedHat && c ? { formId: c.formId, hat: picked as HatId, colour: legacyColour(c), soft: isSoft(save) } : null;", "null;")]),
     dict(id="hat-preview-not-redrawn", expect=["hat-preview"], kid_only=False,
          what="the preview is not redrawn when another hat is picked",
-         edits=[(SHOP, "hour, room, wearing?.formId, wearing?.hat, wearing?.colour]);", "hour, room]);")]),
+         edits=[(SHOP, "hour, room, wearing?.formId, wearing?.hat, wearing?.colour, wearing?.soft]);", "hour, room, wearing?.soft]);")]),
     dict(id="hat-preview-in-the-kitchen", expect=["hat-preview"], kid_only=False,
          what="a hat's preview is of the kitchen",
          edits=[(SHOP, 'items[id].kind === "wallpaper" || items[id].kind === "hat" ? "living" : "kitchen"', 'items[id].kind === "wallpaper" ? "living" : "kitchen"')]),
@@ -226,13 +227,13 @@ MUTANTS = [
          edits=[(STATE, "value.hat = isHatId(value.hat) && value.owned.includes(value.hat) ? value.hat : null;", "value.hat = null;")]),
     dict(id="hat-blanket-from-the-hatted-picture", expect=["hat-bed"], kid_only=False,
          what="the sleeper's blanket is fitted to its picture with the hat on",
-         edits=[(SCENE, "drawBlanket(ctx, faceSprite(form, kind, frame), drawX, y, flip);", "drawBlanket(ctx, picture, drawX, y, flip);")]),
+         edits=[(SCENE, "drawBlanket(ctx, faceSprite(form, kind, frame, null, null, soft), drawX, y, flip);", "drawBlanket(ctx, picture, drawX, y, flip);")]),
     dict(id="hat-sick-tint-removed", expect=["hat-places"], kid_only=False,
          what="a sick creature is not tinted (so its cap keeps its plain colour)",
-         edits=[(SCENE, ': c.sick\n          ? { color: "#7bdc6a", amount: 0.4 }\n          : undefined;', ": undefined;")]),
+         edits=[(SCENE, ': c.sick && !softDead // (a creature that died sick would otherwise keep the green tint while it sleeps)\n          ? { color: "#7bdc6a", amount: 0.4 }\n          : undefined;', ": undefined;")]),
     dict(id="hat-in-the-arena", expect=["hat-places"], kid_only=False,
          what="the arena's waiting picture (no fight started) draws a Knit Cap on the creature",
-         edits=[(ARENA, "faceSprite(form, kind, blink ? 0 : (frame as 0 | 1), null, rc)", "faceSprite(form, kind, blink ? 0 : (frame as 0 | 1), \"hat-knit\", rc)")]),
+         edits=[(ARENA, "faceSprite(form, kind, blink ? 0 : (frame as 0 | 1), null, rc, soft)", "faceSprite(form, kind, blink ? 0 : (frame as 0 | 1), \"hat-knit\", rc, soft)")]),
     dict(id="hat-buy-puts-it-on", expect=["hat-wear"], kid_only=False,
          what="buying a hat puts it on",
          edits=[(RULES, 'if (item.kind === "wallpaper") save.wall = item.id;', 'if (item.kind === "wallpaper") save.wall = item.id;\n  if (item.kind === "hat") save.hat = item.id;')]),
@@ -558,6 +559,14 @@ def run(args):
     gaps = coverage_problems()
     if gaps:
         raise Stop("coverage: " + "; ".join(gaps))
+    baseline_ids = ALL_IDS
+    if args.only:
+        wanted = args.only.split(",")
+        unknown = [i for i in wanted if i not in {m["id"] for m in MUTANTS}]
+        if unknown:
+            raise Stop(f"--only names mutants that are not in the list being run: {unknown}")
+        MUTANTS[:] = [m for m in MUTANTS if m["id"] in wanted]
+        baseline_ids = sorted({i for m in MUTANTS for i in m["expect"]})  # (a by-hand run: the clean build is checked only on the ids these mutants name)
     if not args.check_targets:
         gen = subprocess.run([os.path.join(HERE, "gen-saves-shop.sh")], capture_output=True, text=True)
         if gen.returncode != 0:
@@ -580,7 +589,7 @@ def run(args):
         base = Server("baseline")
         base.start()
         verify_serving(base.base, dist)
-        rc, text = run_checker(base.base, ALL_IDS, None, BASELINE_TIMEOUT, base_log)
+        rc, text = run_checker(base.base, baseline_ids, None, BASELINE_TIMEOUT, base_log)
         base.stop()
     except Infra as e:
         raise Stop(f"clean build: {e}")
@@ -632,6 +641,7 @@ def main():
     ap = argparse.ArgumentParser(description="Mutation runner for the shop screen checks (A2.2a).")
     ap.add_argument("--check-targets", action="store_true",
                     help="only verify that each old text occurs exactly once in the copy, and print the table")
+    ap.add_argument("--only", help="run only these mutants (ids, comma separated), with the clean baseline on the check ids they name: for a by-hand look; not a counted run")
     args = ap.parse_args()
     assert PORT in range(4180, 4190), "this runner may use only ports 4180-4189"
     os.makedirs(LOGS, exist_ok=True)

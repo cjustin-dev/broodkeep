@@ -11,6 +11,7 @@ the browser checker recipes-browser.mjs runs with only the check ids that the mu
 Usage:
   python3 mutate-recipes-ui.py    --check-targets   verify each `old` occurs exactly once in the copy; print the table
   python3 mutate-recipes-ui.py    --check-targets --equivalents   the same for the EQUIVALENT list (a displaced one is only found this way)
+  python3 mutate-recipes-ui.py    --only id1,id2    by hand: only these mutants (with --equivalents: from the EQUIVALENT list), the clean baseline only on the ids they name
   python3 mutate-recipes-ui.py                      clean baseline, every mutant, final clean rebuild
   python3 mutate-recipes-ui.py    --equivalents     clean baseline, then the EQUIVALENT mutants: every check must still pass (SURVIVED) for the run to be OK
 
@@ -76,19 +77,19 @@ STATE = "src/game/state.ts"
 ACT = "src/game/actions.ts"
 
 # Text the cell, the card and the lives list share with other lines is anchored on a neighbour.
-CELL_LABEL = "aria-label={cellLabel(found, form.name, perfect)} aria-expanded={open}"
+CELL_LABEL = "aria-label={cellLabel(found, formName(id, soft), perfect)} aria-expanded={open}"
 COUNT_STAR = "{adult && stars > 0 && perfectText.count(stars)}"
 LIFE_STAR_IF = "{adult && life.perfect === true && ("
 FC_KEPT_IF = '{f.perfect?.kind === "kept" && ('
 STRIP_CSS = ".book-star-strip {\n  width: 100%;\n  height: 16px;"
 CARD_BLOCK = (
     "                {adult && open !== null && row.includes(open) && (\n"
-    "                  <RecipeCard id={open} found={found.has(open)} perfect={found.has(open) && starred.has(open)} raised={found} onClose={() => close(open)} />\n"
+    "                  <RecipeCard id={open} found={found.has(open)} perfect={found.has(open) && starred.has(open)} raised={found} onClose={() => close(open)} soft={soft} />\n"
     "                )}\n"
 )
 UL_OPEN = '              <>\n                <ul class={row.length === 1 ? "book-row single" : row.length === 3 ? "book-row triple" : "book-row"}>\n'
 LEAD_STAR_ON_SUB = (
-    '        <p class="fc-name">{form.name}</p>\n'
+    '        <p class="fc-name">{formName(shown, soft)}</p>\n'
     '        <p class="fc-sub">\n'
     "          {sub}\n"
     '          {f.perfect?.kind === "kept" && (\n'
@@ -100,7 +101,7 @@ LEAD_STAR_ON_SUB = (
 )
 LEAD_STAR_ON_NAME = (
     '        <p class="fc-name">\n'
-    "          {form.name}\n"
+    "          {formName(shown, soft)}\n"
     '          {f.perfect?.kind === "kept" && (\n'
     '            <span class="fc-star" role="img" aria-label={perfectText.star}>\n'
     '              <Icon name="star" px={16} />\n'
@@ -121,9 +122,9 @@ def m(id, expect, what, edits, size="360x640@2", kid_only=False):
 
 MUTANTS = [
     # the cells
-    m("cell-name-starts-with-a-verb", ["adult-cells"], "the cell's button name starts with Open, not the word the cell shows", [(BOOK, CELL_LABEL, "aria-label={`Open ${cellLabel(found, form.name, perfect)}`} aria-expanded={open}")]),
+    m("cell-name-starts-with-a-verb", ["adult-cells"], "the cell's button name starts with Open, not the word the cell shows", [(BOOK, CELL_LABEL, "aria-label={`Open ${cellLabel(found, formName(id, soft), perfect)}`} aria-expanded={open}")]),
     m("cell-is-pressed-too", ["adult-cells"], "the cell has aria-pressed as well as aria-expanded", [(BOOK, "aria-expanded={open} aria-controls={open ? cardId(id) : undefined}", "aria-expanded={open} aria-pressed={open} aria-controls={open ? cardId(id) : undefined}")]),
-    m("unraised-name-is-the-creatures", ["adult-cells"], "an unraised cell's button is named with the creature's name", [(BOOK, CELL_LABEL, 'aria-label={`${form.name}, ${found ? "raised" : "not raised yet"}`} aria-expanded={open}')]),
+    m("unraised-name-is-the-creatures", ["adult-cells"], "an unraised cell's button is named with the creature's name", [(BOOK, CELL_LABEL, 'aria-label={`${formName(id, soft)}, ${found ? "raised" : "not raised yet"}`} aria-expanded={open}')]),
     m("cell-is-a-div", ["adult-cells"], "the cell is a div inside the row's list, not an li", [(BOOK, ADULT_LI_OPEN, '<div class="book-cell book-cell-adult" data-found={found} data-open={open}>'), (BOOK, ADULT_LI_CLOSE, "      </button>\n    </div>\n  );\n}\n\n// The card under a cell's row")]),
     # opening and closing a card
     m("cell-has-no-aria-controls", ["card-toggle"], "an open cell does not say which card it controls", [(BOOK, " aria-controls={open ? cardId(id) : undefined}", "")]),
@@ -138,7 +139,7 @@ MUTANTS = [
     # the card's words
     m("steps-in-reverse", ["card-texts"], "the steps are listed last first", [(BOOK, "{recipe.steps.map((step) => (", "{[...recipe.steps].reverse().map((step) => (")]),
     m("note-not-shown", ["card-texts"], "the care note under the steps is never drawn", [(BOOK, '{recipe?.note && <p class="hint">{recipe.note}</p>}', '{false && <p class="hint">{recipe?.note}</p>}')]),
-    m("unraised-card-names-the-creature", ["card-texts"], "an unraised creature's card says its name", [(BOOK, "  const name = found ? form.name : cardText.notRaised;", "  const name = form.name;")]),
+    m("unraised-card-names-the-creature", ["card-texts"], "an unraised creature's card says its name", [(BOOK, "  const name = found ? formName(id, soft) : cardText.notRaised;", "  const name = formName(id, soft);")]),
     m("raised-word-missing", ["card-texts"], "a raised creature's card does not say Raised", [(BOOK, '{found && <p class="hint">{cardText.raised}</p>}', '{false && <p class="hint">{cardText.raised}</p>}')]),
     m("close-button-says-done", ["card-texts"], "the card's button says Done, not Close", [(BOOK, "        {cardText.close}\n      </button>", "        {cardText.done}\n      </button>")]),
     # the Done marks
@@ -157,7 +158,7 @@ MUTANTS = [
     m("count-counts-unraised-stars", ["count-line"], "the count includes a star for a form that is not raised", [(BOOK, ".filter((id) => found.has(id) && starred.has(id)).length", ".filter((id) => starred.has(id)).length")]),
     # the stars on the cells
     m("unraised-cell-gets-the-star", ["stars-show"], "a form with a star that is not raised wears it", [(BOOK, "perfect={found.has(id) && starred.has(id)} open={open === id}", "perfect={starred.has(id)} open={open === id}")]),
-    m("star-not-in-the-name", ["stars-show"], "the cell's button name never says Perfect star", [(BOOK, CELL_LABEL, "aria-label={cellLabel(found, form.name, false)} aria-expanded={open}")]),
+    m("star-not-in-the-name", ["stars-show"], "the cell's button name never says Perfect star", [(BOOK, CELL_LABEL, "aria-label={cellLabel(found, formName(id, soft), false)} aria-expanded={open}")]),
     m("card-star-line-missing", ["stars-show"], "the open card does not say Perfect star", [(BOOK, '          {perfect && (\n            <p class="book-card-star">', '          {false && (\n            <p class="book-card-star">')]),
     m("strip-never-draws-the-star", ["stars-show", "layout-cells"], "the strip never draws a star", [(BOOK, '{perfect && <Icon name="star" px={16} />}</span>', '{false && <Icon name="star" px={16} />}</span>')]),
     # Kid Mode
@@ -511,6 +512,14 @@ def run(args):
         raise Stop("coverage: " + "; ".join(gaps))
     if args.equivalents:
         MUTANTS[:] = EQUIVALENT  # (the coverage check above ran on the real list)
+    baseline_ids = ALL_IDS
+    if args.only:
+        wanted = args.only.split(",")
+        unknown = [i for i in wanted if i not in {m["id"] for m in MUTANTS}]
+        if unknown:
+            raise Stop(f"--only names mutants that are not in the list being run: {unknown}")
+        MUTANTS[:] = [m for m in MUTANTS if m["id"] in wanted]
+        baseline_ids = sorted({i for m in MUTANTS for i in m["expect"]})  # (a by-hand run: the clean build is checked only on the ids these mutants name)
     if not args.check_targets:
         gen = subprocess.run([os.path.join(HERE, "gen-saves-recipes.sh")], capture_output=True, text=True)
         if gen.returncode != 0:
@@ -533,7 +542,7 @@ def run(args):
         base = Server("baseline")
         base.start()
         verify_serving(base.base, dist)
-        rc, text = run_checker(base.base, ALL_IDS, None, BASELINE_TIMEOUT, base_log, SIZE)
+        rc, text = run_checker(base.base, baseline_ids, None, BASELINE_TIMEOUT, base_log, SIZE)
         # a mutant that names its own window gets a clean run in that window first: a clean build that fails there would make every mutant of that window read as caught
         own = {}
         for mu in MUTANTS:
@@ -599,6 +608,7 @@ def main():
     ap.add_argument("--check-targets", action="store_true",
                     help="only verify that each old text occurs exactly once in the copy, and print the table")
     ap.add_argument("--equivalents", action="store_true", help="run the EQUIVALENT mutants instead: each must leave every check passing (SURVIVED)")
+    ap.add_argument("--only", help="run only these mutants (ids, comma separated), with the clean baseline on the check ids they name: for a by-hand look; not a counted run")
     args = ap.parse_args()
     assert PORT in range(4180, 4190), "this runner may use only ports 4180-4189"
     os.makedirs(LOGS, exist_ok=True)

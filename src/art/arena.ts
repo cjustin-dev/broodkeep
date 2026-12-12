@@ -8,10 +8,11 @@ import type { Battle, BattleEvent, Side } from "../game/combat/battle";
 import { currentHp, maxHp } from "../game/combat/stats";
 import type { Save } from "../game/state";
 import { hourOf, realClock } from "../game/time";
-import { faceSprite, isWide } from "./face";
+import { faceSprite, isWide, softKey } from "./face";
 import type { FaceKind } from "./face";
 import { ROOM } from "./layout";
 import { drawSprite, spriteCanvas } from "./pixel";
+import { isSoft } from "../game/soft";
 import { colourKey, legacyColour } from "./recolour";
 import { sky } from "./room";
 import { drawBubble } from "./scene";
@@ -167,7 +168,7 @@ function faceOf(show: ArenaShow, side: Side, clock: number): FaceKind {
 }
 
 // `colour` is the creature's gift colour (null for the opponent and for a creature with no gift).
-function drawFighter(ctx: CanvasRenderingContext2D, show: ArenaShow, side: Side, clock: number, colour: string | null): void {
+function drawFighter(ctx: CanvasRenderingContext2D, show: ArenaShow, side: Side, clock: number, colour: string | null, soft: boolean): void {
   const { battle: b, play, t } = show;
   const form = getForm(b[side].formId);
   const size = form.idle.length;
@@ -182,7 +183,7 @@ function drawFighter(ctx: CanvasRenderingContext2D, show: ArenaShow, side: Side,
       : side === "foe" && b.boss
         ? { color: "#e0455b", amount: 0.22 }
         : undefined;
-  const sprite = spriteCanvas(faceSprite(form, kind, frame, null, colour), `form:${form.id}:${kind}:${frame}${colourKey(colour)}`, tint);
+  const sprite = spriteCanvas(faceSprite(form, kind, frame, null, colour, soft), `form:${form.id}:${kind}:${frame}${colourKey(colour)}${softKey(soft)}`, tint);
   const place = fighterPlace(side, size, play, t);
   const bob = kind === "open" && Math.floor((clock + (side === "me" ? 0 : 0.3)) * 3) % 2 === 1 ? 1 : 0;
   const x = place.x - (sprite.width - size) / 2; // a wider (slumped) picture stays on the same middle
@@ -231,6 +232,7 @@ export function drawArena(ctx: CanvasRenderingContext2D, save: Save, gameNowMs: 
   drawGround(ctx, hour);
   const c = save.phase === "alive" ? save.creature : null;
   if (!c) return;
+  const soft = isSoft(save);
 
   const night = (): void => {
     if (sky(hour).stars) rect(ctx, "rgba(15, 10, 50, 0.35)", 0, 0, ROOM.w, ROOM.h);
@@ -238,8 +240,8 @@ export function drawArena(ctx: CanvasRenderingContext2D, save: Save, gameNowMs: 
 
   if (show) {
     const { battle: b, play, t } = show;
-    drawFighter(ctx, show, "foe", clock, null);
-    drawFighter(ctx, show, "me", clock, legacyColour(save.creature));
+    drawFighter(ctx, show, "foe", clock, null, soft);
+    drawFighter(ctx, show, "me", clock, legacyColour(save.creature), soft);
     drawStrikes(ctx, show);
     bar(ctx, 6, 5, 52, shownHp(b, play, t, "me"), b.me.maxHp, "#5cb85c");
     meterPips(ctx, 6, 14, b.me.meter);
@@ -261,7 +263,7 @@ export function drawArena(ctx: CanvasRenderingContext2D, save: Save, gameNowMs: 
     const blink = clock % 3.4 < 0.16;
     const kind: FaceKind = blink ? "closed" : "open";
     const rc = legacyColour(c);
-    const sprite = spriteCanvas(faceSprite(form, kind, blink ? 0 : (frame as 0 | 1), null, rc), `form:${form.id}:${kind}:${blink ? 0 : frame}${colourKey(rc)}`);
+    const sprite = spriteCanvas(faceSprite(form, kind, blink ? 0 : (frame as 0 | 1), null, rc, soft), `form:${form.id}:${kind}:${blink ? 0 : frame}${colourKey(rc)}${softKey(soft)}`);
     drawSprite(ctx, sprite, ARENA.meX - size / 2, ARENA.feetY - size + (Math.floor(clock * 3) % 2 === 1 ? 1 : 0));
     drawBubble(ctx, "swords", ARENA.foeX - 6, 78);
   }

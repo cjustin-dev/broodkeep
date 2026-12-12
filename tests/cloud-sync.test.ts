@@ -858,6 +858,29 @@ describe("while signed in", () => {
     expect(idle.written.at(-1)).toMatchObject({ revision: 2, dirty: false });
   });
 
+  it("never lets a device left open and idle with Soft Mode off beat the device where it was switched on (docs/soften-plan.md, case 5a)", async () => {
+    const idle = newDevice();
+    await signIn(idle);
+    // before the sync: the idle device's copy has Soft Mode off and nothing marked as changed
+    expect(idle.game.save.settings.softMode).toBeUndefined();
+    expect(idle.written.at(-1)).toMatchObject({ dirty: false });
+    vi.setSystemTime(T0 + 60_000);
+    d.game.save.settings.softMode = true; // the player ticks Soft Mode on d: a touch, so d's save is the newest
+    d.game.pending = true;
+    d.game.saveNow();
+    d.sync.flush();
+    await settle(d);
+    expect(JSON.parse(serverRow()!.data).settings.softMode).toBe(true);
+    vi.setSystemTime(T0 + 120_000);
+    idle.game.saveNow(); // a minute later the idle device's clock saves its game too
+    await vi.advanceTimersByTimeAsync(SYNC_DELAY_MS * 2);
+    await settle(idle);
+    expect(JSON.parse(serverRow()!.data).settings.softMode).toBe(true); // the idle device did not upload over it
+    expect(serverRow()!.revision).toBe(2);
+    expect(idle.game.save.settings.softMode).toBe(true); // it took the game where Soft Mode is on
+    expect(idle.written.at(-1)).toMatchObject({ revision: 2, dirty: false });
+  });
+
   it("signs out even when the changes waiting cannot be sent, and the game stays on this device", async () => {
     play(d, 2);
     offline = true;

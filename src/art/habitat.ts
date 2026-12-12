@@ -7,13 +7,14 @@ import type { SpotId } from "../data/habitat";
 import type { Creature, Save } from "../game/state";
 import { hourOf, realClock } from "../game/time";
 import { stageOrder } from "../game/types";
-import { faceSprite, isWide, pickFace } from "./face";
+import { faceSprite, isWide, pickFace, softKey } from "./face";
 import { hatOf } from "./hat";
 import type { HatId } from "../data/shop";
 import { frameOf, poseOffsets } from "./idle";
 import type { View } from "./idle";
 import { ROOM } from "./layout";
 import { drawSprite, spriteCanvas } from "./pixel";
+import { isSoft } from "../game/soft";
 import { colourKey, legacyColour } from "./recolour";
 import { sky } from "./room";
 import { drawBubble } from "./scene";
@@ -116,15 +117,15 @@ export function isLocked(c: Creature, id: SpotId): boolean {
   return stageOrder.indexOf(getForm(c.formId).stage) < stageOrder.indexOf(spots[id].minStage);
 }
 
-function drawCreature(ctx: CanvasRenderingContext2D, c: Creature, view: View, centerX: number, feetY: number, working: boolean, hat: HatId | null): void {
+function drawCreature(ctx: CanvasRenderingContext2D, c: Creature, view: View, centerX: number, feetY: number, working: boolean, hat: HatId | null, soft: boolean): void {
   const form = getForm(c.formId);
   const size = form.idle.length;
   const kind = pickFace(view, false, false);
   const frame = isWide(kind) ? 0 : frameOf(view);
   const rc = legacyColour(c);
-  const picture = faceSprite(form, kind, frame, hat, rc);
+  const picture = faceSprite(form, kind, frame, hat, rc, soft);
   const tint = c.sick ? { color: "#7bdc6a", amount: 0.4 } : undefined;
-  const sprite = spriteCanvas(picture, `form:${form.id}:${kind}:${frame}${hat ? `:${hat}` : ""}${colourKey(rc)}`, tint);
+  const sprite = spriteCanvas(picture, `form:${form.id}:${kind}:${frame}${hat ? `:${hat}` : ""}${colourKey(rc)}${softKey(soft)}`, tint);
   const off = poseOffsets(view);
   // A working creature hops in place, a little at a time.
   const bob = working && Math.floor(view.clock * 6) % 2 === 1 ? -1 : 0;
@@ -154,7 +155,7 @@ export function drawHabitat(ctx: CanvasRenderingContext2D, save: Save, view: Vie
     const b = SPOT_BOXES[job.spot];
     const progress = Math.min(1, Math.max(0, (gameNowMs - job.startedAt) / (job.endsAt - job.startedAt)));
     const place = workingPlace(job.spot, getForm(c.formId).idle.length);
-    drawCreature(ctx, c, view, place.centerX, place.feetY, true, hatOf(save));
+    drawCreature(ctx, c, view, place.centerX, place.feetY, true, hatOf(save), isSoft(save));
     // The progress bar goes on top, because a big creature covers the whole spot.
     rect(ctx, "#1a1020", b.x, b.y - 4, b.w, 4);
     rect(ctx, "#ffd25a", b.x + 1, b.y - 3, Math.round((b.w - 2) * progress), 2);
@@ -165,7 +166,7 @@ export function drawHabitat(ctx: CanvasRenderingContext2D, save: Save, view: Vie
     // Out in a field: the habitat is empty too, with a bubble that says where it is.
     drawBubble(ctx, placeIcon[c.place], HOME.centerX - 6, 80);
   } else {
-    drawCreature(ctx, c, view, HOME.centerX, HOME.feetY, false, hatOf(save));
+    drawCreature(ctx, c, view, HOME.centerX, HOME.feetY, false, hatOf(save), isSoft(save));
   }
 
   if (sky(hour).stars) rect(ctx, "rgba(15, 10, 50, 0.35)", 0, 0, ROOM.w, ROOM.h); // night

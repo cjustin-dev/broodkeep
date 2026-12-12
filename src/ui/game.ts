@@ -40,6 +40,7 @@ import { paidNote } from "../game/requests";
 import { makeRng } from "../game/rng";
 import type { Rng } from "../game/rng";
 import { simulateTo } from "../game/sim";
+import { isSoft } from "../game/soft";
 import type { Creature, GiftKind, Save } from "../game/state";
 import { gameNow } from "../game/time";
 import { nextWait, payPickup, payRustle, paySparkle, pickKind, place, possibleKinds } from "../game/tappables";
@@ -559,7 +560,7 @@ export class Game {
       triggerPose(this.view, "happy");
       addHeart(this.view);
     }
-    this.say(legacyText.passed(kind, formName(c.legacy.from), c.legacy.stat));
+    this.say(legacyText.passed(kind, formName(c.legacy.from, isSoft(this.save)), c.legacy.stat));
     return result;
   }
 
@@ -825,7 +826,7 @@ export class Game {
       const before = this.heard;
       this.heard = now;
       if (before === null || this.quiet) return;
-      const id = cueBetween(before, now);
+      const id = cueBetween(before, now, isSoft(this.save));
       if (id !== null) cue(id, voiceOf(this.save));
     } catch {
       // a sound that fails must never skip the save or the rest of the tick that called changed()

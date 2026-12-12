@@ -17,6 +17,8 @@ import { rungOf } from "./combat/fight";
 import { stageHours } from "./growth";
 import { preferenceLine } from "./initiatives";
 import { clamp } from "./state";
+import { softText } from "../data/soft";
+import { isSoft } from "./soft";
 import type { CallKind, Creature, Save } from "./state";
 import { MINUTE, hourOf, isNightHour, realClock } from "./time";
 
@@ -304,10 +306,13 @@ export function wakeText(save: Save, nowMs: number): string | null {
 // When a nap ends: "wakes when rested (energy 41 of 100)".
 export const napText = (c: Creature): string => `wakes when rested (energy ${shownValue(c.stats.energy)} of 100)`;
 
+// What the HUD calls a creature that ran out of care: "Passed away", or "Fell asleep" in Soft Mode (the stage label and the context line both use it).
+export const deadLabel = (save: Save): string => (isSoft(save) ? softText.hud : "Passed away");
+
 // The one line under the stats. The most time-sensitive fact for the screen it is on. Which fact wins: dead, egg, away on a job, asleep,
 // then what the screen is for.
 export function contextLine(save: Save, nowMs: number, screen: HudScreen, fight: FightInfo | null): string {
-  if (save.phase === "dead") return "Passed away";
+  if (save.phase === "dead") return deadLabel(save);
   if (save.phase === "egg") {
     const egg = save.egg;
     if (!egg) return "Egg";

@@ -4,7 +4,7 @@
 // In Adult Mode a cell is a button that opens the creature's recipe (game/recipes.ts), the top of the panel says which creature to look for next, and a creature
 // raised as a perfect run wears a star (game/perfect.ts). Kid Mode keeps the markup it always had. The plan is docs/adult-a4-plan.md, section 14.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { faceSprite } from "../art/face";
+import { faceSprite, softKey } from "../art/face";
 import { colourKey, legacyColour } from "../art/recolour";
 import { silhouette } from "../art/silhouette";
 import { bookIds, bookPages, bookTotal, hintFor } from "../data/book";
@@ -12,20 +12,21 @@ import { getForm } from "../data/forms";
 import { retireCreature } from "../game/actions";
 import { isAdultMode } from "../game/hud";
 import { legacyOf, legacyText, waitingLife } from "../game/legacy";
+import { isSoft } from "../game/soft";
 import { perfectText } from "../game/perfect";
 import { cardText, cellLabel, nextText, nextToFind, recipeOf, secretHidden } from "../game/recipes";
 import { formName, formOf, lifeDates, retireStatus, retireText } from "../game/retire";
 import type { Game } from "./game";
 import { Icon, Pic } from "./Icon";
 
-function Cell({ id, found, hint }: { id: string; found: boolean; hint: string | null }) {
+function Cell({ id, found, hint, soft }: { id: string; found: boolean; hint: string | null; soft: boolean }) {
   const form = getForm(id);
-  const sprite = faceSprite(form, "open");
+  const sprite = faceSprite(form, "open", 0, null, null, soft);
   return (
     <li class="book-cell" data-found={found}>
       {/* one and a half times the drawing's size, so every size keeps its place against the others */}
-      <Pic sprite={found ? sprite : silhouette(sprite)} id={`book:${found ? "face" : "dark"}:${id}`} px={Math.round(sprite.rows.length * 1.5)} />
-      <span class="book-name">{found ? form.name : "???"}</span>
+      <Pic sprite={found ? sprite : silhouette(sprite)} id={`book:${found ? "face" : "dark"}:${id}${softKey(soft)}`} px={Math.round(sprite.rows.length * 1.5)} />
+      <span class="book-name">{found ? formName(id, soft) : "???"}</span>
       {!found && hint && <span class="book-hint">{hint}</span>}
     </li>
   );
@@ -36,32 +37,32 @@ const cardId = (id: string): string => `book-card-${id}`;
 
 // Adult Mode's cell: the same li, with a button inside that opens the creature's card. The button's name starts with the word the cell shows, and for a creature
 // that is not raised it never holds the creature's name. The first 16 px is a strip of its own for the star, so the star is never on the face.
-function AdultCell({ id, found, perfect, open, onToggle }: { id: string; found: boolean; perfect: boolean; open: boolean; onToggle: () => void }) {
+function AdultCell({ id, found, perfect, open, onToggle, soft }: { id: string; found: boolean; perfect: boolean; open: boolean; onToggle: () => void; soft: boolean }) {
   const form = getForm(id);
-  const sprite = faceSprite(form, "open");
+  const sprite = faceSprite(form, "open", 0, null, null, soft);
   return (
     <li class="book-cell book-cell-adult" data-found={found} data-open={open}>
-      <button class="book-cell-btn" id={cellId(id)} aria-label={cellLabel(found, form.name, perfect)} aria-expanded={open} aria-controls={open ? cardId(id) : undefined} onClick={onToggle}>
+      <button class="book-cell-btn" id={cellId(id)} aria-label={cellLabel(found, formName(id, soft), perfect)} aria-expanded={open} aria-controls={open ? cardId(id) : undefined} onClick={onToggle}>
         <span class="book-star-strip">{perfect && <Icon name="star" px={16} />}</span>
-        <Pic sprite={found ? sprite : silhouette(sprite)} id={`book:${found ? "face" : "dark"}:${id}`} px={Math.round(sprite.rows.length * 1.5)} />
-        <span class="book-name">{found ? form.name : cardText.hidden}</span>
+        <Pic sprite={found ? sprite : silhouette(sprite)} id={`book:${found ? "face" : "dark"}:${id}${softKey(soft)}`} px={Math.round(sprite.rows.length * 1.5)} />
+        <span class="book-name">{found ? formName(id, soft) : cardText.hidden}</span>
       </button>
     </li>
   );
 }
 
 // The card under a cell's row: the creature (or its dark shape), whether it has the star, and the steps that raise it, each marked Done once the form it makes is in the Book.
-function RecipeCard({ id, found, perfect, raised, onClose }: { id: string; found: boolean; perfect: boolean; raised: ReadonlySet<string>; onClose: () => void }) {
+function RecipeCard({ id, found, perfect, raised, onClose, soft }: { id: string; found: boolean; perfect: boolean; raised: ReadonlySet<string>; onClose: () => void; soft: boolean }) {
   const form = getForm(id);
-  const sprite = faceSprite(form, "open");
+  const sprite = faceSprite(form, "open", 0, null, null, soft);
   const hidden = secretHidden(id, raised);
   const recipe = hidden ? null : recipeOf(id);
-  const name = found ? form.name : cardText.notRaised;
+  const name = found ? formName(id, soft) : cardText.notRaised;
   return (
     <div class="book-card" id={cardId(id)} role="group" aria-label={name}>
       <div class="book-card-head">
         <span class="book-card-face">
-          <Pic sprite={found ? sprite : silhouette(sprite)} id={`book:${found ? "face" : "dark"}:${id}`} px={Math.round(sprite.rows.length * 1.5)} />
+          <Pic sprite={found ? sprite : silhouette(sprite)} id={`book:${found ? "face" : "dark"}:${id}${softKey(soft)}`} px={Math.round(sprite.rows.length * 1.5)} />
         </span>
         <div class="book-card-title">
           <h4>{name}</h4>
@@ -112,11 +113,11 @@ function NextLine({ found }: { found: ReadonlySet<string> }) {
 
 // A creature's face in its slot, beside the creature's name or what is said about it. A form this version does not know leaves the slot
 // empty, so the text beside it keeps its place.
-function Face({ formId, colour = null }: { formId: string; colour?: string | null }) {
+function Face({ formId, colour = null, soft }: { formId: string; colour?: string | null; soft: boolean }) {
   const form = formOf(formId);
-  const sprite = form ? faceSprite(form, "open", 0, null, colour) : null;
+  const sprite = form ? faceSprite(form, "open", 0, null, colour, soft) : null;
   return (
-    <span class="book-life-face">{sprite && <Pic sprite={sprite} id={`book:face:${formId}${colourKey(colour)}`} px={Math.round(sprite.rows.length * 1.5)} />}</span>
+    <span class="book-life-face">{sprite && <Pic sprite={sprite} id={`book:face:${formId}${colourKey(colour)}${softKey(soft)}`} px={Math.round(sprite.rows.length * 1.5)} />}</span>
   );
 }
 
@@ -127,7 +128,7 @@ function GiftLine({ game, onClose }: { game: Game; onClose: () => void }) {
     return (
       <p class="hint gift-worn">
         <Icon name="gift" px={20} />
-        <span>{legacyText.wears(c.legacy)}</span>
+        <span>{legacyText.wears(c.legacy, isSoft(game.save))}</span>
       </p>
     );
   }
@@ -135,7 +136,7 @@ function GiftLine({ game, onClose }: { game: Game; onClose: () => void }) {
   if (!game.giftDue() || !life) return null;
   return (
     <>
-      <p class="hint">{legacyText.waiting(formName(life.formId))}</p>
+      <p class="hint">{legacyText.waiting(formName(life.formId, isSoft(game.save)))}</p>
       <button
         class="btn small retire-btn gift-pass"
         onClick={() => {
@@ -195,7 +196,7 @@ function RetireSection({ game, onClose }: { game: Game; onClose: () => void }) {
       {status.kind === "teaser" && <p class="hint">{retireText.teaser}</p>}
       {(status.kind === "away" || status.kind === "fighting" || status.kind === "ready") && (
         <div class="retire-who">
-          {formId && <Face formId={formId} colour={colour} />}
+          {formId && <Face formId={formId} colour={colour} soft={isSoft(game.save)} />}
           <p class="hint">
             {status.kind === "away" ? retireText.away(status.name, status.spot) : status.kind === "fighting" ? retireText.fighting(status.name) : retireText.ready(status.name)}
           </p>
@@ -209,12 +210,12 @@ function RetireSection({ game, onClose }: { game: Game; onClose: () => void }) {
           {asking && (
             <div class="retire-card" role="group" aria-label={retireText.cardTitle(status.name)}>
               <div class="retire-head">
-                {formId && <Face formId={formId} colour={colour} />}
+                {formId && <Face formId={formId} colour={colour} soft={isSoft(game.save)} />}
                 <h4>{retireText.cardTitle(status.name)}</h4>
               </div>
               <p class="hint">{retireText.cardBody(status.name)}</p>
               {adult && <p class="hint retire-gift">{legacyText.retireGift(status.name)}</p>}
-              {older && <p class="hint retire-older">{legacyText.retireOlder(formName(older.formId), status.name)}</p>}
+              {older && <p class="hint retire-older">{legacyText.retireOlder(formName(older.formId, isSoft(game.save)), status.name)}</p>}
               <div class="retire-actions">
                 <button class="btn small retire-btn primary" onClick={confirm}>
                   {retireText.confirm}
@@ -246,9 +247,9 @@ function LivesSection({ game, adult }: { game: Game; adult: boolean }) {
       <ul class="book-lives-list">
         {[...lives].reverse().map((life) => (
           <li class="book-life">
-            <Face formId={life.formId} />
+            <Face formId={life.formId} soft={isSoft(game.save)} />
             <span class="book-life-text">
-              <span class="book-life-name">{formName(life.formId)}</span>
+              <span class="book-life-name">{formName(life.formId, isSoft(game.save))}</span>
               <span class="book-life-dates">{lifeDates(life)}</span>
               {adult && life.passed && (
                 <span class="book-life-gave">
@@ -276,6 +277,7 @@ export function BookPanel({ game, onClose }: { game: Game; onClose: () => void }
   const found = new Set(game.save.book);
   const raised = bookIds().filter((id) => found.has(id)).length;
   const adult = isAdultMode(game.save);
+  const soft = isSoft(game.save);
   const starred = new Set(game.save.perfect);
   const stars = bookIds().filter((id) => found.has(id) && starred.has(id)).length; // only forms that are in the Book count
   const [open, setOpen] = useState<string | null>(null); // the creature whose card is showing (Adult Mode)
@@ -312,14 +314,14 @@ export function BookPanel({ game, onClose }: { game: Game; onClose: () => void }
                 <ul class={row.length === 1 ? "book-row single" : row.length === 3 ? "book-row triple" : "book-row"}>
                   {row.map((id) =>
                     adult ? (
-                      <AdultCell id={id} found={found.has(id)} perfect={found.has(id) && starred.has(id)} open={open === id} onToggle={() => setOpen(open === id ? null : id)} />
+                      <AdultCell id={id} found={found.has(id)} perfect={found.has(id) && starred.has(id)} open={open === id} onToggle={() => setOpen(open === id ? null : id)} soft={soft} />
                     ) : (
-                      <Cell id={id} found={found.has(id)} hint={hintFor(id, found)} />
+                      <Cell id={id} found={found.has(id)} hint={hintFor(id, found)} soft={soft} />
                     ),
                   )}
                 </ul>
                 {adult && open !== null && row.includes(open) && (
-                  <RecipeCard id={open} found={found.has(open)} perfect={found.has(open) && starred.has(open)} raised={found} onClose={() => close(open)} />
+                  <RecipeCard id={open} found={found.has(open)} perfect={found.has(open) && starred.has(open)} raised={found} onClose={() => close(open)} soft={soft} />
                 )}
               </>
             ))}
