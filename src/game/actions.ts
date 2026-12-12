@@ -41,8 +41,8 @@ function alive(save: Save, nowMs: number): Creature | null {
   return save.phase === "alive" && !save.creature?.job ? save.creature : null;
 }
 
-// The living creature even if it is away (for the habitat actions).
-function aliveOrAway(save: Save, nowMs: number): Creature | null {
+// The living creature even if it is away (for the habitat actions, and for a fight and a visit: game/befriend.ts).
+export function aliveOrAway(save: Save, nowMs: number): Creature | null {
   simulateTo(save, nowMs);
   return save.phase === "alive" ? save.creature : null;
 }

@@ -583,6 +583,54 @@ input:focus-visible {
   gap: 12px;
 }
 
+/* A visit (Soft Mode, ui/ArenaBar.tsx): the dock's top row is 44 px tall in every state of the arena, so a visit does not move the picture; Adult Mode's Fight, Train and Visit share one row. */
+.bag.tall {
+  min-height: 44px;
+}
+
+.trainbtns.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.visit-top {
+  justify-content: space-between;
+}
+
+.btn.visit-leave {
+  min-height: 44px;
+  min-width: 56px;
+  padding: 0 10px;
+}
+
+.hearts {
+  display: inline-flex;
+  gap: 8px;
+}
+
+.heart {
+  display: inline-flex;
+  opacity: 0.25;
+  transition: opacity 0.2s var(--ease);
+}
+
+.heart[data-lit="true"] {
+  opacity: 1;
+}
+
+.result.friend {
+  gap: 16px;
+}
+
+.friend-info {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+
+.friend-name {
+  font-weight: 700;
+}
+
 /* What a fight paid, as a strip in the dock (not over the picture, so the last blow stays in view). Tap to put it away. */
 .result {
   appearance: none;

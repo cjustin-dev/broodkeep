@@ -154,6 +154,8 @@ export function nextToFind(found: ReadonlySet<string>): NextToFind | null {
 export const cardText = {
   notRaised: "Not raised yet",
   raised: "Raised",
+  notMet: "Not met yet", // Soft Mode (docs/befriend-plan.md decision 8): the card of a form that was neither raised nor befriended
+  met: "You met this one", // ... and of a form that was befriended and never raised
   done: "Done",
   close: "Close",
   hidden: "???",
@@ -166,6 +168,8 @@ export function secretHidden(formId: string, found: ReadonlySet<string>): boolea
 }
 
 // What a cell says to a screen reader: it starts with the word the cell shows, and for a creature that is not raised it never holds the creature's name.
-export function cellLabel(found: boolean, name: string, perfect: boolean): string {
-  return found ? `${name}, raised${perfect ? `, ${perfectText.star}` : ""}` : `${cardText.hidden}, not raised yet`;
+// With Soft Mode on (`soft`) the words are "met": a form that was raised or befriended is "met", and the rest "not met yet".
+export function cellLabel(found: boolean, name: string, perfect: boolean, soft = false): string {
+  const word = soft ? "met" : "raised";
+  return found ? `${name}, ${word}${perfect ? `, ${perfectText.star}` : ""}` : `${cardText.hidden}, not ${word} yet`;
 }

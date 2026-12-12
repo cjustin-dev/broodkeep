@@ -8,8 +8,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { layoutOfSave } from "../../src/art/homeLayout";
 import { bookIds, lineageOf } from "../../src/data/book";
+import { fieldOfForm, openFieldIds, planOf } from "../../src/data/fields";
 import { forms } from "../../src/data/forms";
+import { isMeetable } from "../../src/data/kin";
 import { discover } from "../../src/game/book";
+import { secretHidden } from "../../src/game/recipes";
 import { beginFight } from "../../src/game/combat/fight";
 import { makeCreature, simulateTo } from "../../src/game/sim";
 import { newSave } from "../../src/game/state";
@@ -83,6 +86,13 @@ function foeState(): number {
 }
 const FOE_STATE = foeState();
 
+// Befriending (docs/befriend-plan.md section 4): the forms a player has only met. The first open field that is not the creature's own: its kid and its fourth young (the secret adult's
+// parent) and the wild creature above, none of them in the Book, which holds only the creature's own line (`living` raises it). The secret adult of that field must stay hidden from
+// the Book's recipe even though its parent is met: the proof says so.
+const OTHER_FIELD = openFieldIds.find((f) => f !== fieldOfForm(ID))!;
+const OTHER_SECRET = planOf(OTHER_FIELD).secret;
+const META = [planOf(OTHER_FIELD).kid, planOf(OTHER_FIELD).youngOther, FOE_ID];
+
 interface Scenario {
   build: (mode: Mode, soft: boolean) => Save;
   proof: (save: Save) => string | null;
@@ -106,6 +116,23 @@ const scenarios: Record<string, Scenario> = {
       return save;
     },
     proof: (save) => (foeOf(save) === FOE_ID ? null : `the wild creature is ${foeOf(save)}`),
+  },
+  // Awake at home, ready for a visit (a tap on Arena, then on Visit): the creature is an adult of the Sky field, so its tray holds all five foods.
+  visit: {
+    build: (m, s) => living(m, s, DAY),
+    proof: (save) => (save.phase === "alive" && save.creature?.formId === ID && save.met.length === 0 ? null : `phase ${save.phase}, met ${JSON.stringify(save.met)}`),
+  },
+  // The same, with forms the player has only met (see META above): the Book shows them with Soft Mode on and as dark shapes with it off.
+  "visit-book": {
+    build: (m, s) => {
+      const save = living(m, s, DAY);
+      save.met = [...META];
+      return save;
+    },
+    proof: (save) => {
+      if (!META.every((id) => isMeetable(id) && !save.book.includes(id) && save.met.includes(id))) return `met ${JSON.stringify(save.met)}, book ${JSON.stringify(save.book)}`;
+      return secretHidden(OTHER_SECRET, new Set(save.book)) ? null : `the secret ${OTHER_SECRET} is not hidden`;
+    },
   },
   // A new egg nobody has done anything with (the sync's own test of that, `isUntouched`): the game a signed-in device must not send over the account's.
   egg: {

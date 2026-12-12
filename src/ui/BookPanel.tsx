@@ -10,6 +10,7 @@ import { silhouette } from "../art/silhouette";
 import { bookIds, bookPages, bookTotal, hintFor } from "../data/book";
 import { getForm } from "../data/forms";
 import { retireCreature } from "../game/actions";
+import { shownForms } from "../game/book";
 import { isAdultMode } from "../game/hud";
 import { legacyOf, legacyText, waitingLife } from "../game/legacy";
 import { isSoft } from "../game/soft";
@@ -42,7 +43,7 @@ function AdultCell({ id, found, perfect, open, onToggle, soft }: { id: string; f
   const sprite = faceSprite(form, "open", 0, null, null, soft);
   return (
     <li class="book-cell book-cell-adult" data-found={found} data-open={open}>
-      <button class="book-cell-btn" id={cellId(id)} aria-label={cellLabel(found, formName(id, soft), perfect)} aria-expanded={open} aria-controls={open ? cardId(id) : undefined} onClick={onToggle}>
+      <button class="book-cell-btn" id={cellId(id)} aria-label={cellLabel(found, formName(id, soft), perfect, soft)} aria-expanded={open} aria-controls={open ? cardId(id) : undefined} onClick={onToggle}>
         <span class="book-star-strip">{perfect && <Icon name="star" px={16} />}</span>
         <Pic sprite={found ? sprite : silhouette(sprite)} id={`book:${found ? "face" : "dark"}:${id}${softKey(soft)}`} px={Math.round(sprite.rows.length * 1.5)} />
         <span class="book-name">{found ? formName(id, soft) : cardText.hidden}</span>
@@ -57,7 +58,7 @@ function RecipeCard({ id, found, perfect, raised, onClose, soft }: { id: string;
   const sprite = faceSprite(form, "open", 0, null, null, soft);
   const hidden = secretHidden(id, raised);
   const recipe = hidden ? null : recipeOf(id);
-  const name = found ? formName(id, soft) : cardText.notRaised;
+  const name = found ? formName(id, soft) : soft ? cardText.notMet : cardText.notRaised; // (Soft Mode: "met" and "not met yet", docs/befriend-plan.md decision 8)
   return (
     <div class="book-card" id={cardId(id)} role="group" aria-label={name}>
       <div class="book-card-head">
@@ -66,7 +67,7 @@ function RecipeCard({ id, found, perfect, raised, onClose, soft }: { id: string;
         </span>
         <div class="book-card-title">
           <h4>{name}</h4>
-          {found && <p class="hint">{cardText.raised}</p>}
+          {found && <p class="hint">{raised.has(id) ? cardText.raised : cardText.met}</p>}
           {perfect && (
             <p class="book-card-star">
               <Icon name="star" px={16} />
@@ -274,8 +275,10 @@ export function BookPanel({ game, onClose }: { game: Game; onClose: () => void }
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => closeRef.current?.focus(), []);
 
-  const found = new Set(game.save.book);
+  const found = new Set(game.save.book); // the forms raised: hints, "Next to find", stars, Done marks and the secret gate read this set
+  const shown = shownForms(game.save); // the forms the cells show: the raised ones, and with Soft Mode on the befriended ones too
   const raised = bookIds().filter((id) => found.has(id)).length;
+  const met = bookIds().filter((id) => shown.has(id)).length;
   const adult = isAdultMode(game.save);
   const soft = isSoft(game.save);
   const starred = new Set(game.save.perfect);
@@ -301,7 +304,7 @@ export function BookPanel({ game, onClose }: { game: Game; onClose: () => void }
           </button>
         </header>
         <p class="hint">
-          {raised} of {bookTotal()} creatures raised
+          {soft ? met : raised} of {bookTotal()} creatures {soft ? "met" : "raised"}
           {adult && stars > 0 && perfectText.count(stars)}
         </p>
         {adult && <NextLine found={found} />}
@@ -314,14 +317,14 @@ export function BookPanel({ game, onClose }: { game: Game; onClose: () => void }
                 <ul class={row.length === 1 ? "book-row single" : row.length === 3 ? "book-row triple" : "book-row"}>
                   {row.map((id) =>
                     adult ? (
-                      <AdultCell id={id} found={found.has(id)} perfect={found.has(id) && starred.has(id)} open={open === id} onToggle={() => setOpen(open === id ? null : id)} soft={soft} />
+                      <AdultCell id={id} found={shown.has(id)} perfect={found.has(id) && starred.has(id)} open={open === id} onToggle={() => setOpen(open === id ? null : id)} soft={soft} />
                     ) : (
-                      <Cell id={id} found={found.has(id)} hint={hintFor(id, found)} soft={soft} />
+                      <Cell id={id} found={shown.has(id)} hint={hintFor(id, found)} soft={soft} />
                     ),
                   )}
                 </ul>
                 {adult && open !== null && row.includes(open) && (
-                  <RecipeCard id={open} found={found.has(open)} perfect={found.has(open) && starred.has(open)} raised={found} onClose={() => close(open)} soft={soft} />
+                  <RecipeCard id={open} found={shown.has(open)} perfect={found.has(open) && starred.has(open)} raised={found} onClose={() => close(open)} soft={soft} />
                 )}
               </>
             ))}

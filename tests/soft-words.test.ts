@@ -255,6 +255,7 @@ describe("no screen prints a form's name around the helper (case 28)", () => {
   it("calls formName without the flag only in the log lines", () => {
     expect(countIn(/\bformName\((?:[^(),]|\([^()]*\))*\)/g)).toEqual({
       "src/game/actions.ts": 3, // legacyText.logNotPassed, logPassed and logNone
+      "src/game/befriend.ts": 1, // the log line "Made friends with <name>" (a log line keeps the real name)
     });
   });
 });

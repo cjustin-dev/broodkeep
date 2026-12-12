@@ -218,18 +218,20 @@ describe("every drawing of the creature passes the colour (a grep over src)", ()
 
   it("finds the calls it is meant to read (a grep that finds nothing proves nothing)", () => {
     const count = all.reduce((n, file) => n + file.calls.length, 0);
-    expect(count).toBe(15); // (counted with `grep -rn "faceSprite(" src`, face.ts left out: arena 2, habitat 1, moment 2, scene 2, BookPanel 4, Forecast 1, Picker 1, Shop 1, TrainGame 1)
+    expect(count).toBe(17); // (counted with `grep -rn "faceSprite(" src`, face.ts left out: arena 3, ArenaBar 1, habitat 1, moment 2, scene 2, BookPanel 4, Forecast 1, Picker 1, Shop 1, TrainGame 1)
     expect(all.map((file) => file.path).sort()).toEqual(
-      ["src/art/arena.ts", "src/art/habitat.ts", "src/art/moment.ts", "src/art/scene.ts", "src/ui/BookPanel.tsx", "src/ui/ForecastPanel.tsx", "src/ui/Picker.tsx", "src/ui/ShopPanel.tsx", "src/ui/TrainGame.tsx"].sort(),
+      ["src/art/arena.ts", "src/art/habitat.ts", "src/art/moment.ts", "src/art/scene.ts", "src/ui/ArenaBar.tsx", "src/ui/BookPanel.tsx", "src/ui/ForecastPanel.tsx", "src/ui/Picker.tsx", "src/ui/ShopPanel.tsx", "src/ui/TrainGame.tsx"].sort(),
     );
   });
 
-  it("each call passes something as its fifth argument (never a literal null), except the four that draw something other than the living creature", () => {
+  it("each call passes something as its fifth argument (never a literal null), except the six that draw something other than the living creature", () => {
     const plain: string[] = [];
     for (const file of all) for (const args of file.calls) if (args.length < 5 || args[4]?.trim() === "null") plain.push(`${file.path}: faceSprite(${args.join(", ")})`);
     expect(plain.sort()).toEqual(
       [
+        'src/art/arena.ts: faceSprite(form, "open", frame, null, null, soft)', // the visitor of a visit (game/befriend.ts): a wild creature wears no gift's colour
         "src/art/scene.ts: faceSprite(form, kind, frame, null, null, soft)", // the blanket is fitted to the rows only
+        'src/ui/ArenaBar.tsx: faceSprite(getForm(meeting.visitor), "open", 0, null, null, soft)', // the visitor on the friend card
         'src/ui/BookPanel.tsx: faceSprite(form, "open", 0, null, null, soft)', // the Book's pictures of forms (three)
         'src/ui/BookPanel.tsx: faceSprite(form, "open", 0, null, null, soft)',
         'src/ui/BookPanel.tsx: faceSprite(form, "open", 0, null, null, soft)',
