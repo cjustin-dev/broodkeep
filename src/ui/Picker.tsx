@@ -18,8 +18,9 @@ function Tile({ profile, firstId, onPick }: { profile: Profile; firstId: number;
   const creature = save?.phase === "alive" || save?.phase === "dead" ? save.creature : null;
   const rc = legacyColour(creature);
   const soft = save ? isSoft(save) : false; // this profile's own switch, read from its own save
-  const sprite = creature ? faceSprite(getForm(creature.formId), "open", 0, null, rc, soft) : eggSprite(save?.egg?.pattern ?? "speckled");
-  const id = creature ? `who:${creature.formId}${colourKey(rc)}${softKey(soft)}` : `who:egg:${save?.egg?.pattern ?? "speckled"}`;
+  const kind = soft && save?.phase === "dead" ? "closed" : "open"; // Soft Mode: a creature that ran out of care fell asleep (the save still says dead), so its tile has its eyes shut
+  const sprite = creature ? faceSprite(getForm(creature.formId), kind, 0, null, rc, soft) : eggSprite(save?.egg?.pattern ?? "speckled");
+  const id = creature ? `who:${creature.formId}:${kind}${colourKey(rc)}${softKey(soft)}` : `who:egg:${save?.egg?.pattern ?? "speckled"}`; // (the kind is in the id: one that slept and one that did not are two pictures)
   return (
     <li>
       <button class="btn who-tile" onClick={() => onPick(profile)}>

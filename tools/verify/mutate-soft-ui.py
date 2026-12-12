@@ -87,6 +87,7 @@ ARENA = "src/art/arena.ts"
 HABITAT = "src/art/habitat.ts"
 MOMENT = "src/art/moment.ts"
 PICKER = "src/ui/Picker.tsx"
+PICKER_KIND = 'soft && save?.phase === "dead" ? "closed" : "open"'
 SHOP = "src/ui/ShopPanel.tsx"
 TRAIN = "src/ui/TrainGame.tsx"
 BOOK = "src/ui/BookPanel.tsx"
@@ -158,6 +159,13 @@ MUTANTS = [
     m("softkey-arena-b", ["redraw-arena-waiting"], "the arena's waiting picture (before a fight) has an id with no soft part", [(ARENA, "${colourKey(rc)}${softKey(soft)}`);", "${colourKey(rc)}`);")]),
     m("softkey-moment-old-form", ["redraw-evolve"], "the evolve scene's old-form picture id has no soft part", [(MOMENT, "${softKey(soft)}`, tint), middle - size / 2,", "`, tint), middle - size / 2,")]),
     m("softkey-picker", ["redraw-picker"], "the picker's tile picture id has no soft part", [(PICKER, "${colourKey(rc)}${softKey(soft)}` : `who:egg", "${colourKey(rc)}` : `who:egg")]),
+    # the picker's tile of a creature that fell asleep (docs/soften-plan.md section 7, item 9)
+    m("picker-asleep-shown-awake", ["picker-asleep"], "the picker's tile of a creature that fell asleep has its eyes open", [(PICKER, PICKER_KIND, '"open"')]),
+    m("picker-dead-always-shut", ["picker-asleep"], "the picker shuts the eyes of a dead creature's tile with Soft Mode off too", [(PICKER, PICKER_KIND, 'save?.phase === "dead" ? "closed" : "open"')]),
+    m("picker-soft-always-shut", ["picker-asleep"], "the picker shuts the eyes of every tile with Soft Mode on, awake creatures too", [(PICKER, PICKER_KIND, 'soft ? "closed" : "open"')]),
+    m("picker-asleep-half-lids", ["picker-asleep"], "the picker's tile of a creature that fell asleep has half-shut eyes", [(PICKER, PICKER_KIND, 'soft && save?.phase === "dead" ? "half" : "open"')]),
+    m("picker-asleep-lying", ["picker-asleep"], "the picker's tile of a creature that fell asleep is the lying picture, in a square tile", [(PICKER, PICKER_KIND, 'soft && save?.phase === "dead" ? "lie0" : "open"')]),
+    m("picker-kind-not-in-id", ["picker-asleep"], "the picker's tile picture id does not say which face it is, so one that slept and one that did not share a picture", [(PICKER, "${creature.formId}:${kind}${colourKey(rc)}", "${creature.formId}${colourKey(rc)}")]),
     m("softkey-shop", ["redraw-shop"], "the Shop preview's picture id has no soft part", [(SHOP, "${colourKey(wearing.colour)}${softKey(wearing.soft)}`);", "${colourKey(wearing.colour)}`);")]),
     m("softkey-train", ["redraw-train"], "the Rhythm Grove face's picture id has no soft part", [(TRAIN, "${colourKey(rc)}${softKey(soft)}`} px=", "${colourKey(rc)}`} px=")]),
     m("softkey-book-cell-kid", ["redraw-book-cell"], "the Kid Mode Book cell's picture id has no soft part", [(BOOK, CELL_KID, CELL_KID.replace(CELL_PIC, CELL_PIC_OFF))], kid_only=True),
