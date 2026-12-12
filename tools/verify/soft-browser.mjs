@@ -1132,6 +1132,11 @@ async function expectBubble(g, food, what) {
   const want = Object.fromEntries(Object.keys(BUBBLE_COLOURS).map((k) => [k, (BUBBLE_CELLS[food][k] ?? 0) * scale * scale]));
   expectEq(got, want, `${what}: the bubble's pixels of each colour (scale ${scale}) for ${food}`);
 }
+// The wish bubble is gone: none of the food colours is in its box (a visitor that is a friend has what it wanted).
+async function expectNoBubble(g, what) {
+  const { counts: got } = await g.page.evaluate(countBox, { box: BUBBLE_BOX, groups: BUBBLE_COLOURS });
+  expectEq(got, Object.fromEntries(Object.keys(BUBBLE_COLOURS).map((k) => [k, 0])), `${what}: the bubble's pixels of each colour (none)`);
+}
 // Taps the friend card with a real click.
 const tapCard = async (g) => {
   await friendCard(g).click({ timeout: 5000 });
@@ -1230,6 +1235,7 @@ Object.assign(checks, {
     expectEq([await friendCard(g).count(), await leaveButton(g).count(), await heartsLit(g)], [1, 0, 3], "the friend card, the bar and the lit hearts after the third offer");
     expectEq(await friendCard(g).getAttribute("aria-label"), `${VISIT.who} is your friend. Tap to continue.`, "the friend card's name");
     await words(adult ? [VISIT.who] : [], "on the friend card");
+    await expectNoBubble(g, "with the friend card up");
     expectEq((await g.page.evaluate(textOutsideDock)).includes("Arena · rung 1 of 5"), adult, "the Adult HUD's Arena line with the card up (a finish changes the numbers beside it: the creature's mood and the Book's share)");
     await tapCard(g); // about 300 ms after it appeared: the guard keeps it (600 ms)
     expectEq(await friendCard(g).count(), 1, "the friend card after a tap about 300 ms after it appeared");
