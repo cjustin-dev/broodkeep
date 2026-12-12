@@ -129,7 +129,7 @@ BLOCK = 'this.screen !== "room" || this.arena !== null || this.training !== null
 
 
 # the lines of `startBurst` that `startTraining` does not share (it has `stage: trainStageOf(c)` inline, and a `tick()` first)
-BURST_TAIL = 'if (this.training) return "open";\n    if (this.arena || this.view.moment !== null || this.decor) return "elsewhere";\n    const code = trainRefusal(c);\n    if (code !== null) return code;\n    const stage = trainStageOf(c);'
+BURST_TAIL = 'if (this.training) return "open";\n    if (this.arena || this.meeting || this.view.moment !== null || this.decor) return "elsewhere";\n    const code = trainRefusal(c);\n    if (code !== null) return code;\n    const stage = trainStageOf(c);'
 
 
 def without(term):
@@ -304,7 +304,7 @@ MUTANTS = [
     game("burst-not-for-the-field", F_GAME, 'burst: c.place === "home" ? undefined : c.place };', "burst: undefined };", G_BURSTOPEN),
     game("burst-no-sync", F_GAME, "    this.syncTapView(); // (a session holds the visit: nothing is shown under it)\n", "", G_BURSTOPEN),
     game("burst-open-allowed", F_GAME, BURST_TAIL, BURST_TAIL.split("\n", 1)[1], G_BURSTREFUSE),
-    game("burst-elsewhere-allowed", F_GAME, BURST_TAIL, BURST_TAIL.replace('    if (this.arena || this.view.moment !== null || this.decor) return "elsewhere";\n', "", 1), G_BURSTREFUSE),
+    game("burst-elsewhere-allowed", F_GAME, BURST_TAIL, BURST_TAIL.replace('    if (this.arena || this.meeting || this.view.moment !== null || this.decor) return "elsewhere";\n', "", 1), G_BURSTREFUSE),
     game("burst-sick-allowed", F_GAME, "const code = trainRefusal(c);\n    if (code !== null) return code;\n    const stage = trainStageOf(c);\n    this.training = { bornAt: c.bornAt, stage, game: \"bug\", phase: \"playing\"", "const stage = trainStageOf(c);\n    this.training = { bornAt: c.bornAt, stage, game: \"bug\", phase: \"playing\"", G_BURSTREFUSE),
     game("burst-kid-allowed", F_GAME, 'if (!isAdultMode(this.save)) return "adult-only";\n    const c = this.save.creature;\n    if (this.save.phase !== "alive" || !c) return "no-creature";\n    if (this.training) return "open";', 'const c = this.save.creature;\n    if (this.save.phase !== "alive" || !c) return "no-creature";\n    if (this.training) return "open";', G_BURSTREFUSE),
     game("burst-paid-as-session", F_GAME, "      if (t.burst) return payBurst(save, save.creature, run as BugCatchState, t.burst, now);\n", "", G_BURSTPAY),

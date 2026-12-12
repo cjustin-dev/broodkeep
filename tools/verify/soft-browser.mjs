@@ -89,6 +89,7 @@ const BANNED = /\b(die|died|dies|dying|dead|death|passed away|gone|kill)\b/i;
 // A signed-in device: the record the game keeps about the account (db "broodkeep", store "kv", key "cloud"; revision 0 is a device that never met the account) and the account's players.
 const CLOUD_USER = "softcheck";
 const CLOUD_BEFORE = { username: CLOUD_USER, signedIn: true, revision: 0, savedAt: 0, dirty: false };
+const SYNCED_REVISION = 3; // a device that has met the account's game: its record and the account's answer agree on this revision, so the start-up look sends nothing (src/sync/sync.ts planAfterPull)
 const PIN = "1111";
 const WRONG_PIN = "9999";
 // A PIN hash made by Node's own PBKDF2 in the format of src/sync/pin.ts (written out here, not read from the game); 100,000 rounds is the fewest the format allows.
@@ -226,14 +227,14 @@ function countColours(groups) {
 
 // An account with one player and no game yet (what a new account answers), for a signed-in device's requests. The look at the account's game is counted; any other request is kept, for the
 // check to fail on (a send of the game is one: a touch must be only marked, not sent, until the timer runs out).
-async function stubAccount(page, profiles) {
+async function stubAccount(page, profiles, server = null) {
   const seen = { looks: 0, other: [] };
   await page.route("**/api/**", (route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
     if (req.method() === "GET" && path === "/api/save") {
       seen.looks += 1;
-      return route.fulfill({ json: { revision: 0, savedAt: 0, save: null } });
+      return route.fulfill({ json: server ? { revision: server.revision, savedAt: 0, save: server.save } : { revision: 0, savedAt: 0, save: null } });
     }
     if (req.method() === "GET" && path === "/api/profiles") return route.fulfill({ json: { profiles } });
     seen.other.push(`${req.method()} ${path}`);
@@ -278,7 +279,8 @@ const frames = (g, ms = 60) => g.page.clock.runFor(ms);
 // Opens the built game in a fresh window on the saved game of `scenario`, the fake clock at the save's own time. `edit` changes the save before it is seeded.
 // `extra.account` = { profiles, playing, also }: a signed-in device (the `cloud` record and the players seeded, the account stubbed, `seen` on the result) playing the profile with the id `playing`
 // (its saved game is the scenario's; the first profile's is at "save", another one's at "save:<id>", src/sync/roster.ts keysFor); `playing` null: no profile picked, so the picker is what comes up,
-// and `also` ({ "save:2": save }) holds the other players' games. `extra.pause`: the clock is held after the load, so it moves only under runFor (the frames of the first seconds are not run).
+// and `also` ({ "save:2": save }) holds the other players' games. `account.synced`: the account's game is this one at the same revision (the device's record says SYNCED_REVISION, not dirty), so a touched game is not sent at start-up.
+// `extra.random`: Math.random answers this number in every page of the context (the seed of a visit, src/ui/game.ts meetRand). `extra.pause`: the clock is held after the load, so it moves only under runFor (the frames of the first seconds are not run).
 async function openGame(env, scenario, mode, soft, track, edit, extra = {}) {
   const save = seedOf(scenario, mode, soft);
   if (edit) edit(save);
@@ -290,6 +292,7 @@ async function openGame(env, scenario, mode, soft, track, edit, extra = {}) {
     timezoneId: "UTC",
     serviceWorkers: "block",
   });
+  if (extra.random !== undefined) await context.addInitScript((r) => { Math.random = () => r; }, extra.random);
   const page = await context.newPage();
   const errors = [];
   page.on("console", (msg) => {
@@ -302,11 +305,11 @@ async function openGame(env, scenario, mode, soft, track, edit, extra = {}) {
   const stub = `${env.base}/seed`;
   await page.route(stub, (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>seed</title>" }));
   const account = extra.account ?? null;
-  const seen = account ? await stubAccount(page, account.profiles) : null;
+  const seen = account ? await stubAccount(page, account.profiles, account.synced ? { revision: SYNCED_REVISION, save } : null) : null;
   await page.goto(stub);
   if (account) {
     const saveKey = account.playing === null || account.playing === account.profiles[0].id ? "save" : `save:${account.playing}`;
-    await page.evaluate(seedKv, { [saveKey]: save, ...(account.also ?? {}), cloud: CLOUD_BEFORE, profiles: { username: CLOUD_USER, list: account.profiles } });
+    await page.evaluate(seedKv, { [saveKey]: save, ...(account.also ?? {}), cloud: account.synced ? { ...CLOUD_BEFORE, revision: SYNCED_REVISION } : CLOUD_BEFORE, profiles: { username: CLOUD_USER, list: account.profiles } });
     if (account.playing !== null) await page.evaluate((id) => sessionStorage.setItem("bk-profile", String(id)), account.playing); // the picked profile (src/sync/choice.ts)
   } else await page.evaluate(seedSave, save);
   await page.goto(`${env.base}/`);
@@ -884,7 +887,8 @@ const checks = {
       if (env.mode === "adult") {
         const nick = (real) => NICKS.find(([r]) => r === real)[1];
         const sooty = soft ? nick("Sootsnarl") : "Sootsnarl";
-        expectEq(words.labels.includes(`${sooty}, raised`) || words.labels.some((l) => l && l.startsWith(`${sooty}, raised`)), true, `a cell button named ${sooty} (soft ${soft})`);
+        const word = soft ? "met" : "raised"; // Soft Mode's Book says "met" (docs/befriend-plan.md decision 8)
+        expectEq(words.labels.includes(`${sooty}, ${word}`) || words.labels.some((l) => l && l.startsWith(`${sooty}, ${word}`)), true, `a cell button named ${sooty} (soft ${soft})`);
         await g.page.locator("#book-cell-sootsnarl").click({ timeout: 5000 });
         await frames(g, 300);
         const card = (await g.page.evaluate(bookWords)).cards;
@@ -892,7 +896,8 @@ const checks = {
         await g.page.locator("#book-cell-murkfang").click({ timeout: 5000 });
         await frames(g, 300);
         const dark = (await g.page.evaluate(bookWords)).cards;
-        expectEq(dark.map((c) => [c.label, c.title]), [["Not raised yet", "Not raised yet"]], `the open card of the unraised form (soft ${soft})`);
+        const darkWords = soft ? "Not met yet" : "Not raised yet";
+        expectEq(dark.map((c) => [c.label, c.title]), [[darkWords, darkWords]], `the open card of the unraised form (soft ${soft})`);
         if (/Murkfang|Murky/.test(dark[0].text)) throw new Error(`the unraised form's card gives its name away (soft ${soft})`);
       }
       rows.push(`soft ${soft}: ${shown.length} raised names as ${soft ? "nicknames" : "real names"}, one ???`);
@@ -967,6 +972,510 @@ const checks = {
     return "an egg, death cleared, the card gone, Soft Mode still on";
   },
 };
+
+// ---------- befriending visitors (docs/befriend-plan.md sections 4 and 5) ----------
+
+// The seed of a visit is Math.random() (src/ui/game.ts meetRand), so these pages get a Math.random that always answers 0.15. A probe (scratch-only) ran the plan's rules on that seed for the
+// `visit` save's Sootsnarl: the visitor is Fogsag, and three right offers in a row are wished Chicken, Syrup, Corn. Fogsag's iris is #4a5a74 (palette I of its form), a colour that neither
+// Sootsnarl's picture (soft amber) nor the arena holds, so a pixel of it in the picture is the visitor's.
+const VISIT_SEED = 0.15;
+const VISIT = {
+  who: "Fogsag",
+  iris: "#4a5a74",
+  wishes: ["Chicken", "Syrup", "Corn"],
+  tray: ["Pellets", "Chicken", "Corn", "Syrup", "Treat"], // the creature's tray: pellets, its field's three foods, the treat (never wished)
+};
+// The wish bubble: 12 x 12 game pixels at (88, 48) in the arena's 128 x 128 picture (the foe's x, 94, less 6; the visitor's feet, 112, less its 48 rows and 16: drawVisitor in src/art/arena.ts). The food's
+// 8 x 8 icon is drawn inside it. BUBBLE_CELLS: the cells of each colour in each food's icon (the rows in src/art/sprites.ts, counted by a probe); a food's pixels in the box are its cells times the scale squared.
+const BUBBLE_BOX = [88, 48, 100, 60];
+const BUBBLE_COLOURS = { yellow: ["#ffd25a"], orange: ["#f08a24"], brown: ["#8a5a3a"], cream: ["#f5e6c8"], green: ["#5cb85c"], dark: ["#5e3a22"] };
+const BUBBLE_CELLS = {
+  Pellets: { yellow: 18, orange: 6 },
+  Chicken: { yellow: 5, orange: 15, brown: 16, cream: 6 },
+  Corn: { yellow: 16, orange: 4, green: 12 },
+  Syrup: { yellow: 1, orange: 15, brown: 4, cream: 18, dark: 4 },
+};
+// The forms the `visit-book` save has only met (gen-saves-soft.ts META): a kid and a young of the Land and the wild creature of the `arena` saves, with the nickname Soft Mode gives it; the Land's secret adult
+// is behind the young. Its recipe's steps are blip, pebblin, sporeling, mossmantle (src/data/recipes).
+const MET = [["pebblin", "Pebblin", "Pebblin"], ["sporeling", "Sporeling", "Sporeling"], ["spitewing", "Spitewing", "Buzzy"]];
+const SECRET = "mossmantle";
+const SECRET_HINT = "A secret form. It grows from a creature you have not raised yet.";
+
+// Runs in the page: the pixels of each group's colours (fully opaque ones) inside a box of the picture, the box in game pixels (the arena's picture is 128 x 128 of them), and the picture's scale.
+function countBox({ box, groups }) {
+  const canvas = document.querySelector("canvas.room");
+  if (!canvas) throw new Error("no room canvas");
+  const scale = canvas.width / 128;
+  const [x0, y0, x1, y1] = box.map((v) => Math.round(v * scale));
+  const data = canvas.getContext("2d").getImageData(x0, y0, x1 - x0, y1 - y0).data;
+  const key = (hex) => (parseInt(hex.slice(1, 3), 16) << 16) | (parseInt(hex.slice(3, 5), 16) << 8) | parseInt(hex.slice(5, 7), 16);
+  const sets = Object.fromEntries(Object.entries(groups).map(([name, list]) => [name, new Set(list.map(key))]));
+  const counts = Object.fromEntries(Object.keys(groups).map((name) => [name, 0]));
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] !== 255) continue;
+    const k = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
+    for (const [name, set] of Object.entries(sets)) if (set.has(k)) counts[name] += 1;
+  }
+  return { counts, scale };
+}
+
+// Runs in the page: the words in the dock under the picture (every text node, none of the hidden status line's), or null when there is no dock.
+function dockWords() {
+  const dock = document.querySelector(".actions");
+  if (!dock) return null;
+  const words = [];
+  const walker = document.createTreeWalker(dock, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const text = node.textContent.trim();
+    if (text && !node.parentElement.closest(".pad-status")) words.push(text);
+  }
+  return words;
+}
+
+// Runs in the page: the words of the page outside the dock and the picture (the Adult HUD's lines among them).
+function textOutsideDock() {
+  const copy = document.body.cloneNode(true);
+  for (const el of copy.querySelectorAll(".actions, canvas, script, style")) el.remove();
+  return copy.textContent.replace(/\s+/g, " ").trim();
+}
+
+// Runs in the page: the idle bar's buttons (the row Fight, Train and Visit share), each with its name and its box.
+function barButtons() {
+  const group = document.querySelector(".trainbtns");
+  const buttons = [...document.querySelectorAll(".trainbtns button")].map((b) => {
+    const r = b.getBoundingClientRect();
+    return { name: b.getAttribute("aria-label"), disabled: b.getAttribute("aria-disabled"), w: r.width, h: r.height, left: r.left, right: r.right };
+  });
+  return { three: group ? group.classList.contains("three") : false, buttons };
+}
+
+// Runs in the page: what overflows or is clipped in the dock under the picture (the idle bar, the visit bar or the friend card): the page's scrollWidth, every element past the window or outside the dock,
+// a button smaller than the 44 px a finger needs, a word with a line outside its own box (a Range, not the rounded scrollWidth), and the hearts (three, each with a size).
+function dockProblems([width, hearts]) {
+  const problems = [];
+  if (document.documentElement.scrollWidth > width) problems.push(`page scrollWidth ${document.documentElement.scrollWidth} > ${width}`);
+  const dock = document.querySelector(".actions");
+  if (!dock) return ["no dock"];
+  const box = dock.getBoundingClientRect();
+  for (const el of dock.querySelectorAll("*")) {
+    if (el.closest(".pad-status")) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 && r.height === 0) continue;
+    const what = `${el.tagName.toLowerCase()}.${el.getAttribute("class") ?? ""}`;
+    if (r.left < -0.5 || r.right > width + 0.5) problems.push(`${what} runs from ${Math.round(r.left)} to ${Math.round(r.right)} in a window ${width} wide`);
+    else if (r.left < box.left - 0.5 || r.right > box.right + 0.5) problems.push(`${what} runs from ${Math.round(r.left)} to ${Math.round(r.right)} outside the dock (${Math.round(box.left)} to ${Math.round(box.right)})`);
+  }
+  for (const b of dock.querySelectorAll("button")) {
+    const r = b.getBoundingClientRect();
+    if (r.height < 44 || r.width < 44) problems.push(`${b.getAttribute("aria-label")} is ${r.width.toFixed(1)} x ${r.height.toFixed(1)} px (44 needed)`);
+  }
+  for (const el of dock.querySelectorAll(".word, .friend-name")) {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const own = el.getBoundingClientRect();
+    for (const r of range.getClientRects()) {
+      if (r.width === 0) continue;
+      if (r.left < own.left - 0.5 || r.right > own.right + 0.5 || r.right > width + 0.5) problems.push(`"${el.textContent.trim()}" has a line from ${Math.round(r.left)} to ${Math.round(r.right)} in a box from ${Math.round(own.left)} to ${Math.round(own.right)}`);
+    }
+  }
+  const shown = [...dock.querySelectorAll(".hearts")].filter((h) => h.getBoundingClientRect().width > 0);
+  for (const h of shown) {
+    const cells = [...h.querySelectorAll(".heart")];
+    if (cells.length !== hearts || cells.some((c) => c.getBoundingClientRect().width < 1)) problems.push(`the hearts: ${cells.length} cells, wanted ${hearts}, each with a size`);
+  }
+  if (shown.length === 0 && dock.querySelector(".hearts")) problems.push("the hearts have no size");
+  return problems.slice(0, 8);
+}
+
+const visitButton = (g) => g.page.getByRole("button", { name: "Visit a wild creature", exact: true });
+const fightButton = (g) => g.page.getByRole("button", { name: "Fight a wild creature", exact: true });
+const leaveButton = (g) => g.page.getByRole("button", { name: "Leave the visit", exact: true });
+const offerButton = (g, food) => g.page.getByRole("button", { name: `Offer ${food}`, exact: true });
+const friendCard = (g) => g.page.locator("button.result.friend");
+const heartsLit = (g) => g.page.locator('.hearts .heart[data-lit="true"]').count();
+const statusLine = async (g) => (await g.page.locator('.pad-status[role="status"]').first().textContent()).trim();
+const foodButtons = (g) => g.page.locator("button.food-offer").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+const focused = (g) => g.page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName ?? null);
+const wishLine = (food) => `${VISIT.who} would like ${food}.`;
+const startVisit = async (g) => {
+  await visitButton(g).click({ timeout: 5000 });
+  await frames(g, 300);
+};
+const offer = async (g, food) => {
+  await offerButton(g, food).click({ timeout: 5000 });
+  await frames(g, 300);
+};
+// The offers that give n hearts: the wished food each time, in the order the probe found.
+const rightOffers = async (g, n) => {
+  for (let i = 0; i < n; i++) await offer(g, VISIT.wishes[i]);
+};
+const pictureRect = (g) =>
+  g.page.evaluate(() => {
+    window.scrollTo(0, 0);
+    const r = document.querySelector("canvas.room").getBoundingClientRect();
+    return [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 10) / 10);
+  });
+// The picture's pixels of the visitor's iris colour, read LIVE times 100 ms apart and the largest kept (a creature drawn live blinks, and a blink has no iris).
+async function visitorIn(g) {
+  let best = null;
+  for (let i = 0; i < LIVE; i++) {
+    if (i > 0) await frames(g, 100);
+    const r = await counts(g, { iris: [VISIT.iris] });
+    if (best === null || r.counts.iris > best.counts.iris) best = r;
+  }
+  return best;
+}
+// The wish bubble shows this food: each colour's pixels in the bubble's box are the food's cells of that colour times the scale squared.
+async function expectBubble(g, food, what) {
+  const { counts: got, scale } = await g.page.evaluate(countBox, { box: BUBBLE_BOX, groups: BUBBLE_COLOURS });
+  if (!Number.isInteger(scale) || scale < 1) throw new Error(`${what}: the picture's scale is ${scale}, not a whole number`);
+  const want = Object.fromEntries(Object.keys(BUBBLE_COLOURS).map((k) => [k, (BUBBLE_CELLS[food][k] ?? 0) * scale * scale]));
+  expectEq(got, want, `${what}: the bubble's pixels of each colour (scale ${scale}) for ${food}`);
+}
+// Taps the friend card with a real click.
+const tapCard = async (g) => {
+  await friendCard(g).click({ timeout: 5000 });
+  await frames(g, 100);
+};
+// Presses a key (Tab, or Shift+Tab) until the focused element has this name, at most 80 times.
+async function tabTo(g, name, key = "Tab") {
+  for (let i = 0; i < 80; i++) {
+    if ((await focused(g)) === name) return;
+    await g.page.keyboard.press(key);
+  }
+  throw new Error(`${key} never reached ${name} (focus is on ${await focused(g)})`);
+}
+
+Object.assign(checks, {
+  // 1, 2 and 13 (the bar): with Soft Mode on the idle bar holds Fight and Visit (and Train in Adult Mode), every button 44 px or more and inside the window; with it off there is no Visit and the bar is the old one (Kid:
+  // the wide Fight button alone; Adult: Fight and Train in the two-column row). A refused Visit (a creature on a job, one that is sick) starts nothing and shows a picture of its own in both modes, and says so
+  // with aria-disabled.
+  "visit-bar": async (open, env) => {
+    const adult = env.mode === "adult";
+    const on = await open("visit", true);
+    await gotoScreen(on, "Arena");
+    const bar = await on.page.evaluate(barButtons);
+    expectEq(
+      bar.buttons.map((b) => b.name),
+      adult ? ["Fight a wild creature", "Train: play a training game", "Visit a wild creature"] : ["Fight a wild creature", "Visit a wild creature"],
+      "the idle bar's buttons with Soft Mode on",
+    );
+    expectEq(bar.three, adult, "the idle row is the three-button row (Adult Mode only)");
+    const small = bar.buttons.filter((b) => b.h < 44 || b.w < 44 || b.left < -0.5 || b.right > env.w + 0.5);
+    expectEq(small, [], `buttons under 44 px or outside the window (${env.w} px wide)`);
+    expectEq(bar.buttons.map((b) => b.disabled), bar.buttons.map(() => null), "aria-disabled on a creature that may visit");
+    const off = await open("visit", false);
+    await gotoScreen(off, "Arena");
+    expectEq(await visitButton(off).count(), 0, "Visit buttons with Soft Mode off");
+    expectEq(await fightButton(off).count(), 1, "Fight buttons with Soft Mode off");
+    if (adult) {
+      const row = await off.page.evaluate(barButtons);
+      expectEq([row.three, row.buttons.map((b) => b.name)], [false, ["Fight a wild creature", "Train: play a training game"]], "the Adult row with Soft Mode off");
+    } else {
+      expectEq([await off.page.locator("button.btn.wide.fight").count(), await off.page.locator(".trainbtns").count()], [1, 0], "the Kid bar with Soft Mode off (the wide Fight button alone)");
+    }
+    const refusals = {
+      job: (save) => {
+        save.creature.job = { spot: "meadow", startedAt: save.lastSimulatedAt - 10 * 60_000, endsAt: save.lastSimulatedAt + 6 * 3_600_000 };
+      },
+      sick: (save) => {
+        save.creature.sick = true;
+      },
+    };
+    const pictures = {};
+    for (const [why, edit] of Object.entries(refusals)) {
+      const g = await open("visit", true, edit);
+      await gotoScreen(g, "Arena");
+      expectEq((await g.page.evaluate(barButtons)).buttons.find((b) => b.name === "Visit a wild creature").disabled, "true", `aria-disabled on Visit for a creature that is ${why}`);
+      await visitButton(g).click({ timeout: 5000, force: true }); // (aria-disabled is for a screen reader: the button still takes the tap, and Playwright would wait for it to be "enabled")
+      await frames(g, 200);
+      expectEq([await leaveButton(g).count(), await g.page.locator(".hearts").count()], [0, 0], `a visit bar after a Visit tap for a creature that is ${why}`);
+      pictures[why] = await g.page.locator(".note img").evaluateAll((els) => els.map((e) => e.getAttribute("src")));
+      expectEq(pictures[why].length, 1, `pictures in the note row after a refused Visit (${why})`);
+    }
+    if (pictures.job[0] === pictures.sick[0]) throw new Error("the refusals for a job and for sickness show the same picture");
+    return "Visit with Fight (and Train); none with Soft Mode off; refused taps show a picture each and start nothing";
+  },
+
+  // 4, 6, 11 and 15 (the play): a whole visit with real taps. Wrong, right, a double tap, the third; the bubble's food, the hearts and the status line at each step; the pay (read back from the saved game: +10
+  // happiness from 50, 5 coins once, one log line, the form in `met`); the friend card and its guard (a tap about 300 ms after it appears does nothing, one about 1200 ms after closes it); a repeat of the same
+  // visitor pays happiness only. Kid Mode shows no word in the dock; Adult Mode shows Fight, Train, Visit, then Leave, then the visitor's name; the page outside the dock reads the same all through.
+  "visit-play": async (open, env) => {
+    const adult = env.mode === "adult";
+    const g = await open("visit", true, (save) => {
+      save.creature.stats.happiness = 50;
+    }, { random: VISIT_SEED });
+    const coins = g.save.coins;
+    await gotoScreen(g, "Arena");
+    const words = async (want, what) => expectEq(await g.page.evaluate(dockWords), want, `the words in the dock ${what}`);
+    const outside = await g.page.evaluate(textOutsideDock);
+    await words(adult ? ["Fight", "Train", "Visit"] : [], "before a visit");
+    await startVisit(g);
+    expectEq([await heartsLit(g), await statusLine(g), await foodButtons(g)], [0, wishLine("Chicken"), VISIT.tray.map((f) => `Offer ${f}`)], "the start of a visit: lit hearts, the status line, the tray");
+    await expectBubble(g, "Chicken", "at the start");
+    await words(adult ? ["Leave"] : [], "during a visit");
+    expectEq(await g.page.evaluate(textOutsideDock), outside, "the words outside the dock during a visit");
+    await offer(g, "Pellets"); // a wrong food
+    expectEq([await heartsLit(g), await statusLine(g)], [0, "No, thank you."], "after a wrong offer");
+    await expectBubble(g, "Chicken", "after a wrong offer");
+    await offer(g, "Chicken");
+    expectEq([await heartsLit(g), await statusLine(g)], [1, `1 of 3 hearts. ${wishLine("Syrup")}`], "after the first right offer");
+    await expectBubble(g, "Syrup", "after the first right offer");
+    await offerButton(g, "Syrup").dblclick({ timeout: 5000 }); // a double tap: the first tap is right, and the next wish differs, so the second is wrong
+    await frames(g, 300);
+    expectEq([await heartsLit(g), await offerButton(g, "Corn").count()], [2, 1], "after a double tap on the wanted food (one heart)");
+    await expectBubble(g, "Corn", "after the second right offer");
+    await offerButton(g, "Corn").dblclick({ timeout: 5000 }); // the third heart as a double tap: one friend, and the second tap must not put the card away unseen
+    await frames(g, 300);
+    expectEq([await friendCard(g).count(), await leaveButton(g).count(), await heartsLit(g)], [1, 0, 3], "the friend card, the bar and the lit hearts after the third offer");
+    expectEq(await friendCard(g).getAttribute("aria-label"), `${VISIT.who} is your friend. Tap to continue.`, "the friend card's name");
+    await words(adult ? [VISIT.who] : [], "on the friend card");
+    expectEq((await g.page.evaluate(textOutsideDock)).includes("Arena · rung 1 of 5"), adult, "the Adult HUD's Arena line with the card up (a finish changes the numbers beside it: the creature's mood and the Book's share)");
+    await tapCard(g); // about 300 ms after it appeared: the guard keeps it (600 ms)
+    expectEq(await friendCard(g).count(), 1, "the friend card after a tap about 300 ms after it appeared");
+    await frames(g, 900);
+    await tapCard(g); // about 1200 ms after: it closes
+    expectEq([await friendCard(g).count(), await visitButton(g).count()], [0, 1], "the friend card and the Visit button after a tap about 1200 ms after the card appeared");
+    let saved = await savedGame(g);
+    expectEq([saved.creature.stats.happiness, saved.coins, saved.met], [60, coins + 5, ["fogsag"]], "happiness, coins and met after the first friendship");
+    expectEq(saved.log.filter((e) => e.text === "Made friends with Fogsag").length, 1, "log lines about the friendship");
+    // the same visitor again (the generator is forced): it came to visit again and pays happiness only
+    await startVisit(g);
+    await rightOffers(g, 3);
+    expectEq(await friendCard(g).getAttribute("aria-label"), `${VISIT.who} came to visit again. Tap to continue.`, "the friend card of a repeat visit");
+    await frames(g, 700);
+    await tapCard(g);
+    expectEq(await visitButton(g).count(), 1, "the Visit button after the repeat visit's card");
+    saved = await savedGame(g);
+    expectEq([saved.creature.stats.happiness, saved.coins, saved.met, saved.log.filter((e) => e.text === "Made friends with Fogsag").length], [70, coins + 5, ["fogsag"], 1], "happiness, coins, met and log lines after a repeat visit");
+    return "wrong, right, a double tap, the third; bubble and status at each step; +10 happiness, 5 coins once, one log line; the card guard at 300 and 1200 ms; a repeat pays happiness only";
+  },
+
+  // 5, 14 (the touch): the touch-cloud pattern. A signed-in device whose record agrees with the account's game. A visit that is started, played and left marks nothing and changes no saved byte; a finished one
+  // marks the record (dirty, with the frozen clock as its time) and sends nothing yet.
+  "visit-touch": async (open) => {
+    const synced = { ...CLOUD_BEFORE, revision: SYNCED_REVISION };
+    const g = await open("visit", true, undefined, { account: { profiles: SOLO, playing: 1, synced: true }, pause: true, random: VISIT_SEED });
+    expectEq(await g.page.evaluate(readKv, "cloud"), synced, "the cloud record before anything");
+    await gotoScreen(g, "Arena");
+    const read = async () => {
+      await g.page.clock.runFor(1000);
+      await g.page.waitForTimeout(300); // real time: the page's own clock is held
+      return g.page.evaluate(readKv, "cloud");
+    };
+    const savedBefore = await savedGame(g);
+    expectEq(await read(), synced, "the cloud record after going to the Arena");
+    await startVisit(g);
+    await offer(g, "Pellets");
+    await offer(g, "Chicken");
+    await offer(g, "Pellets");
+    await leaveButton(g).click({ timeout: 5000 });
+    await frames(g, 300);
+    expectEq(await read(), synced, "the cloud record after a visit that was started, played and left");
+    expectEq(await savedGame(g), savedBefore, "the saved game after a visit that was started, played and left");
+    await startVisit(g);
+    await rightOffers(g, 3);
+    await g.page.clock.runFor(1000);
+    let after = null;
+    for (let i = 0; i < 20; i++) {
+      after = await g.page.evaluate(readKv, "cloud");
+      if (after && after.dirty) break;
+      await g.page.waitForTimeout(100);
+    }
+    expectEq(after, { ...synced, savedAt: g.t, dirty: true }, "the cloud record after a finished visit");
+    expectEq(g.seen.other, [], "requests other than the look at the account (nothing is sent yet)");
+    return `unmarked after a visit that was left (the saved game unchanged); dirty with savedAt ${g.t} after a finished one; nothing sent`;
+  },
+
+  // 8 (the Book): the `visit-book` save has raised Sootsnarl's line and only met a kid and a young of the Land and a wild adult. Soft Mode on: they are found cells with their names (the wild adult by its
+  // nickname), the count line says "N of 68 creatures met" (N from the save: the raised and the met without repeats), in Adult Mode the cells say "<name>, met" and the cards say "You met this one" for a
+  // met one and "Raised" for a raised one, and the Land's secret adult stays hidden behind its met young (no recipe steps, the hint, "Not met yet"). Soft Mode off: the same save shows the old Book.
+  "visit-book": async (open, env) => {
+    const adult = env.mode === "adult";
+    const rows = [];
+    for (const soft of [true, false]) {
+      const g = await open("visit-book", soft);
+      const raised = g.save.book;
+      const reads = new Set([...raised, ...(soft ? g.save.met : [])]).size;
+      await openBook(g);
+      const words = await g.page.evaluate(bookWords);
+      expectEq(words.names.filter((n) => n === "???").length, 68 - reads, `cells that read ??? (soft ${soft})`);
+      for (const [, real, nick] of MET) {
+        const shown = soft ? nick : real;
+        expectEq(words.names.filter((n) => n === shown).length, soft ? 1 : 0, `cells named ${shown} (soft ${soft})`);
+        if (!soft && words.names.includes(nick)) throw new Error(`the met form's nickname ${nick} is on the Book with Soft Mode off`);
+      }
+      const line = await g.page.locator("section.panel p.hint").first().textContent();
+      expectEq(line.replace(/\s+/g, " ").trim().startsWith(soft ? `${reads} of 68 creatures met` : `${raised.length} of 68 creatures raised`), true, `the count line (soft ${soft}): ${oneLine(line)}`);
+      if (adult) {
+        for (const [, real, nick] of MET) {
+          const found = words.labels.filter((l) => l && l.startsWith(soft ? `${nick}, ` : `${real}, `));
+          expectEq(found, soft ? [`${nick}, met`] : [], `cell buttons named ${soft ? nick : real} (soft ${soft})`);
+        }
+        const card = async (id) => {
+          await g.page.locator(`#book-cell-${id}`).click({ timeout: 5000 });
+          await frames(g, 300);
+          return (await g.page.evaluate(bookWords)).cards;
+        };
+        const met = await card("pebblin");
+        expectEq(met.map((c) => c.title), [soft ? "Pebblin" : "Not raised yet"], `the card of the met-only form (soft ${soft})`);
+        if (soft) {
+          if (!met[0].text.includes("You met this one") || met[0].text.includes("Raised")) throw new Error(`the met-only form's card does not say "You met this one" alone: ${oneLine(met[0].text)}`);
+          const own = await card("sootsnarl");
+          if (!own[0].text.includes("Raised") || own[0].text.includes("You met this one")) throw new Error(`the raised form's card does not say "Raised" alone: ${oneLine(own[0].text)}`);
+        }
+        const secret = await card(SECRET);
+        expectEq(secret.map((c) => c.title), [soft ? "Not met yet" : "Not raised yet"], `the card of the secret adult (soft ${soft})`);
+        if (!secret[0].text.includes(SECRET_HINT)) throw new Error(`the secret adult's card does not give its hint: ${oneLine(secret[0].text)}`);
+        expectEq(await g.page.locator(".book-card .book-step").count(), 0, `recipe steps on the secret adult's card (soft ${soft}): its parent was only met`);
+      }
+      if (soft) expectEq(await g.page.evaluate(bookFitProblems, [env.w]), [], "the Book's layout with the met forms");
+      rows.push(`soft ${soft}: ${reads} read, ${68 - reads} ???`);
+    }
+    return rows.join("; ");
+  },
+
+  // 9 (the picture and the dock): before the visit the picture holds no pixel of the visitor's iris colour and the dock has no hearts; during it the picture holds some (read six times 100 ms apart, the largest
+  // kept), all in the right half where a foe stands, and the wish bubble shows the food; the dock (idle bar, visit bar, friend card) overflows nothing, clips nothing and keeps every button at 44 px; and the
+  // picture is in the same place in all three. The check fails on zero.
+  "visit-fit": async (open, env) => {
+    const g = await open("visit", true, undefined, { random: VISIT_SEED });
+    await gotoScreen(g, "Arena");
+    const idle = await pictureRect(g);
+    expectEq((await visitorIn(g)).counts.iris, 0, "pixels of the visitor's iris colour before the visit");
+    expectEq(await g.page.evaluate(dockProblems, [env.w, 3]), [], "the idle bar's layout");
+    await startVisit(g);
+    expectEq(await pictureRect(g), idle, "the picture's place during a visit");
+    const seen = await visitorIn(g);
+    if (!(seen.counts.iris >= 20)) throw new Error(`the visitor is not drawn: ${seen.counts.iris} pixels of ${VISIT.iris}`);
+    if (!(seen.bounds.iris.x0 >= seen.width / 2)) throw new Error(`the visitor's pixels start at x ${seen.bounds.iris.x0} in a picture ${seen.width} wide (a foe stands in the right half)`);
+    await expectBubble(g, "Chicken", "at the start");
+    expectEq(await g.page.evaluate(dockProblems, [env.w, 3]), [], "the visit bar's layout");
+    await rightOffers(g, 3);
+    expectEq(await friendCard(g).count(), 1, "the friend card after three right offers");
+    expectEq(await pictureRect(g), idle, "the picture's place with the friend card up");
+    expectEq(await g.page.evaluate(dockProblems, [env.w, 3]), [], "the friend card's layout");
+    await frames(g, 700);
+    await tapCard(g);
+    expectEq(await pictureRect(g), idle, "the picture's place after the card");
+    expectEq((await visitorIn(g)).counts.iris, 0, "pixels of the visitor's iris colour after the visit");
+    return `the visitor's pixels 0, then ${seen.counts.iris}, then 0; the picture at ${JSON.stringify(idle)} in every state; the dock fits at ${env.w} px`;
+  },
+
+  // 12 (the ends): each way a visit stops. Soft Mode turned off with a visit open at 2 hearts (Settings opened and closed with it still on leaves the visit open); the creature put to sleep (the clock moved
+  // past bedtime); the Arena left and come back to; Leave; the friend card closed; a reload. Each time the next visit starts at 0 hearts, or none can start. (A creature that goes on a job during a visit is
+  // not tried here: the Arena's only way to a job is to leave it, which ends the visit anyway; the unit test covers the end by job.)
+  "visit-ends": async (open, env) => {
+    const rows = [];
+    const fresh = async (edit) => {
+      const g = await open("visit", true, edit, { random: VISIT_SEED });
+      await gotoScreen(g, "Arena");
+      await startVisit(g);
+      await rightOffers(g, 2);
+      expectEq([await heartsLit(g), await offerButton(g, "Corn").count()], [2, 1], "a visit at 2 hearts");
+      return g;
+    };
+    const newVisitAtZero = async (g, what) => {
+      expectEq([await leaveButton(g).count(), await friendCard(g).count()], [0, 0], `${what}: the visit bar or the card is still up`);
+      await startVisit(g);
+      expectEq([await heartsLit(g), await statusLine(g)], [0, wishLine("Chicken")], `${what}: the next visit's hearts and wish`);
+    };
+    // Settings opened and closed with Soft Mode still on: the visit stays; Soft Mode turned off: it ends, and with it back on the next visit starts at 0.
+    let g = await fresh();
+    await openSettings(g);
+    await closeSettings(g);
+    expectEq([await heartsLit(g), await leaveButton(g).count(), await offerButton(g, "Corn").count()], [2, 1, 1], "after Settings were opened and closed (Soft Mode still on)");
+    await flipSoft(g);
+    expectEq([await leaveButton(g).count(), await visitButton(g).count(), await fightButton(g).count()], [0, 0, 1], "after Soft Mode was turned off: no visit bar, no Visit button, Fight there");
+    await flipSoft(g);
+    await newVisitAtZero(g, "Soft Mode off and on");
+    expectEq((await savedGame(g)).met, [], "met after visits that were never finished");
+    rows.push("Settings keep it, Soft Mode off ends it");
+    // The clock moved past bedtime (8 pm: the save is at 3 pm): the creature falls asleep, the visit ends, and a Visit tap shows a picture and starts nothing.
+    g = await fresh();
+    await g.page.clock.setFixedTime(g.t + 6 * 3_600_000);
+    await frames(g, 3000);
+    expectEq([await leaveButton(g).count(), await visitButton(g).count()], [0, 1], "after the clock moved past bedtime: no visit bar, the Visit button there");
+    await visitButton(g).click({ timeout: 5000, force: true }); // (aria-disabled: see visit-bar)
+    await frames(g, 200);
+    expectEq([await leaveButton(g).count(), await g.page.locator(".note img").count()], [0, 1], "a Visit tap on a creature that fell asleep: no visit and a picture");
+    rows.push("sleep ends it");
+    // The room and back: the Arena's visit is dropped. Leave and the friend card: back to the idle bar with the Visit button focused.
+    g = await fresh();
+    await gotoScreen(g, "Room");
+    await gotoScreen(g, "Arena");
+    await newVisitAtZero(g, "the Arena left and come back to");
+    rows.push("leaving the Arena ends it");
+    g = await fresh();
+    await leaveButton(g).click({ timeout: 5000 });
+    await frames(g, 300);
+    expectEq(await focused(g), "Visit a wild creature", "focus after Leave");
+    await newVisitAtZero(g, "Leave");
+    g = await fresh();
+    await offer(g, "Corn");
+    expectEq(await friendCard(g).count(), 1, "the friend card after the third offer");
+    await frames(g, 700);
+    await tapCard(g);
+    expectEq(await focused(g), "Visit a wild creature", "focus after the friend card");
+    await newVisitAtZero(g, "the friend card closed");
+    rows.push("Leave and the card end it, focus back on Visit");
+    // A reload with a visit open at 2 hearts: no visit after it, and the saved game holds the literals it had before the visit.
+    g = await fresh();
+    const before = g.save;
+    await g.page.reload();
+    await g.page.waitForSelector(READY, { timeout: 20000 });
+    await frames(g, 500);
+    await gotoScreen(g, "Arena");
+    expectEq([await leaveButton(g).count(), await visitButton(g).count()], [0, 1], "after a reload: no visit bar, the Visit button there");
+    const saved = await savedGame(g);
+    expectEq([saved.coins, saved.met, saved.creature.stats.happiness], [before.coins, [], before.creature.stats.happiness], "coins, met and happiness after a reload");
+    rows.push("a reload ends it and saves nothing");
+    return rows.join("; ");
+  },
+
+  // 13 (keys and names): a whole visit with Tab, Enter and Space. Tab to Arena and press Enter, Tab to Visit and press Enter: focus is on the first food; Tab to the wished food and press Space; wrong foods
+  // change nothing; the third right offer puts focus on the friend card; Enter after its guard closes it and focus is on Visit; Shift+Tab to Leave and Enter go back to Visit. The names are the ones decision 13 gives.
+  "visit-keys": async (open) => {
+    const g = await open("visit", true, undefined, { random: VISIT_SEED });
+    await tabTo(g, "Arena");
+    await g.page.keyboard.press("Enter");
+    await frames(g, 800);
+    await tabTo(g, "Visit a wild creature");
+    await g.page.keyboard.press("Enter");
+    await frames(g, 300);
+    expectEq(await focused(g), "Offer Pellets", "focus after Visit (the first food)");
+    expectEq([await g.page.getByRole("group", { name: "Visit", exact: true }).count(), await g.page.getByRole("group", { name: "Offer a food", exact: true }).count(), await g.page.getByRole("img", { name: "0 of 3 hearts", exact: true }).count()], [1, 1, 1], "the groups and the hearts' name");
+    await g.page.keyboard.press("Enter"); // Pellets: wrong
+    await frames(g, 200);
+    expectEq([await heartsLit(g), await focused(g)], [0, "Offer Pellets"], "after a wrong offer by keyboard: no heart, focus stays on the food");
+    for (const food of VISIT.wishes) {
+      await tabTo(g, `Offer ${food}`, food === "Corn" ? "Shift+Tab" : "Tab"); // the tray runs Pellets, Chicken, Corn, Syrup, Treat: Corn is wished after Syrup
+      await g.page.keyboard.press(food === "Syrup" ? "Space" : "Enter");
+      await frames(g, 200);
+    }
+    expectEq([await friendCard(g).count(), await focused(g)], [1, `${VISIT.who} is your friend. Tap to continue.`], "the friend card and focus after the third right offer");
+    await frames(g, 700);
+    await g.page.keyboard.press("Enter");
+    await frames(g, 300);
+    expectEq([await friendCard(g).count(), await focused(g)], [0, "Visit a wild creature"], "after the card was closed by keyboard: focus on Visit");
+    await g.page.keyboard.press("Enter");
+    await frames(g, 300);
+    expectEq(await focused(g), "Offer Pellets", "focus after a second Visit");
+    await g.page.keyboard.press("Shift+Tab");
+    expectEq(await focused(g), "Leave the visit", "Shift+Tab from the first food");
+    await g.page.keyboard.press("Enter");
+    await frames(g, 300);
+    expectEq([await leaveButton(g).count(), await focused(g)], [0, "Visit a wild creature"], "after Leave by keyboard: focus on Visit");
+    return "Tab, Enter and Space only: Arena, Visit, a wrong food, three right foods, the card, Visit again, Leave; focus and names as the plan says";
+  },
+});
+META["visit-bar"] = { sizes: ALL, modes: BOTH };
+META["visit-play"] = { sizes: ONE, modes: BOTH };
+META["visit-touch"] = { sizes: ONE, modes: BOTH };
+META["visit-book"] = { sizes: ALL, modes: BOTH };
+META["visit-fit"] = { sizes: ALL, modes: BOTH };
+META["visit-ends"] = { sizes: ONE, modes: BOTH };
+META["visit-keys"] = { sizes: ONE, modes: BOTH };
 
 META["redraw-picker"] = { sizes: ONE, modes: BOTH };
 META["picker-asleep"] = { sizes: ONE, modes: BOTH };

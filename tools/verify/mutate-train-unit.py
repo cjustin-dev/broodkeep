@@ -53,7 +53,7 @@ def mut(id, file, old, new, expect, test=T_TRAIN):
 
 
 # The refusals of `startTraining` from "open" to the line that makes the session; `startBurst` (A3.4) has the same four lines and then `const stage`, so the mutants of the session's entry anchor on this longer text.
-SESSION_HEAD = 'if (this.training) return "open";\n    if (this.arena || this.view.moment !== null || this.decor) return "elsewhere";\n    const code = trainRefusal(c);\n    if (code !== null) return code;\n    this.training = {'
+SESSION_HEAD = 'if (this.training) return "open";\n    if (this.arena || this.meeting || this.view.moment !== null || this.decor) return "elsewhere";\n    const code = trainRefusal(c);\n    if (code !== null) return code;\n    this.training = {'
 
 
 # Test titles (substrings of the full test names)

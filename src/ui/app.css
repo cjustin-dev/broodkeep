@@ -596,6 +596,11 @@ input:focus-visible {
   justify-content: space-between;
 }
 
+/* The visit's tray holds the creature's five foods: the shared tray's 1fr columns will not shrink below their 52 px buttons, so five of them run 4 px past the dock at 320 px (the Feed tray still does). */
+.tray.offer {
+  grid-auto-columns: minmax(0, 1fr);
+}
+
 .btn.visit-leave {
   min-height: 44px;
   min-width: 56px;

@@ -96,7 +96,7 @@ R_LABEL = "a raised cell starts with the name and says if it has the star"
 R_TUNING = "follow the tuning: the tier lines move with the mistake limits"
 R_STAGES = "gives the stage of each step, the first always the baby"
 
-LABEL_OLD = "return found ? `${name}, raised${perfect ? `, ${perfectText.star}` : \"\"}` : `${cardText.hidden}, not raised yet`;"
+LABEL_OLD = "return found ? `${name}, ${word}${perfect ? `, ${perfectText.star}` : \"\"}` : `${cardText.hidden}, not ${word} yet`;"
 
 MUTANTS = [
     # the lifetime count
@@ -141,7 +141,7 @@ MUTANTS = [
     mut("loader-lets-constructor-in", F_STATE, "Object.prototype.hasOwnProperty.call(forms, id)", "id in forms", P_KEEPS),
     mut("loader-keeps-repeats", F_STATE, "[...new Set(value.perfect.filter(", "[...(value.perfect.filter(", P_KEEPS),
     mut("loader-trusts-a-bad-list", F_STATE, "value.perfect = Array.isArray(value.perfect) ?", "value.perfect = value.perfect ?", P_NOTLIST),
-    mut("loader-leaves-an-old-save-without-a-list", F_STATE, ")))] : [];", ")))] : undefined as unknown as string[];", P_OLDLIST),
+    mut("loader-leaves-an-old-save-without-a-list", F_STATE, "call(forms, id)))] : [];", "call(forms, id)))] : undefined as unknown as string[];", P_OLDLIST),
     mut("loader-keeps-any-life-flag", F_STATE, "if (v.perfect === true) life.perfect = true;", "if (v.perfect) life.perfect = true;", P_LIFESTAR),
     mut("loader-keeps-any-creature-flag", F_STATE, "if ((value.creature as { perfect?: unknown }).perfect !== true) delete", "if (!(value.creature as { perfect?: unknown }).perfect) delete", P_CRSTAR),
     mut("fresh-save-has-no-list", F_STATE, "    perfect: [],\n", "", P_FRESH),
@@ -166,9 +166,9 @@ MUTANTS = [
     mut("next-says-the-first-step", F_RECIPES, "step: recipe.steps[recipe.steps.length - 1]!.text", "step: recipe.steps[0]!.text", R_FIRST, T_RECIPES),
     mut("next-is-never-none", F_RECIPES, "  return null;\n}\n\n// ---- the Book card ----", '  return { formId: "", label: "", step: "" };\n}\n\n// ---- the Book card ----', R_NULL, T_RECIPES),
     mut("describe-adult-has-no-tier", F_RECIPES, '`${tier ? `a tier ${tier} adult` : "an adult"}${place}`', '`an adult${place}`', R_DESCRIBE, T_RECIPES),
-    mut("label-names-an-unraised-creature", F_RECIPES, LABEL_OLD, "return found ? `${name}, raised${perfect ? `, ${perfectText.star}` : \"\"}` : `${name}, not raised yet`;", R_LABEL, T_RECIPES),
-    mut("label-has-no-star", F_RECIPES, LABEL_OLD, "return found ? `${name}, raised` : `${cardText.hidden}, not raised yet`;", R_LABEL, T_RECIPES),
-    mut("label-does-not-start-with-the-word", F_RECIPES, LABEL_OLD, "return found ? `Open ${name}, raised${perfect ? `, ${perfectText.star}` : \"\"}` : `${cardText.hidden}, not raised yet`;", R_LABEL, T_RECIPES),
+    mut("label-names-an-unraised-creature", F_RECIPES, LABEL_OLD, "return found ? `${name}, ${word}${perfect ? `, ${perfectText.star}` : \"\"}` : `${name}, not ${word} yet`;", R_LABEL, T_RECIPES),
+    mut("label-has-no-star", F_RECIPES, LABEL_OLD, "return found ? `${name}, ${word}` : `${cardText.hidden}, not ${word} yet`;", R_LABEL, T_RECIPES),
+    mut("label-does-not-start-with-the-word", F_RECIPES, LABEL_OLD, "return found ? `Open ${name}, ${word}${perfect ? `, ${perfectText.star}` : \"\"}` : `${cardText.hidden}, not ${word} yet`;", R_LABEL, T_RECIPES),
 ]
 
 # Not mutated, argued from the code; `--equivalents` applies each one and exits 0 only when every test still passes, which is the proof that the argument holds:

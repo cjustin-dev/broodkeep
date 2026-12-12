@@ -100,7 +100,7 @@ MUTANTS = [
     dict(id="a-catch-saves-the-day-count", expect=["train-reload", "train-still"], kid_only=False, size="360x640@2", what="a catch writes the day count into the save at once (a reload would keep it)",
          edits=[(TRAIN, "    if (catchBug(run, id) !== null) {\n      cue(golden ? \"bug-gold\" : \"bug\");\n      bump();\n      place();", "    if (catchBug(run, id) !== null) {\n      cue(golden ? \"bug-gold\" : \"bug\");\n      (game as unknown as { act: (f: (s: any, n: number) => void) => void }).act((s) => {\n        if (s.creature) s.creature.training = { day: 20779, sessions: { spd: 1 } };\n      });\n      bump();\n      place();")]),
     dict(id="kid-mode-gets-the-train-button", expect=["train-kid"], kid_only=True, size="360x640@2", what="Kid Mode shows Adult Mode's Fight and Train row",
-         edits=[(ARENA, '  if (adult) {\n    return (\n      <div class="actions">\n        {noteRow}\n        <div class="trainbtns"', '  if (true) {\n    return (\n      <div class="actions">\n        {noteRow}\n        <div class="trainbtns"')]),
+         edits=[(ARENA, '  if (adult) {\n    return (\n      <div class="actions">\n        {noteRow}\n        <div class={soft', '  if (true) {\n    return (\n      <div class="actions">\n        {noteRow}\n        <div class={soft')]),
     dict(id="page-behind-scrolls", expect=["train-touch"], kid_only=False, size="360x640@2", what="the page behind an open panel is not locked",
          edits=[(CSS, "body:has(.panel) {\n  overflow: hidden;\n}", "body:has(.panel) {\n  overflow: visible;\n}")]),
     dict(id="landscape-rule-off", expect=["train-fit"], kid_only=False, size="740x360@2", what="the landscape layout of the session never applies",

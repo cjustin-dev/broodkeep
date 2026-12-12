@@ -485,19 +485,17 @@ describe("a visit ends by itself (decision 12)", () => {
     ["a sick creature", (g) => (g.save.creature!.sick = true)],
   ];
 
-  for (const [name, apply] of ends) {
-    it(`ends at 0, 1 and 2 hearts when there is ${name}`, () => {
-      for (const hearts of [0, 1, 2]) {
-        const g = game();
-        g.startMeeting();
-        for (let i = 0; i < hearts; i++) right(g);
-        expect(g.meeting!.hearts).toBe(hearts);
-        apply(g);
-        g.changed(false);
-        expect(g.meeting, `${name} at ${hearts}`).toBeNull();
-      }
-    });
-  }
+  it.each(ends)("ends at 0, 1 and 2 hearts when there is %s", (name, apply) => {
+    for (const hearts of [0, 1, 2]) {
+      const g = game();
+      g.startMeeting();
+      for (let i = 0; i < hearts; i++) right(g);
+      expect(g.meeting!.hearts).toBe(hearts);
+      apply(g);
+      g.changed(false);
+      expect(g.meeting, `${name} at ${hearts}`).toBeNull();
+    }
+  });
 
   it("a stale tap after the end finds no visit and counts nothing", () => {
     const g = game();

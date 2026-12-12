@@ -262,7 +262,7 @@ function VisitBar({ game, meeting, adult, onLeave }: { game: Game; meeting: Meet
           {adult && <Word text="Leave" />}
         </button>
       </div>
-      <div class="tray" role="group" aria-label="Offer a food">
+      <div class="tray offer" role="group" aria-label="Offer a food">
         {menuOf(c).map((id, i) => (
           <button class="btn food-offer" ref={i === 0 ? first : undefined} aria-label={`Offer ${foods[id].name}`} onClick={() => offer(id)}>
             <Icon name={id} px={40} />
