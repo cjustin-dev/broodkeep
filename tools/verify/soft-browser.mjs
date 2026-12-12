@@ -61,7 +61,7 @@ const C = {
   crown: ["#4aa8e8"], // the Stone Crown's gem
   redIris: ["#ff5a2a"], // Sootsnarl's own iris
   softIris: ["#f2b030"], // the soft amber
-  lid: ["#ff7a4a"], // Sootsnarl's lid colour (the letter A, src/data/forms/sky.ts): only a shut eye draws it (the open look has none)
+  lid: ["#ff7a4a"], // Sootsnarl's lid colour (the letter A, src/data/forms/sky.ts): a shut or half-shut eye draws it, the open look has none
   foeIris: ["#e83a2a"], // Spitewing's own iris (the wild creature of the "arena" saves)
 };
 
@@ -838,7 +838,7 @@ const checks = {
   },
 
   // The picker shows a creature that fell asleep with its eyes shut (docs/soften-plan.md section 7, item 9; the owner asked for it on 2026-12-12). Four players, each with Sootsnarl: awake with the switch off, awake
-  // with it on, out of care with it on (it fell asleep), out of care with it off (the grave). Only the third shuts its eyes: no iris pixel, red or amber, and the lids instead. The counts are literals worked out
+  // with it on, out of care with it on (it fell asleep), out of care with it off (the room shows its grave; its tile draws the open face, as before). Only the third shuts its eyes: no iris pixel, red or amber, and the lids instead. The counts are literals worked out
   // from the data: a tile is 96 px for the picture's 48 cells, drawn at ceil(96 * 2 / 48) = 4 px a cell side (Pic in src/ui/Icon.tsx), so 16 px a cell; the open look has 16 iris cells (256 px), the closed look has
   // 10 lid cells (a row of five for each eye, adult style in src/data/face-patterns.json: 160 px) and none of the open look's iris.
   "picker-asleep": async (open, env) => {
