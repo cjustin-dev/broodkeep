@@ -1094,6 +1094,7 @@ function dockProblems([width, hearts]) {
   return problems.slice(0, 8);
 }
 
+const dockHeight = (g) => g.page.evaluate(() => Math.round(document.querySelector(".actions").getBoundingClientRect().height * 10) / 10);
 const visitButton = (g) => g.page.getByRole("button", { name: "Visit a wild creature", exact: true });
 const fightButton = (g) => g.page.getByRole("button", { name: "Fight a wild creature", exact: true });
 const leaveButton = (g) => g.page.getByRole("button", { name: "Leave the visit", exact: true });
@@ -1363,9 +1364,12 @@ Object.assign(checks, {
     const g = await open("visit", true, undefined, { random: VISIT_SEED });
     await gotoScreen(g, "Arena");
     const idle = await pictureRect(g);
+    const idleHeight = await dockHeight(g);
+    if (!(idleHeight > 0)) throw new Error(`the idle dock is ${idleHeight} px high`);
     expectEq((await visitorIn(g)).counts.iris, 0, "pixels of the visitor's iris colour before the visit");
     expectEq(await g.page.evaluate(dockProblems, [env.w, 3]), [], "the idle bar's layout");
     await startVisit(g);
+    expectEq(await dockHeight(g), idleHeight, "the dock's height during a visit");
     expectEq(await pictureRect(g), idle, "the picture's place during a visit");
     const seen = await visitorIn(g);
     if (!(seen.counts.iris >= 20)) throw new Error(`the visitor is not drawn: ${seen.counts.iris} pixels of ${VISIT.iris}`);
@@ -1374,13 +1378,15 @@ Object.assign(checks, {
     expectEq(await g.page.evaluate(dockProblems, [env.w, 3]), [], "the visit bar's layout");
     await rightOffers(g, 3);
     expectEq(await friendCard(g).count(), 1, "the friend card after three right offers");
+    expectEq(await dockHeight(g), idleHeight, "the dock's height with the friend card up");
     expectEq(await pictureRect(g), idle, "the picture's place with the friend card up");
     expectEq(await g.page.evaluate(dockProblems, [env.w, 3]), [], "the friend card's layout");
     await frames(g, 700);
     await tapCard(g);
+    expectEq(await dockHeight(g), idleHeight, "the dock's height after the card");
     expectEq(await pictureRect(g), idle, "the picture's place after the card");
     expectEq((await visitorIn(g)).counts.iris, 0, "pixels of the visitor's iris colour after the visit");
-    return `the visitor's pixels 0, then ${seen.counts.iris}, then 0; the picture at ${JSON.stringify(idle)} in every state; the dock fits at ${env.w} px`;
+    return `the visitor's pixels 0, then ${seen.counts.iris}, then 0; the picture at ${JSON.stringify(idle)} and the dock ${idleHeight} px high in every state; the dock fits at ${env.w} px`;
   },
 
   // 12 (the ends): each way a visit stops. Soft Mode turned off with a visit open at 2 hearts (Settings opened and closed with it still on leaves the visit open); the creature put to sleep (the clock moved

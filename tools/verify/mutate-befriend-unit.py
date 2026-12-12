@@ -217,8 +217,8 @@ MUTANTS = [
 ]
 
 # Mutants argued to change nothing a test can see (each ran once by hand and survived, 2026-12-12):
-#  - end-rule-no-creature: `!c` in `meetingOver` is the type guard for `save.creature` (null only in the egg phase, which `phase !== "alive"` already ends), so with a phase of "alive" it is never true.
-#  - set-screen-arena-clears-it: `setScreen` clearing the visit on a move TO the arena too. A visit is only started by the Visit button of the Arena bar (`grep -rn "startMeeting(" src`: ArenaBar.tsx only),
+#  - end-rule-no-creature: `!c` in `meetingOver` is the type guard for `save.creature` (null only in the egg phase, which `phase !== "alive"` already ends), so with a phase of "alive" it is never true for a save the game writes (`newSave`, `putInNewEgg` and dev.ts set it null with phase "egg"); `isSave` checks the phase string only, so a stored save with phase "alive" and no creature is not covered.
+#  - set-screen-arena-clears-it: `setScreen` clearing the visit on a move TO the arena too. A visit is only started by the Visit button of the Arena bar (its only call site is `src/ui/ArenaBar.tsx`: `grep -rn "startMeeting(" src` finds that and the definition in game.ts),
 #    and leaving the arena clears it, so no visit is open on any other screen, and a move arena to arena returns first (`this.screen === screen`).
 EQUIVALENT = [
     over(("no-creature", "!c || ")),
