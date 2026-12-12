@@ -201,7 +201,6 @@ function drawFighter(ctx: CanvasRenderingContext2D, show: ArenaShow, side: Side,
   }
 }
 
-// The spark that flies at the other side during a special, and the burst where a blow lands.
 // The visitor of a visit: its open-eyed face, turned toward the player's creature as a foe is, and the food it wants in a bubble above its head (the arena's own bubble, `drawBubble`).
 function drawVisitor(ctx: CanvasRenderingContext2D, meeting: MeetingShow, clock: number, soft: boolean): void {
   const form = getForm(meeting.formId);
@@ -213,6 +212,7 @@ function drawVisitor(ctx: CanvasRenderingContext2D, meeting: MeetingShow, clock:
   if (meeting.wish !== null) drawBubble(ctx, meeting.wish, ARENA.foeX - 6, Math.max(0, ARENA.feetY - size - 16));
 }
 
+// The spark that flies at the other side during a special, and the burst where a blow lands.
 function drawStrikes(ctx: CanvasRenderingContext2D, show: ArenaShow): void {
   const { play, t } = show;
   if (!play) return;

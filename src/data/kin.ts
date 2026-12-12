@@ -13,7 +13,7 @@ export function kinOf(stage: Stage): Form[] {
 }
 
 // Whether a fight (or a visit) can meet this form at all: it is a form of the game, of a stage that can fight, and neither the special nor a secret.
-// The same filter as `kinOf` without the stage. A save's `met` list holds only these (state.ts migrateSave).
+// `kinOf`'s filter for any stage a fight can meet (not before `combatTuning.minStage`). A save's `met` list holds only these (state.ts migrateSave).
 export function isMeetable(formId: string): boolean {
   if (!Object.prototype.hasOwnProperty.call(forms, formId)) return false;
   const form = forms[formId]!;

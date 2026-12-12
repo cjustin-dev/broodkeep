@@ -1,5 +1,5 @@
 // Befriending visitors (docs/befriend-plan.md): a Soft Mode player meets a wild creature without a fight. The visitor shows one food it wants; three right offers
-// make a friend. The rules are here and pure; `Game` (ui/game.ts) holds the open visit (`Game.meeting`), which is never saved. Only a finished visit changes the save.
+// make a friend. The rules are here, with no screen code; `Game` (ui/game.ts) holds the open visit (`Game.meeting`), which is never saved. Only a finished visit changes the save.
 // The words here are "meeting": the code already says `Visit` for the Adult Mode field visit (tappables.ts), and the two never share state.
 import { kinOf } from "../data/kin";
 import { getForm } from "../data/forms";

@@ -1000,6 +1000,13 @@ const BUBBLE_CELLS = {
 const MET = [["pebblin", "Pebblin", "Pebblin"], ["sporeling", "Sporeling", "Sporeling"], ["spitewing", "Spitewing", "Buzzy"]];
 const SECRET = "mossmantle";
 const SECRET_HINT = "A secret form. It grows from a creature you have not raised yet.";
+// The Kid Book's hints for the `visit-book` save, which has raised 4 forms (Sootsnarl's line) and only met the three of MET: a hint is shown for a cell that is not shown and whose parent is RAISED, so the forms that could
+// grow from a met one have none. Worked out from the saved game with `hintFor` over `bookIds()` (scratch probe, not kept): 8 with Soft Mode on; with it off the met kid
+// Pebblin is not shown, so its cell has its hint too. With the hints read from the met forms as well there would be 16 on.
+const HINTS_ON = ["Take a baby to the Water", "Feed it lots of corn", "Feed it lots of syrup", "Pellets only, or an even mix", "Perfect care", "Good care", "Neglect it", "Leave a baby or kid alone for hours"];
+const HINTS_OFF = ["Take a baby to the Land", ...HINTS_ON];
+// Adult Mode's "Next to find" line reads the raised forms: the first form not raised is the Land's kid, Pebblin, which the save only met (with the met forms read too it would be the young Cragpup).
+const NEXT_LINE = "Next to find: a kid in the Land.";
 
 // Runs in the page: the pixels of each group's colours (fully opaque ones) inside a box of the picture, the box in game pixels (the arena's picture is 128 x 128 of them), and the picture's scale.
 function countBox({ box, groups }) {
@@ -1204,7 +1211,7 @@ Object.assign(checks, {
 
   // 4, 6, 11 and 15 (the play): a whole visit with real taps. Wrong, right, a double tap, the third; the bubble's food, the hearts and the status line at each step; the pay (read back from the saved game: +10
   // happiness from 50, 5 coins once, one log line, the form in `met`); the friend card and its guard (a tap about 300 ms after it appears does nothing, one about 1200 ms after closes it); a repeat of the same
-  // visitor pays happiness only. Kid Mode shows no word in the dock; Adult Mode shows Fight, Train, Visit, then Leave, then the visitor's name; the page outside the dock reads the same all through.
+  // visitor pays happiness only. Kid Mode shows no word in the dock; Adult Mode shows Fight, Train, Visit, then Leave, then the visitor's name; the page outside the dock reads the same before a visit and at its start (the numbers beside the Arena line change when it finishes).
   "visit-play": async (open, env) => {
     const adult = env.mode === "adult";
     const g = await open("visit", true, (save) => {
@@ -1302,6 +1309,7 @@ Object.assign(checks, {
     for (const soft of [true, false]) {
       const g = await open("visit-book", soft);
       const raised = g.save.book;
+      expectEq(raised.length, 4, "the visit-book save has raised four forms (the hint and Next to find literals are worked out for them)");
       const reads = new Set([...raised, ...(soft ? g.save.met : [])]).size;
       await openBook(g);
       const words = await g.page.evaluate(bookWords);
@@ -1313,6 +1321,13 @@ Object.assign(checks, {
       }
       const line = await g.page.locator("section.panel p.hint").first().textContent();
       expectEq(line.replace(/\s+/g, " ").trim().startsWith(soft ? `${reads} of 68 creatures met` : `${raised.length} of 68 creatures raised`), true, `the count line (soft ${soft}): ${oneLine(line)}`);
+      if (!adult) {
+        const hints = await g.page.locator("section.panel .book-hint").allTextContents();
+        expectEq([...hints].sort(), [...(soft ? HINTS_ON : HINTS_OFF)].sort(), `the hints on the Book's cells (soft ${soft}): a met form's children get none`);
+      } else {
+        const next = (await g.page.locator("section.panel .book-next").textContent()).replace(/\s+/g, " ").trim();
+        expectEq(next.startsWith(NEXT_LINE), true, `Next to find (soft ${soft}): ${oneLine(next)}`);
+      }
       if (adult) {
         for (const [, real, nick] of MET) {
           const found = words.labels.filter((l) => l && l.startsWith(soft ? `${nick}, ` : `${real}, `));

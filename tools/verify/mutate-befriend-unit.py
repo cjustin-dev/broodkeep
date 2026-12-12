@@ -200,7 +200,7 @@ MUTANTS = [
     # ---- decision 7: the `met` list ----
     mut("meetable-has-the-special", F_KIN, MEETABLE_LINE, MEETABLE_LINE.replace(" && form.id !== specialId", ""), MET63),
     mut("meetable-has-secrets", F_KIN, MEETABLE_LINE, MEETABLE_LINE.replace(" && !isSecret(form.id)", ""), MET63),
-    mut("meetable-has-the-baby", F_KIN, MEETABLE_LINE, MEETABLE_LINE.replace("indexOf(form.stage) >= ", "indexOf(form.stage) > -1 || 0 >= "), MET63),
+    mut("meetable-has-the-baby", F_KIN, MEETABLE_LINE, MEETABLE_LINE.replace("stageOrder.indexOf(combatTuning.minStage)", "0"), MET63),
     mut("meetable-drops-pebblin", F_KIN, MEETABLE_LINE, MEETABLE_LINE.replace("&& form.id !== specialId", '&& form.id !== specialId && form.id !== "pebblin"'), MET63),
     mut("meetable-no-own-key-check", F_KIN, "  if (!Object.prototype.hasOwnProperty.call(forms, formId)) return false;\n  const form = forms[formId]!;", "  const form = forms[formId]!;", MET_JUNK),
     mut("new-save-has-no-met", F_STATE, "    perfect: [],\n    met: [],\n    owned: [],", "    perfect: [],\n    owned: [],", MET_NEW),
@@ -212,7 +212,7 @@ MUTANTS = [
     mut("shown-ignores-soft", F_BOOK, SHOWN_LINE, "return new Set([...save.book, ...save.met]);", SHOWN, T_BOOK),
     mut("shown-ignores-met", F_BOOK, SHOWN_LINE, "return new Set(save.book);", SHOWN, T_BOOK),
     mut("percent-ignores-met", F_HUD, PERCENT_LINE, "save.book.length", PERCENT, T_BOOK),
-    mut("percent-ignores-soft", F_HUD, PERCENT_LINE, "shownForms(save).size", PERCENT, T_BOOK),
+    mut("percent-ignores-soft", F_HUD, PERCENT_LINE, "new Set([...save.book, ...save.met]).size", PERCENT, T_BOOK),
     mut("label-says-raised-when-soft", F_RECIPES, CELL_WORD, 'const word = "raised";', LABEL, T_BOOK),
     mut("label-says-met-always", F_RECIPES, CELL_WORD, 'const word = "met";', LABEL, T_BOOK),
 ]

@@ -320,8 +320,8 @@ export class Game {
   }
 
   // ---- Soft Mode: a visit from a wild creature (docs/befriend-plan.md) ----
-  // `startMeeting`, `offerFood` and `leaveMeeting` only wake the screens and never call `changed()`: they set no `playerChanged`, schedule no save and mark no cloud record.
-  // Only `finishMeeting` (the third heart) calls it, once.
+  // `startMeeting`, `offerFood` and `leaveMeeting` only wake the screens: they never call `changed()` themselves, set no `playerChanged` and mark no cloud record. (`startMeeting` first calls `tick()`,
+  // as every action does, and a tick that moved the clock calls `changed(false)`, which can schedule the device's own save.) Only `finishMeeting` (the third heart) calls `changed()`, once.
 
   // Start a visit, or say why not (the order of `startTraining`, the creature's own reasons last; "tired" does not refuse, and a visit costs no energy).
   startMeeting(): StartMeetingResult {

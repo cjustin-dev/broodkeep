@@ -37,7 +37,7 @@ const cellId = (id: string): string => `book-cell-${id}`;
 const cardId = (id: string): string => `book-card-${id}`;
 
 // Adult Mode's cell: the same li, with a button inside that opens the creature's card. The button's name starts with the word the cell shows, and for a creature
-// that is not raised it never holds the creature's name. The first 16 px is a strip of its own for the star, so the star is never on the face.
+// the cell does not show (not raised, and with Soft Mode on not met either) it never holds the creature's name. The first 16 px is a strip of its own for the star, so the star is never on the face.
 function AdultCell({ id, found, perfect, open, onToggle, soft }: { id: string; found: boolean; perfect: boolean; open: boolean; onToggle: () => void; soft: boolean }) {
   const form = getForm(id);
   const sprite = faceSprite(form, "open", 0, null, null, soft);

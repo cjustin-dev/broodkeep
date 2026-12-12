@@ -1,4 +1,4 @@
-// The buttons under the arena picture. Before a fight: one big Fight button (a refused tap shows a small icon saying
+// The buttons under the arena picture. Before a fight: one big Fight button (with Soft Mode on, a Visit button beside it; a refused tap shows a small icon saying
 // why). In a fight: attack, guard, special and run away. After a fight: a card with what it paid, tap to put it away.
 // Icons only in Kid Mode; Adult Mode puts its word under each icon (Fight, and Train, which opens the training start card, ui/TrainGame.tsx).
 // A timed fight (Adult Mode, docs/adult-a4-plan.md section 10) has its own bar: the numbers, the wild creature's next move, and a timing pad that replaces

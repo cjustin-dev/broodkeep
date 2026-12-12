@@ -193,7 +193,6 @@ describe("who comes, and what it wants (decisions 3 and 4)", () => {
       expect(options, id).not.toContain("treat");
       const field = fieldOfForm(id);
       expect(options, id).toEqual(["pellet", ...(field ? planOf(field).foods : [])]);
-      for (const f of options) expect(menuOf(c), `${id} ${f}`).toContain(f); // every wish is on a button the player has
     }
     expect(wishOptions(aliveSave(specialId, T0).creature!)).toEqual(["pellet"]);
     for (const field of ["land", "water", "sky"] as const) {

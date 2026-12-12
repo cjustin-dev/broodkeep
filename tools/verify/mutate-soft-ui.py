@@ -226,6 +226,8 @@ MUTANTS = [
     m("secret-opens-after-met", ["visit-book"], "the secret adult's recipe opens once its parent was only met", [(BOOK, "raised={found} onClose={() => close(open)}", "raised={shown} onClose={() => close(open)}")]),
     m("cell-label-says-raised", ["visit-book"], "an Adult cell's name for a screen reader says raised with Soft Mode on", [(BOOK, "cellLabel(found, formName(id, soft), perfect, soft)", "cellLabel(found, formName(id, soft), perfect)")]),
     m("book-names-do-not-wrap", ["visit-book"], "a Book name does not wrap, so a long one runs out of its cell", [(CSS, "  line-height: 1.2;\n  overflow-wrap: anywhere;\n}\n\n.book-hint {", "  line-height: 1.2;\n  white-space: nowrap;\n}\n\n.book-hint {")], size=SMALL),
+    m("hint-reads-met", ["visit-book"], "the Kid Book's hints read the met forms too, so the forms that could grow from one get a hint", [(BOOK, "hint={hintFor(id, found)}", "hint={hintFor(id, shown)}")], kid_only=True),
+    m("next-reads-met", ["visit-book"], "Next to find reads the met forms too, so it skips a kid that was only met", [(BOOK, "{adult && <NextLine found={found} />}", "{adult && <NextLine found={shown} />}")]),
     m("shown-ignores-met", ["visit-book"], "the shown set is the raised forms alone", [(BOOKDATA, "return new Set(isSoft(save) ? [...save.book, ...save.met] : save.book);", "return new Set(save.book);")]),
     # the picture and the dock (visit-fit)
     m("visitor-not-drawn", ["visit-fit"], "the visitor is never drawn", [(ARENA, "drawSprite(ctx, sprite, ARENA.foeX - size / 2, ARENA.feetY - size + bob, { flipX: true });", "")]),
@@ -255,6 +257,7 @@ MUTANTS = [
 EQUIVALENT = [
     m("checkbox-checked-by-setting", ["settings-flip"], "the checkbox reads the saved setting itself, not through isSoft (the same test)", [(SETTINGS, "checked={isSoft(game.save)}", "checked={game.save.settings.softMode === true}")]),
     m("find-test-by-setting", ["dead-job"], "Find's test for the switch reads the saved setting itself, not through isSoft (the same test)", [(STAGE, FIND_SOFT, '    if (save.phase === "dead" && save.settings.softMode === true) return { ...spots.bed(side), size: side };')]),
+    m("stars-read-met", ["visit-book"], "the Book's stars and the card's perfect mark read the shown forms, not the raised ones (the same while a perfect form is always a raised one: `awardPerfect` pushes the creature's own form, and `discover` puts it in the Book in the same step, sim.ts)", [(BOOK, "bookIds().filter((id) => found.has(id) && starred.has(id)).length", "bookIds().filter((id) => shown.has(id) && starred.has(id)).length"), (BOOK, "found={shown.has(id)} perfect={found.has(id) && starred.has(id)}", "found={shown.has(id)} perfect={shown.has(id) && starred.has(id)}"), (BOOK, "found={shown.has(open)} perfect={found.has(open) && starred.has(open)}", "found={shown.has(open)} perfect={shown.has(open) && starred.has(open)}")]),
 ]
 
 # Not mutated, and not argued equivalent (no browser check sees them; docs/known-issues.md lists them):
