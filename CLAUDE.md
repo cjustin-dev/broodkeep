@@ -126,7 +126,7 @@ export const fennix: Form = {
 **Cloud database (D1):**
 - `accounts` (username, password hash, created)
 - `sessions` (token hash, account, expiry)
-- `profiles` (account, name, adult or kid, optional PIN hash, soften mode, settings). For now the settings (sleeping hours) stay inside the save, and soften mode comes with its own slice.
+- `profiles` (account, name, adult or kid, optional PIN hash, settings). The settings, soft mode included, live inside the save.
 - `saves` (profile, save JSON, revision number, saved-at time)
 - `save_backups` (the last few overwritten saves per profile, for safety)
 - `history` (past creatures: form reached, born, died or slept, cause, stats summary)
@@ -137,7 +137,7 @@ export const fennix: Form = {
 
 The 20 forms and the evolution tree that stood here are gone. The game follows the Paradise growth design instead: egg, baby (Blip), kid by field, young by food, adult by care, 64 original creatures in all, plus one special form for a neglected baby or kid (the 65th). The rules, the ladder, the Land roster, the code changes and the milestones are in [docs/paradise-plan.md](docs/paradise-plan.md). That file is the plan for forms and evolution. This file stays the plan for everything else.
 
-Soften mode (Phase 5) still applies: creatures with a scary edge get a rounder, friendlier "soft look" and a cute nickname for that profile, and death becomes "fell asleep" followed by a new egg. Which of the 64 forms get a soft look is decided when Phase 5 starts.
+Soften mode (Phase 5) still applies: creatures with a scary edge get a rounder, friendlier "soft look" and a cute nickname for that profile, and death becomes "fell asleep" followed by a new egg. As built (docs/soften-plan.md, docs/decisions.md): one per-player Settings switch, Soft Mode, off by default and behind the Settings PIN lock; it drops the angry brows and gives the young and adult forms the kid smile, turns the red or orange iris of six forms amber (`softLook`), shows a creature that ran out of care asleep in its bed, and gives twelve forms a nickname. Tusks, horns, spikes and wings are not redrawn.
 
 ## 7. Gameplay systems
 
