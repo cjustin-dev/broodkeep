@@ -61,6 +61,7 @@ const C = {
   crown: ["#4aa8e8"], // the Stone Crown's gem
   redIris: ["#ff5a2a"], // Sootsnarl's own iris
   softIris: ["#f2b030"], // the soft amber
+  lid: ["#ff7a4a"], // Sootsnarl's lid colour (the letter A, src/data/forms/sky.ts): only a shut eye draws it (the open look has none)
   foeIris: ["#e83a2a"], // Spitewing's own iris (the wild creature of the "arena" saves)
 };
 
@@ -836,6 +837,32 @@ const checks = {
     return `first tile red ${first.red}, amber ${first.amber}; second tile red ${second.red}, amber ${second.amber}`;
   },
 
+  // The picker shows a creature that fell asleep with its eyes shut (docs/soften-plan.md section 7, item 9; the owner asked for it on 2026-12-12). Four players, each with Sootsnarl: awake with the switch off, awake
+  // with it on, out of care with it on (it fell asleep), out of care with it off (the grave). Only the third shuts its eyes: no iris pixel, red or amber, and the lids instead. The counts are literals worked out
+  // from the data: a tile is 96 px for the picture's 48 cells, drawn at ceil(96 * 2 / 48) = 4 px a cell side (Pic in src/ui/Icon.tsx), so 16 px a cell; the open look has 16 iris cells (256 px), the closed look has
+  // 10 lid cells (a row of five for each eye, adult style in src/data/face-patterns.json: 160 px) and none of the open look's iris.
+  "picker-asleep": async (open, env) => {
+    const players = [
+      { name: "Ann", scenario: "living", soft: false, want: { red: 256, amber: 0, lid: 0 } },
+      { name: "Ben", scenario: "living", soft: true, want: { red: 0, amber: 256, lid: 0 } },
+      { name: "Cy", scenario: "dead-home", soft: true, want: { red: 0, amber: 0, lid: 160 } },
+      { name: "Di", scenario: "dead-home", soft: false, want: { red: 256, amber: 0, lid: 0 } },
+    ];
+    const profiles = players.map((p, i) => ({ id: i + 1, name: p.name, kind: "adult" }));
+    const also = Object.fromEntries(players.slice(1).map((p, i) => [`save:${i + 2}`, seedOf(p.scenario, env.mode, p.soft)]));
+    const g = await open(players[0].scenario, players[0].soft, undefined, { account: { profiles, playing: null, also } });
+    const seen = [];
+    for (const [nth, p] of players.entries()) {
+      const got = await irisIn(g, { selector: ".who-tile", nth, inside: "img" }, { lid: C.lid });
+      expectEq(got, p.want, `${p.name}'s tile (${p.scenario}, Soft Mode ${p.soft ? "on" : "off"}): red iris, amber iris and lid pixels`);
+      seen.push(`${p.name} red ${got.red} amber ${got.amber} lid ${got.lid}`);
+    }
+    // The tile is a square, and the lying picture is wider than it is tall (isWide in src/art/face.ts): it has the same iris and lid pixels but would be squeezed. A standing picture is 48 cells at 4 px: 192 x 192.
+    const shapes = await g.page.evaluate(() => [...document.querySelectorAll(".who-tile img")].map((img) => [img.naturalWidth, img.naturalHeight]));
+    expectEq(shapes, players.map(() => [192, 192]), "each tile's picture size in pixels (width, height)");
+    return `${seen.join("; ")}; every picture 192 x 192`;
+  },
+
   // 29 (the words): the Book names a raised form by its nickname with Soft Mode on and by its real name with it off, on the cell, its button's name and (Adult Mode) its card; the one form left out of the
   // Book stays "???" (and its card "Not raised yet") whatever the switch says, and never gives its name away.
   "book-names": async (open, env) => {
@@ -942,6 +969,7 @@ const checks = {
 };
 
 META["redraw-picker"] = { sizes: ONE, modes: BOTH };
+META["picker-asleep"] = { sizes: ONE, modes: BOTH };
 META["redraw-evolve"] = { sizes: ONE, modes: BOTH };
 for (const name of Object.keys(PLACES)) {
   META[`redraw-${name}`] = { sizes: ONE, modes: PLACES[name].modes };

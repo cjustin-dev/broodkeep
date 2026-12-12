@@ -319,7 +319,7 @@ and `src/audio/README.md` if they list what they hold, and, after the owner's ye
    sentence ("Which of the 64 forms ... Phase 5 starts.") with the decision as built.
 8. **The holes** (decision 2): a profile without an adult PIN can be flipped by the child using it. Same as the other Settings holes; no new lock.
 9. **A suggestion, not in the plan:** on the Picker, show a creature that fell asleep with closed eyes (today a dead creature's tile shows the awake face,
-   `Picker.tsx:19`). One condition and one more case. Default: not done.
+   `Picker.tsx:19`). One condition and one more case. Default: not done. **Built 2026-12-12 at the owner's request** (docs/decisions.md, "Picker shows a creature that fell asleep").
 
 ## 8. Review log
 
