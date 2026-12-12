@@ -6,7 +6,7 @@
 #
 # It works on a COPY of the repo (befriend-unit-copy/), never on the real tree. Each mutant is one exact text replace whose `old` must occur exactly once in its file. Only the test file named in
 # `expect_file` runs per mutant: a mutant counts only when ITS named test fails, so the rest of the suite cannot change the verdict. The baseline runs the WHOLE suite, which must pass
-# unchanged. `--equivalents` runs the whole suite for each EQUIVALENT mutant (there are none).
+# unchanged. `--equivalents` runs the whole suite for each EQUIVALENT mutant (two, argued below the mutant list).
 #
 #   python3 mutate-befriend-unit.py --list   checks each `old` occurs once in the real files and each expected title is a test's title, prints the table, runs no tests
 #   python3 mutate-befriend-unit.py          makes a fresh copy, runs the baseline, then every mutant, then checks the copy
@@ -64,6 +64,7 @@ ORDER = "answers in the order of the plan"
 REASONS = "refuses for each reason, and a tired creature is allowed and keeps its energy"
 ELSEWHERE = "is refused while a fight, a training game, Decorate mode or a scene is up"
 CLOCK = "reads the live state first"
+TICK = "a visit that bedtime came for ends when Visit is tapped again"
 OWN_STAGE = "is always a form of the player's creature's own stage that a fight can meet"
 POOL_ENDS = "reaches the first and the last of the pool"
 WISH_SET = "asks for pellets or one of the three foods"
@@ -136,7 +137,7 @@ MUTANTS = [
     # ---- decision 2: who may have a visitor, and the conflicts ----
     mut("tired-refuses", F_MEET, 'return r === "tired" ? null : r;', "return r;", REASONS),
     mut("start-no-soft-check", F_GAME, '    if (!isSoft(this.save)) return "soft-off";\n    this.tick();\n    const c = aliveOrAway', "    this.tick();\n    const c = aliveOrAway", ORDER),
-    mut("start-no-tick", F_GAME, '    this.tick();\n    const c = aliveOrAway(this.save, this.now());\n    if (!c) return "no-creature";\n    if (this.meeting) return "open";', '    const c = aliveOrAway(this.save, this.now());\n    if (!c) return "no-creature";\n    if (this.meeting) return "open";', CLOCK),
+    mut("start-no-tick", F_GAME, '    this.tick();\n    const c = aliveOrAway(this.save, this.now());\n    if (!c) return "no-creature";\n    if (this.meeting) return "open";', '    const c = aliveOrAway(this.save, this.now());\n    if (!c) return "no-creature";\n    if (this.meeting) return "open";', TICK),
     mut("start-no-open-check", F_GAME, '    if (this.meeting) return "open";\n    if (this.arena || this.training', "    if (this.arena || this.training", ORDER),
     mut("start-no-refusal", F_GAME, "    const refusal = meetingRefusal(c);\n    if (refusal !== null) return refusal;\n", "", REASONS),
     mut("elsewhere-no-arena", F_GAME, START_ELSEWHERE, START_ELSEWHERE.replace("this.arena || ", ""), ELSEWHERE),
@@ -180,7 +181,6 @@ MUTANTS = [
     mut("tick-marks-the-record", F_GAME, "if (this.meeting && this.meetingOver()) this.meeting = null; // the visit's end rule", "if (this.meeting && this.meetingOver()) this.meeting = null;\n    if (this.meeting) this.playerChanged = true; // the visit's end rule", MINUTE),
     # ---- decision 12: the end rule ----
     over(("not-alive", 'this.save.phase !== "alive" || ')),
-    over(("no-creature", "!c || ")),
     over(("born-at", "c.bornAt !== m.bornAt || ")),
     over(("form-id", "c.formId !== m.formId || ")),
     over(("soft-off", "!isSoft(this.save) || ")),
@@ -190,7 +190,6 @@ MUTANTS = [
     mut("changed-skips-the-end-rule", F_GAME, "    if (this.meeting && this.meetingOver()) this.meeting = null; // the visit's end rule", "    // (no end rule here)", ENDS),
     mut("live-meeting-skips-the-end-rule", F_GAME, "    if (this.meeting && this.meetingOver()) {\n      this.meeting = null;\n      this.listeners", "    if (false as boolean) {\n      this.meeting = null;\n      this.listeners", STALE),
     mut("set-screen-keeps-the-visit", F_GAME, "      this.meeting = null; // and a visit's hearts\n", "", REPLACE),
-    mut("set-screen-arena-clears-it", F_GAME, "      this.meeting = null; // and a visit's hearts\n    }", "    }\n    this.meeting = null;", REPLACE),
     mut("replace-save-keeps-the-visit", F_GAME, "    this.meeting = null; // (and a visit: it belongs to the old game's creature)\n", "", REPLACE),
     # ---- decision 10: the sounds ----
     mut("cue-dropped", F_GAME, OFFER_CUE, "", CUES),
@@ -217,8 +216,14 @@ MUTANTS = [
     mut("label-says-met-always", F_RECIPES, CELL_WORD, 'const word = "met";', LABEL, T_BOOK),
 ]
 
-# Mutants argued to change nothing a test can see. There are none: every mutant above names a test that must fail.
-EQUIVALENT = []
+# Mutants argued to change nothing a test can see (each ran once by hand and survived, 2026-12-12):
+#  - end-rule-no-creature: `!c` in `meetingOver` is the type guard for `save.creature` (null only in the egg phase, which `phase !== "alive"` already ends), so with a phase of "alive" it is never true.
+#  - set-screen-arena-clears-it: `setScreen` clearing the visit on a move TO the arena too. A visit is only started by the Visit button of the Arena bar (`grep -rn "startMeeting(" src`: ArenaBar.tsx only),
+#    and leaving the arena clears it, so no visit is open on any other screen, and a move arena to arena returns first (`this.screen === screen`).
+EQUIVALENT = [
+    over(("no-creature", "!c || ")),
+    mut("set-screen-arena-clears-it", F_GAME, "      this.meeting = null; // and a visit's hearts\n    }", "    }\n    this.meeting = null;", REPLACE),
+]
 
 # Not mutated here (the screens' side, in mutate-soft-ui.py): the Visit button and its 44 px, the visit bar, the picture, the card's words and the Book's cells. A creature that goes on a job during a visit is not mutated
 # on its own: the job leg of the end rule is `meetingRefusal`'s first reason, and the "refusal" mutant above removes it for all four reasons together; the unit test of each end (ENDS) loops over the reasons.

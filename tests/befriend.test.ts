@@ -153,6 +153,16 @@ describe("who may have a visitor (decision 2)", () => {
     vi.setSystemTime(T0 + 10 * MINUTE);
     expect(away.startMeeting()).toBe("started");
   });
+
+  it("a visit that bedtime came for ends when Visit is tapped again: the answer is asleep, not open (`startMeeting` ticks first)", () => {
+    vi.setSystemTime(at(19, 59));
+    const g = new Game(careState(stageForm("kid"), {}, at(19, 59)));
+    g.save.settings.softMode = true;
+    expect(g.startMeeting()).toBe("started");
+    vi.setSystemTime(at(20, 30)); // no tick() by the test: the second startMeeting must move the clock itself
+    expect(g.startMeeting()).toBe("asleep");
+    expect(g.meeting).toBeNull();
+  });
 });
 
 describe("who comes, and what it wants (decisions 3 and 4)", () => {
@@ -426,11 +436,13 @@ describe("the account's record (decisions 5 and 14)", () => {
   it("start, offers and leave add no `true` to the recorded flags and leave the save JSON identical; the finish adds exactly one", () => {
     const g = game();
     const before = json(g);
+    const changed = vi.spyOn(g, "changed");
     g.startMeeting();
     right(g);
     g.offerFood("treat");
     right(g);
     g.saveNow();
+    expect(changed).not.toHaveBeenCalled(); // (the clock is frozen, so no tick moves it either)
     expect(told).toEqual([false]); // (a save is written on every call: the player did nothing)
     expect(json(g)).toBe(before);
     g.leaveMeeting();
@@ -442,6 +454,7 @@ describe("the account's record (decisions 5 and 14)", () => {
     right(g);
     right(g);
     expect(right(g)).toBe("friend");
+    expect(changed).toHaveBeenCalledTimes(1); // the finish calls changed() once (two calls would still record one `true`)
     g.saveNow();
     expect(told).toEqual([false, false, true]); // exactly one `true`, from the finish
     g.saveNow();
@@ -514,6 +527,12 @@ describe("a visit ends by itself (decision 12)", () => {
     right(a);
     a.replaceSave(careState(stageForm("kid"), {}, T0));
     expect(a.meeting).toBeNull();
+
+    const same = game(); // the same creature with Soft Mode on: the end rule would keep this visit, so only `replaceSave`'s own clear ends it
+    same.startMeeting();
+    right(same);
+    same.replaceSave(JSON.parse(json(same)) as Save);
+    expect(same.meeting).toBeNull();
 
     const b = game();
     b.startMeeting();
