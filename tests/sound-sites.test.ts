@@ -1,7 +1,7 @@
 // The tables that turn what a screen says into a cue (audio/sites.ts), docs/adult-sound-plan.md section 16.2: Rhythm Grove's judges, Stack & Balance's judges, a run's band and the arena pad's word.
 // The pad's words come from game/combat/timing.ts `timingWord`; each row below is written out by hand, with what `timingWord` says for it.
 import { describe, expect, it } from "vitest";
-import { bandCue, rhythmCue, stackCue, timingCue } from "../src/audio/sites";
+import { bandCue, meetingCue, rhythmCue, stackCue, timingCue } from "../src/audio/sites";
 import { timingWord } from "../src/game/combat/timing";
 import type { Timing } from "../src/game/combat/timing";
 import type { BattleAction } from "../src/game/combat/battle";
@@ -17,6 +17,10 @@ describe("the judge tables", () => {
 
   it("turns each band into its own phrase", () => {
     expect(bandCue).toEqual({ bronze: "band-bronze", silver: "band-silver", gold: "band-gold" });
+  });
+
+  it("turns each answer of a visit into an existing cue: a right food is eaten, any other food is a polite no, the third heart is a gift", () => {
+    expect(meetingCue).toEqual({ right: "eat", wrong: "refuse", friend: "gift" });
   });
 });
 

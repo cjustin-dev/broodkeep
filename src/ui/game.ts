@@ -10,7 +10,7 @@ import { sceneDue, shownOf } from "../art/moment";
 import type { Pose, View } from "../art/idle";
 import type { IconName } from "../art/sprites";
 import { cue } from "../audio/cue";
-import { bandCue, timingCue } from "../audio/sites";
+import { bandCue, meetingCue, timingCue } from "../audio/sites";
 import { cueBetween, snapOf, voiceOf } from "../audio/listen";
 import type { Snap } from "../audio/listen";
 import { soundTuning } from "../data/sounds";
@@ -22,10 +22,12 @@ import type { TapKind } from "../data/tappables";
 import { isWallId } from "../data/shop";
 import { trainGameIds } from "../data/training";
 import type { TrainGameId, TrainStage } from "../data/training";
-import { chooseGift, endFight, feed, startFight } from "../game/actions";
+import { aliveOrAway, chooseGift, endFight, feed, startFight } from "../game/actions";
 import type { FeedResult, GiftResult, StartFightResult } from "../game/actions";
 import { playRound } from "../game/combat/battle";
 import type { Battle, BattleAction } from "../game/combat/battle";
+import { cardTapAllowed, meetingRefusal, newMeeting, nextWish, payFriend, wishOptions } from "../game/befriend";
+import type { Meeting, OfferResult, StartMeetingResult } from "../game/befriend";
 import type { FightResult } from "../game/combat/fight";
 import { timingWord } from "../game/combat/timing";
 import type { Timing } from "../game/combat/timing";
@@ -53,6 +55,7 @@ import type { StackState } from "../game/stack";
 import { newBugCatch, payBurst, payRhythm, payStack, payTraining, trainRefusal, trainStageOf } from "../game/training";
 import type { BugCatchState, BurstResult, TrainRefusal, TrainResult } from "../game/training";
 import type { FieldId, FoodId } from "../game/types";
+import { tuning } from "../data/tuning";
 import { writeSave } from "../sync/local";
 
 export type Screen = "room" | "habitat" | "arena";
@@ -101,12 +104,15 @@ export class Game {
   decor: Decor | null = null; // Decorate mode: null when it is off (not saved: it ends with the visit, and with anything that takes the player off the home's picture)
   note: string | null = null; // Adult Mode: why a button did nothing, shown over the room for a few seconds (not saved)
   initiative: Initiative | null = null; // Adult Mode: what the creature is asking for now, drawn as a bubble over it (docs/adult-a3-plan.md section 14; not saved, never logged)
+  meeting: Meeting | null = null; // Soft Mode: the visit on the arena screen (game/befriend.ts; not saved: only a finished visit changes the save, and a reload forgets an open one)
   tappables: Tappable[] = []; // Adult Mode: what is on the ground in the field now (docs/adult-a3-plan.md section 17; not saved, never logged)
   menuOpen = false; // an App panel (settings, book, shop...) is open: the App writes this (setMenuOpen), because the panel is App state that the game cannot see
   private sceneWas = false; // whether a hatch or evolve scene was pending or playing when the Stage last looked (noteScene)
   giftLaterFor: number | null = null; // Adult Mode: the creature (its bornAt) whose gift card "Decide later" put away (not saved: a reload, or another creature hatching, brings the card back)
   rand: () => number = Math.random; // the draws of initiatives (a test sets it to force one); never the save's own generator
   tapRand: () => number = Math.random; // the seed of each field visit (a test sets it to force one); never the save's own generator
+  meetRand: () => number = Math.random; // the seed of each visit (a test sets it to force one); never the save's own generator
+  meetRng: (seed: number) => Rng = makeRng; // makes a visit's generator from its seed (a test gives a scripted one)
   tapRng: (seed: number) => Rng = makeRng; // makes a visit's generator from its seed (a test gives a scripted one that returns chosen values)
   onSave: ((byPlayer: boolean) => void) | null = null; // told each time the game is saved on this device (the cloud sync listens, sync/sync.ts)
   private lastReal = Date.now();
@@ -172,7 +178,10 @@ export class Game {
     this.dropDecor();
     this.dropNote();
     this.clearInitiative(); // (the listeners are woken below)
-    if (screen !== "arena") this.arena = null; // a finished fight's card goes with the screen
+    if (screen !== "arena") {
+      this.arena = null; // a finished fight's card goes with the screen
+      this.meeting = null; // and a visit's hearts
+    }
     this.listeners.forEach((listener) => listener());
   }
 
@@ -275,6 +284,7 @@ export class Game {
 
   // Start a fight (the energy is spent now). Says why not if it cannot start.
   fight(): StartFightResult["status"] {
+    if (this.meeting) return "unavailable"; // (before `changed()`: a stale tap must not mark the save; the visit bar has no Fight button)
     const result = startFight(this.save, this.now());
     if (result.status === "started") this.arena = { battle: result.battle, play: null, startedAt: 0, result: null };
     this.changed();
@@ -309,6 +319,82 @@ export class Game {
     this.listeners.forEach((listener) => listener());
   }
 
+  // ---- Soft Mode: a visit from a wild creature (docs/befriend-plan.md) ----
+  // `startMeeting`, `offerFood` and `leaveMeeting` only wake the screens: they never call `changed()` themselves, set no `playerChanged` and mark no cloud record. (`startMeeting` first calls `tick()`,
+  // as `startTraining` does, and a tick that moved the clock calls `changed(false)`, which can schedule the device's own save.) Only `finishMeeting` (the third heart) calls `changed()`, once.
+
+  // Start a visit, or say why not (the order of `startTraining`, the creature's own reasons last; "tired" does not refuse, and a visit costs no energy).
+  startMeeting(): StartMeetingResult {
+    if (!isSoft(this.save)) return "soft-off";
+    this.tick();
+    const c = aliveOrAway(this.save, this.now());
+    if (!c) return "no-creature";
+    if (this.meeting) return "open";
+    if (this.arena || this.training || this.decor || this.sceneOn()) return "elsewhere";
+    const refusal = meetingRefusal(c);
+    if (refusal !== null) return refusal;
+    this.meeting = newMeeting(c, this.meetRng(Math.floor(this.meetRand() * 2 ** 32)));
+    this.listeners.forEach((listener) => listener());
+    return "started";
+  }
+
+  // Offer one of the player's creature's foods. Null when there is no visit (or its friend card is up): nothing happens, nothing plays. A wrong food is a polite no.
+  // The third right offer makes the friend: it pays, saves (once) and leaves the card up.
+  offerFood(food: FoodId): OfferResult | null {
+    const m = this.liveMeeting();
+    const c = this.save.creature;
+    if (!m || m.card || !c) return null;
+    let result: OfferResult = "wrong";
+    if (food === m.wish) {
+      m.hearts += 1;
+      result = m.hearts >= tuning.befriend.hearts ? "friend" : "right";
+      if (result === "friend") this.finishMeeting(m, c);
+      else m.wish = nextWish(m.rng, wishOptions(c), food);
+    }
+    cue(meetingCue[result]);
+    this.listeners.forEach((listener) => listener());
+    return result;
+  }
+
+  // The visit is over for the player: Leave, or a tap on the friend card after its guard.
+  leaveMeeting(): void {
+    if (!this.meeting) return;
+    this.meeting = null;
+    this.listeners.forEach((listener) => listener());
+  }
+
+  // A tap on the friend card: it closes the visit once the card has been up for `cardGuardMs`, and does nothing before (a double tap on the third food must not put it away unseen).
+  // `nowMs` is on the performance clock, as the card's `shownAt` is. Says whether it closed.
+  tapFriendCard(nowMs: number = performance.now()): boolean {
+    const m = this.liveMeeting();
+    if (!m?.card || !cardTapAllowed(m.card.shownAt, nowMs)) return false;
+    this.leaveMeeting();
+    return true;
+  }
+
+  // The visit with the end rule applied now: a tap that comes between two ticks must find no visit once it is over (decision 12).
+  private liveMeeting(): Meeting | null {
+    if (this.meeting && this.meetingOver()) {
+      this.meeting = null;
+      this.listeners.forEach((listener) => listener());
+    }
+    return this.meeting;
+  }
+
+  // The end rule (docs/befriend-plan.md decision 12): the creature is gone, another one or an evolved one, Soft Mode is off, or the creature can no longer have a visitor.
+  private meetingOver(): boolean {
+    const m = this.meeting;
+    const c = this.save.creature;
+    return !m || this.save.phase !== "alive" || !c || c.bornAt !== m.bornAt || c.formId !== m.formId || !isSoft(this.save) || meetingRefusal(c) !== null;
+  }
+
+  // The third heart: happiness, and the first friendship with a form is remembered, pays and is logged. The card stays up until a tap closes it.
+  private finishMeeting(m: Meeting, c: Creature): void {
+    const paid = payFriend(this.save, c, m.visitor, this.now());
+    m.card = { repeat: paid.repeat, shownAt: performance.now() };
+    this.changed();
+  }
+
   // Say something over the room (Adult Mode only: Kid Mode never shows a note). A new note replaces the old one and starts the clock again.
   // This only wakes the screens, like setScreen. It must never go through changed(): a note is not something the player did to the game, and
   // changed() would mark the game as changed by the player and schedule a save and a cloud upload.
@@ -341,7 +427,7 @@ export class Game {
     const c = this.save.creature;
     if (this.save.phase !== "alive" || !c) return "no-creature";
     if (this.training) return "open";
-    if (this.arena || this.view.moment !== null || this.decor) return "elsewhere";
+    if (this.arena || this.meeting || this.view.moment !== null || this.decor) return "elsewhere";
     const code = trainRefusal(c);
     if (code !== null) return code;
     this.training = { bornAt: c.bornAt, stage: trainStageOf(c), game: this.trainPick, phase: "ready", run: null, result: null };
@@ -704,7 +790,7 @@ export class Game {
     const c = this.save.creature;
     if (this.save.phase !== "alive" || !c) return "no-creature";
     if (this.training) return "open";
-    if (this.arena || this.view.moment !== null || this.decor) return "elsewhere";
+    if (this.arena || this.meeting || this.view.moment !== null || this.decor) return "elsewhere";
     const code = trainRefusal(c);
     if (code !== null) return code;
     const stage = trainStageOf(c);
@@ -758,6 +844,7 @@ export class Game {
     this.announceRequests();
     const c = this.save.creature;
     if (this.arena && (this.save.phase !== "alive" || c?.formId !== this.arena.battle.me.formId)) this.arena = null; // the creature is gone or has evolved: that fight is over
+    if (this.meeting && this.meetingOver()) this.meeting = null; // the visit's end rule (docs/befriend-plan.md decision 12)
     if (this.training && (this.save.phase !== "alive" || !c || c.bornAt !== this.training.bornAt)) this.training = null; // the creature is gone or another one hatched (an evolution goes on: it pays with the new stage's cap)
     if (this.initiative && (this.save.phase !== "alive" || !c || c.bornAt !== this.initiative.bornAt || !isAdultMode(this.save))) this.clearInitiative(); // not on every call: a toss, a pet or a meal goes through here too
     this.dropVisitIfGone(); // the creature left the field, died, or another hatched: its tappables go with it
@@ -794,6 +881,7 @@ export class Game {
     this.seenDone = save.board.done; // a game put in from the account is not announced
     this.screen = "room";
     this.arena = null;
+    this.meeting = null; // (and a visit: it belongs to the old game's creature)
     this.training = null; // a save put in from the account or another profile pays nothing
     this.clearInitiative();
     this.initiativeClock = 0;

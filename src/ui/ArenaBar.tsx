@@ -1,30 +1,40 @@
-// The buttons under the arena picture. Before a fight: one big Fight button (a refused tap shows a small icon saying
+// The buttons under the arena picture. Before a fight: one big Fight button (with Soft Mode on, a Visit button beside it; a refused tap shows a small icon saying
 // why). In a fight: attack, guard, special and run away. After a fight: a card with what it paid, tap to put it away.
 // Icons only in Kid Mode; Adult Mode puts its word under each icon (Fight, and Train, which opens the training start card, ui/TrainGame.tsx).
 // A timed fight (Adult Mode, docs/adult-a4-plan.md section 10) has its own bar: the numbers, the wild creature's next move, and a timing pad that replaces
 // Attack, Guard and Special for one tap after one of them is chosen.
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { faceSprite, softKey } from "../art/face";
 import { triggerPose } from "../art/idle";
+import { colourKey } from "../art/recolour";
 import { cue } from "../audio/cue";
 import type { IconName } from "../art/sprites";
 import { combatTuning } from "../data/combat";
+import { foods } from "../data/foods";
+import { getForm } from "../data/forms";
 import { materials } from "../data/habitat";
 import { timingWindows } from "../data/rhythm";
+import { tuning } from "../data/tuning";
 import type { StartFightResult } from "../game/actions";
+import { meetingRefusal } from "../game/befriend";
+import type { Meeting, StartMeetingResult } from "../game/befriend";
 import type { BattleAction } from "../game/combat/battle";
 import { fightRefusal } from "../game/combat/fight";
 import type { FightResult } from "../game/combat/fight";
 import { gradeTap } from "../game/combat/timing";
+import { menuOf } from "../game/growth";
 import { isAdultMode } from "../game/hud";
 import { trainRefusal } from "../game/training";
 import { fightReason, trainReason } from "../game/reasons";
-import type { CombatStat } from "../game/types";
+import { formName } from "../game/retire";
+import { isSoft } from "../game/soft";
+import type { CombatStat, FoodId } from "../game/types";
 import type { Arena, Game } from "./game";
-import { Icon, Word } from "./Icon";
+import { Icon, Pic, Word } from "./Icon";
 
-// Why a tap on Fight did nothing, as a picture.
-const refusalIcon: Partial<Record<StartFightResult["status"], IconName>> = {
+// Why a tap on Fight (or on Visit, Soft Mode) did nothing, as a picture. The other statuses give no picture: the tap simply does nothing.
+const refusalIcon: Partial<Record<StartFightResult["status"] | StartMeetingResult, IconName>> = {
   asleep: "zzz",
   sick: "sick",
   tired: "energy",
@@ -216,10 +226,87 @@ function TimedFight({ game, arena, noteRow }: { game: Game; arena: Arena; noteRo
   );
 }
 
+// Three hearts, lit as the visit goes (Soft Mode). The game's own heart, `wellness`, lit or dim by CSS: there is no heart icon of its own (docs/befriend-plan.md decision 9).
+function Hearts({ n, px, label = true }: { n: number; px: number; label?: boolean }) {
+  return (
+    <span class="hearts" role={label ? "img" : undefined} aria-label={label ? `${n} of ${tuning.befriend.hearts} hearts` : undefined} aria-hidden={label ? undefined : true}>
+      {Array.from({ length: tuning.befriend.hearts }, (_, i) => (
+        <span class="heart" data-lit={i < n}>
+          <Icon name="wellness" px={px} />
+        </span>
+      ))}
+    </span>
+  );
+}
+
+// An open visit (Soft Mode, game/befriend.ts): the hearts and Leave over the creature's own foods. The wish is drawn on the picture, so a hidden status line says it for a screen reader.
+function VisitBar({ game, meeting, adult, onLeave }: { game: Game; meeting: Meeting; adult: boolean; onLeave: () => void }) {
+  const [said, setSaid] = useState<string | null>(null);
+  const first = useRef<HTMLButtonElement>(null);
+  useEffect(() => first.current?.focus(), []); // starting a visit puts focus on the first food
+  const c = game.save.creature!;
+  const name = formName(meeting.visitor, true);
+  const wishLine = `${name} would like ${foods[meeting.wish].name}.`;
+  const offer = (food: FoodId): void => {
+    const result = game.offerFood(food);
+    if (result === "wrong") setSaid("No, thank you.");
+    else if (result === "right") setSaid(`${game.meeting?.hearts ?? 0} of ${tuning.befriend.hearts} hearts. ${game.meeting ? `${name} would like ${foods[game.meeting.wish].name}.` : ""}`);
+    else if (result === "friend") setSaid(`${name} is your friend.`);
+  };
+  return (
+    <div class="actions">
+      <div class="bag tall visit-top" role="group" aria-label="Visit">
+        <Hearts n={meeting.hearts} px={28} />
+        <button class="btn labelled visit-leave" aria-label="Leave the visit" onClick={onLeave}>
+          <Icon name="house" px={24} />
+          {adult && <Word text="Leave" />}
+        </button>
+      </div>
+      <div class="tray offer" role="group" aria-label="Offer a food">
+        {menuOf(c).map((id, i) => (
+          <button class="btn food-offer" ref={i === 0 ? first : undefined} aria-label={`Offer ${foods[id].name}`} onClick={() => offer(id)}>
+            <Icon name={id} px={40} />
+          </button>
+        ))}
+      </div>
+      <p class="pad-status" role="status" aria-live="polite">
+        {said ?? wishLine}
+      </p>
+    </div>
+  );
+}
+
+// The friend card (Soft Mode): the visitor, three lit hearts and, in Adult Mode, its name. A tap closes the visit once the card's guard has passed (ui/game.ts tapFriendCard).
+function FriendCard({ meeting, adult, soft, onTap }: { meeting: Meeting; adult: boolean; soft: boolean; onTap: () => void }) {
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => button.current?.focus(), []); // the third heart moves focus here
+  const name = formName(meeting.visitor, true);
+  const label = meeting.card?.repeat ? `${name} came to visit again. Tap to continue.` : `${name} is your friend. Tap to continue.`;
+  const sprite = faceSprite(getForm(meeting.visitor), "open", 0, null, null, soft); // (a wild creature wears no gift's colour)
+  return (
+    <button class="result friend" ref={button} aria-label={label} onClick={onTap}>
+      <Pic sprite={sprite} id={`friend:face:${meeting.visitor}${colourKey(null)}${softKey(soft)}`} px={48} />
+      <span class="friend-info">
+        <Hearts n={tuning.befriend.hearts} px={28} label={false} />
+        {adult && <span class="friend-name">{name}</span>}
+      </span>
+    </button>
+  );
+}
+
 export function ArenaBar({ game }: { game: Game }) {
   const [note, setNote] = useState<IconName | null>(null);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
+  const visitButton = useRef<HTMLButtonElement>(null);
+  const refocusVisit = useRef(false);
+  // Leaving a visit, or closing its friend card, puts focus back on the Visit button the idle bar shows again.
+  useEffect(() => {
+    if (!game.meeting && refocusVisit.current) {
+      refocusVisit.current = false;
+      visitButton.current?.focus();
+    }
+  });
 
   const c = game.save.creature;
   if (game.save.phase !== "alive" || !c) return null;
@@ -231,6 +318,7 @@ export function ArenaBar({ game }: { game: Game }) {
   };
 
   const adult = isAdultMode(game.save);
+  const soft = isSoft(game.save);
 
   const onFight = (): void => {
     if (adult && game.whyNot(fightRefusal, fightReason) !== null) return;
@@ -245,6 +333,29 @@ export function ArenaBar({ game }: { game: Game }) {
     }
   };
 
+  // Visit (Soft Mode): a refused tap shows its picture in both modes; the other refusals do nothing (docs/befriend-plan.md decision 11).
+  const onVisit = (): void => {
+    const status = game.startMeeting();
+    if (status === "started") setNote(null);
+    else {
+      const icon = refusalIcon[status];
+      if (icon) show(icon);
+    }
+  };
+  const leaveVisit = (): void => {
+    refocusVisit.current = true;
+    game.leaveMeeting();
+  };
+  const closeCard = (): void => {
+    if (game.tapFriendCard()) refocusVisit.current = true;
+  };
+  const visitBtn = (
+    <button class={adult ? "btn labelled" : "btn"} ref={visitButton} aria-label="Visit a wild creature" aria-disabled={meetingRefusal(c) !== null ? true : undefined} onClick={onVisit}>
+      <Icon name="happiness" px={40} />
+      {adult && <Word text="Visit" />}
+    </button>
+  );
+
   // Train (Adult Mode): ask why not first, which says the sentence over the room; the entry then decides alone (ui/game.ts startTraining).
   const onTrain = (): void => {
     if (game.whyNot(trainRefusal, trainReason) !== null) return;
@@ -253,12 +364,23 @@ export function ArenaBar({ game }: { game: Game }) {
 
   // The note row is there in every state, so the picture does not move when a fight starts or ends.
   const noteRow = (
-    <div class="bag" role="group" aria-label="Arena">
+    <div class={soft ? "bag tall" : "bag"} role="group" aria-label="Arena">
       <span class="note" aria-hidden="true">
         {note && <Icon name={note} px={32} />}
       </span>
     </div>
   );
+
+  const meeting = game.meeting;
+  if (meeting?.card) {
+    return (
+      <div class="actions">
+        {noteRow}
+        <FriendCard meeting={meeting} adult={adult} soft={soft} onTap={closeCard} />
+      </div>
+    );
+  }
+  if (meeting) return <VisitBar game={game} meeting={meeting} adult={adult} onLeave={leaveVisit} />;
 
   const arena = game.arena;
   if (arena?.battle.over) {
@@ -306,7 +428,7 @@ export function ArenaBar({ game }: { game: Game }) {
     return (
       <div class="actions">
         {noteRow}
-        <div class="trainbtns" role="group" aria-label="Fight or train">
+        <div class={soft ? "trainbtns three" : "trainbtns"} role="group" aria-label={soft ? "Fight, train or visit" : "Fight or train"}>
           <button class="btn labelled" aria-label="Fight a wild creature" aria-disabled={fightRefusal(c) !== null ? true : undefined} onClick={onFight}>
             <Icon name="swords" px={40} />
             <Word text="Fight" />
@@ -315,6 +437,21 @@ export function ArenaBar({ game }: { game: Game }) {
             <Icon name="bug" px={40} />
             <Word text="Train" />
           </button>
+          {soft && visitBtn}
+        </div>
+      </div>
+    );
+  }
+
+  if (soft) {
+    return (
+      <div class="actions">
+        {noteRow}
+        <div class="trainbtns" role="group" aria-label="Fight or visit">
+          <button class="btn" aria-label="Fight a wild creature" onClick={onFight}>
+            <Icon name="swords" px={40} />
+          </button>
+          {visitBtn}
         </div>
       </div>
     );

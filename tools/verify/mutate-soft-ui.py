@@ -96,6 +96,11 @@ RETIRE = "src/game/retire.ts"
 SOFTDATA = "src/data/soft.ts"
 HUD = "src/game/hud.ts"
 CSS = "src/ui/app.css"
+ARENABAR = "src/ui/ArenaBar.tsx"
+GAME = "src/ui/game.ts"
+BOOKDATA = "src/game/book.ts"
+TUNING = "src/data/tuning.ts"
+MEETING = "src/game/befriend.ts"
 
 
 # edits: (file, old, new), applied in order. `old` must occur exactly once in that file of the copy.
@@ -176,17 +181,84 @@ MUTANTS = [
     # the names in the Book
     m("nickname-missing-kid-cell", ["book-names"], "a raised cell of Kid Mode's Book shows the real name with the switch on", [(BOOK, '<span class="book-name">{found ? formName(id, soft) : "???"}</span>', '<span class="book-name">{found ? formName(id) : "???"}</span>')], kid_only=True),
     m("nickname-missing-adult-cell", ["book-names"], "a raised cell of Adult Mode's Book shows the real name with the switch on", [(BOOK, '<span class="book-name">{found ? formName(id, soft) : cardText.hidden}</span>', '<span class="book-name">{found ? formName(id) : cardText.hidden}</span>')]),
-    m("nickname-missing-card", ["book-names"], "an open card shows the real name with the switch on", [(BOOK, "const name = found ? formName(id, soft) : cardText.notRaised;", "const name = found ? formName(id) : cardText.notRaised;")]),
+    m("nickname-missing-card", ["book-names"], "an open card shows the real name with the switch on", [(BOOK, "const name = found ? formName(id, soft) : soft ? cardText.notMet : cardText.notRaised;", "const name = found ? formName(id) : soft ? cardText.notMet : cardText.notRaised;")]),
     m("unraised-name-leaks", ["book-names"], "a cell of a form that is not raised shows its name", [(BOOK, '<span class="book-name">{found ? formName(id, soft) : "???"}</span>', '<span class="book-name">{formName(id, soft)}</span>')], kid_only=True),
     m("nickname-when-soft-off", ["book-names"], "the nickname is shown with the switch off",
       [(RETIRE, "return soft && Object.prototype.hasOwnProperty.call(nicknames, formId) ? nicknames[formId]! : form.name;", "return Object.prototype.hasOwnProperty.call(nicknames, formId) ? nicknames[formId]! : form.name;")]),
     m("nickname-wider-than-cell", ["book-fit"], "Sootsnarl's nickname is 30 letters in one word and a word may no longer break inside a cell (.book-name has overflow-wrap: anywhere: the nickname alone wraps, which is why the second edit)", [(SOFTDATA, '  sootsnarl: "Sooty",', '  sootsnarl: "Sootysootysootysootysootysooty",'), (CSS, "  line-height: 1.2;\n  overflow-wrap: anywhere;\n}\n\n.book-hint {", "  line-height: 1.2;\n  overflow-wrap: normal;\n}\n\n.book-hint {")], size=SMALL),
+    # ---- befriending visitors (docs/befriend-plan.md section 5): the screens. The rules in isolation are the unit runner's (mutate-befriend-unit.py); the ones below are the same faults seen from a browser ----
+    # the bar (visit-bar)
+    m("visit-button-40px", ["visit-bar"], "the Visit button is 40 px high, not 44", [(ARENABAR, 'ref={visitButton} aria-label="Visit a wild creature"', 'ref={visitButton} style={{ minHeight: "40px", height: "40px" }} aria-label="Visit a wild creature"')]),
+    m("three-buttons-too-wide", ["visit-bar"], "Adult Mode's Fight, Train and Visit are 120 px each, so the row is wider than 320", [(CSS, ".trainbtns.three {\n  grid-template-columns: repeat(3, minmax(0, 1fr));\n}", ".trainbtns.three {\n  grid-template-columns: repeat(3, 120px);\n}")], size=SMALL),
+    m("visit-shown-with-soft-off", ["visit-bar"], "Adult Mode's row shows Visit with Soft Mode off", [(ARENABAR, "{soft && visitBtn}", "{visitBtn}")]),
+    m("fight-missing-with-visit", ["visit-bar"], "Kid Mode's Fight button is gone when Soft Mode adds Visit", [(ARENABAR, '          <button class="btn" aria-label="Fight a wild creature" onClick={onFight}>\n            <Icon name="swords" px={40} />\n          </button>\n          {visitBtn}', "          {visitBtn}")], kid_only=True),
+    m("refusal-shows-nothing", ["visit-bar"], "a refused Visit tap shows no picture", [(ARENABAR, 'if (status === "started") setNote(null);\n    else {\n      const icon = refusalIcon[status];\n      if (icon) show(icon);', 'if (status === "started") setNote(null);\n    else {\n      const icon = refusalIcon[status];\n      if (icon && false) show(icon);')]),
+    m("visit-not-aria-disabled", ["visit-bar"], "a refused Visit button does not say it is disabled", [(ARENABAR, "aria-disabled={meetingRefusal(c) !== null ? true : undefined}", "aria-disabled={undefined}")]),
+    # the play (visit-play)
+    m("bubble-shows-the-treat", ["visit-play"], "the wish bubble always shows the treat", [(ARENA, "drawBubble(ctx, meeting.wish, ARENA.foeX - 6,", 'drawBubble(ctx, "treat", ARENA.foeX - 6,')]),
+    m("bubble-never-drawn", ["visit-play"], "the wish bubble is never drawn", [(ARENA, "if (meeting.wish !== null) drawBubble(", "if (false) drawBubble(")]),
+    m("card-keeps-the-bubble", ["visit-play"], "the bubble stays up over a visitor that is a friend already", [(STAGE, "wish: game.meeting.card ? null : game.meeting.wish }", "wish: game.meeting.wish }")]),
+    m("hearts-light-one-too-many", ["visit-play"], "a right offer lights one heart more than it has given", [(ARENABAR, "data-lit={i < n}", "data-lit={i <= n}")]),
+    m("card-ignores-the-guard", ["visit-play"], "a tap on the friend card closes it at once, with no guard", [(ARENABAR, "if (game.tapFriendCard()) refocusVisit.current = true;", "game.leaveMeeting();\n    refocusVisit.current = true;")]),
+    m("status-names-the-treat", ["visit-play"], "the hidden status line always says the visitor would like the treat", [(ARENABAR, "const wishLine = `${name} would like ${foods[meeting.wish].name}.`;", "const wishLine = `${name} would like ${foods.treat.name}.`;")]),
+    m("kid-reads-leave", ["visit-play"], "Kid Mode's Leave button carries the word", [(ARENABAR, '{adult && <Word text="Leave" />}', '<Word text="Leave" />')], kid_only=True),
+    m("kid-card-shows-the-name", ["visit-play"], "Kid Mode's friend card carries the name", [(ARENABAR, '{adult && <span class="friend-name">{name}</span>}', '<span class="friend-name">{name}</span>')], kid_only=True),
+    m("adult-card-without-name", ["visit-play"], "Adult Mode's friend card has no name", [(ARENABAR, '{adult && <span class="friend-name">{name}</span>}', "")]),
+    m("adult-visit-without-word", ["visit-play"], "Adult Mode's Visit button has no word", [(ARENABAR, '{adult && <Word text="Visit" />}', "")]),
+    m("wish-may-repeat", ["visit-play"], "the next wish may be the food just given (a double tap would give two hearts)", [(MEETING, "const pool = options.length >= 2 && last !== null ? options.filter((f) => f !== last) : options;", "const pool = options;")]),
+    m("happiness-nine", ["visit-play"], "a friendship adds 9 happiness", [(TUNING, "    happiness: 10, // what a finished visit adds", "    happiness: 9, // what a finished visit adds")]),
+    m("coins-six", ["visit-play"], "the first friendship pays 6 coins", [(TUNING, "    coins: 5, // what the first friendship with a form pays", "    coins: 6, // what the first friendship with a form pays")]),
+    m("pay-repeat-pays", ["visit-play"], "a repeat friendship pays the coins again", [(MEETING, "if (save.met.includes(visitor)) return { repeat: true };", "if (save.met.includes(visitor)) { /* paid again */ }")]),
+    m("pay-no-log-line", ["visit-play"], "a friendship writes no log line", [(MEETING, "  logEvent(save, nowMs, `Made friends with ${formName(visitor)}`);\n", "")]),
+    m("finish-puts-the-card-away", ["visit-play"], "the third heart ends the visit with no card", [(GAME, "m.card = { repeat: paid.repeat, shownAt: performance.now() };", "m.card = null;\n    this.meeting = null;")]),
+    m("visitor-always-first", ["visit-play"], "the visitor is always the first creature of the list", [(MEETING, "return rng.pick(kinOf(stage)).id;", "return kinOf(stage)[0]!.id;")]),
+    # the record (visit-touch)
+    m("offer-marks-the-record", ["visit-touch"], "an offer marks the account's record, as a player's change", [(GAME, "    cue(meetingCue[result]);\n", "    cue(meetingCue[result]);\n    this.changed();\n")]),
+    m("start-marks-the-record", ["visit-touch"], "starting a visit marks the account's record", [(GAME, 'this.meeting = newMeeting(c, this.meetRng(Math.floor(this.meetRand() * 2 ** 32)));\n    this.listeners.forEach((listener) => listener());\n    return "started";', 'this.meeting = newMeeting(c, this.meetRng(Math.floor(this.meetRand() * 2 ** 32)));\n    this.changed();\n    this.listeners.forEach((listener) => listener());\n    return "started";')]),
+    m("leave-marks-the-record", ["visit-touch"], "leaving a visit marks the account's record", [(GAME, "    if (!this.meeting) return;\n    this.meeting = null;\n", "    if (!this.meeting) return;\n    this.meeting = null;\n    this.changed();\n")]),
+    m("finish-marks-nothing", ["visit-touch"], "a finished visit marks nothing and saves nothing", [(GAME, "    m.card = { repeat: paid.repeat, shownAt: performance.now() };\n    this.changed();\n", "    m.card = { repeat: paid.repeat, shownAt: performance.now() };\n")]),
+    # the Book (visit-book)
+    m("book-cells-ignore-met-kid", ["visit-book"], "Kid Mode's Book cells show only the raised forms", [(BOOK, "<Cell id={id} found={shown.has(id)}", "<Cell id={id} found={found.has(id)}")], kid_only=True),
+    m("book-cells-ignore-met-adult", ["visit-book"], "Adult Mode's Book cells show only the raised forms", [(BOOK, "<AdultCell id={id} found={shown.has(id)}", "<AdultCell id={id} found={found.has(id)}")]),
+    m("count-line-counts-raised", ["visit-book"], "the count line counts the raised forms with Soft Mode on", [(BOOK, "{soft ? met : raised} of {bookTotal()}", "{raised} of {bookTotal()}")]),
+    m("count-line-says-raised", ["visit-book"], "the count line says raised with Soft Mode on", [(BOOK, 'creatures {soft ? "met" : "raised"}', "creatures raised")]),
+    m("card-words-swapped", ["visit-book"], "the Adult card says Raised for a met-only form and You met this one for a raised one", [(BOOK, "{raised.has(id) ? cardText.raised : cardText.met}", "{raised.has(id) ? cardText.met : cardText.raised}")]),
+    m("secret-opens-after-met", ["visit-book"], "the secret adult's recipe opens once its parent was only met", [(BOOK, "raised={found} onClose={() => close(open)}", "raised={shown} onClose={() => close(open)}")]),
+    m("cell-label-says-raised", ["visit-book"], "an Adult cell's name for a screen reader says raised with Soft Mode on", [(BOOK, "cellLabel(found, formName(id, soft), perfect, soft)", "cellLabel(found, formName(id, soft), perfect)")]),
+    m("hint-reads-met", ["visit-book"], "the Kid Book's hints read the met forms too, so the forms that could grow from one get a hint", [(BOOK, "hint={hintFor(id, found)}", "hint={hintFor(id, shown)}")], kid_only=True),
+    m("next-reads-met", ["visit-book"], "Next to find reads the met forms too, so it skips a kid that was only met", [(BOOK, "{adult && <NextLine found={found} />}", "{adult && <NextLine found={shown} />}")]),
+    m("shown-ignores-met", ["visit-book"], "the shown set is the raised forms alone", [(BOOKDATA, "return new Set(isSoft(save) ? [...save.book, ...save.met] : save.book);", "return new Set(save.book);")]),
+    # the picture and the dock (visit-fit)
+    m("visitor-not-drawn", ["visit-fit"], "the visitor is never drawn", [(ARENA, "drawSprite(ctx, sprite, ARENA.foeX - size / 2, ARENA.feetY - size + bob, { flipX: true });", "")]),
+    m("visitor-on-the-left", ["visit-fit"], "the visitor is drawn where the player's creature stands", [(ARENA, "ARENA.foeX - size / 2, ARENA.feetY - size + bob", "ARENA.meX - size / 2, ARENA.feetY - size + bob")]),
+    m("visitor-drawn-before-the-visit", ["visit-fit"], "a visitor is drawn in the idle arena", [(STAGE, "game.meeting ? { formId: game.meeting.visitor, wish: game.meeting.card ? null : game.meeting.wish } : null", 'game.meeting ? { formId: game.meeting.visitor, wish: game.meeting.card ? null : game.meeting.wish } : { formId: "fogsag", wish: null }')]),
+    m("hearts-too-far-apart", ["visit-fit"], "the hearts are 80 px apart, so the bar is wider than the dock", [(CSS, ".hearts {\n  display: inline-flex;\n  gap: 8px;\n}", ".hearts {\n  display: inline-flex;\n  gap: 80px;\n}")], size=SMALL),
+    m("tray-runs-past-the-dock", ["visit-fit"], "the visit's five foods keep the shared tray's columns and run 4 px past the dock at 320", [(CSS, ".tray.offer {\n  grid-auto-columns: minmax(0, 1fr);\n}", ".tray.offer {\n}")], size=SMALL),
+    m("visit-bar-taller-than-idle", ["visit-fit"], "the visit's tray has 60 px of padding under it, so the dock is taller during a visit than before it", [(CSS, ".tray.offer {\n  grid-auto-columns: minmax(0, 1fr);\n}", ".tray.offer {\n  grid-auto-columns: minmax(0, 1fr);\n  padding-bottom: 60px;\n}")]),
+    m("friend-card-taller-than-idle", ["visit-fit"], "the friend card has 60 px of padding under it, so the dock is taller with the card up", [(CSS, ".result.friend {\n  gap: 16px;\n}", ".result.friend {\n  gap: 16px;\n  padding-bottom: 60px;\n}")]),
+    m("two-hearts-drawn", ["visit-fit"], "the bar draws two hearts, not three", [(ARENABAR, "{Array.from({ length: tuning.befriend.hearts }, (_, i) => (", "{Array.from({ length: 2 }, (_, i) => (")]),
+    m("leave-30px", ["visit-fit"], "the Leave button is 30 px high", [(CSS, ".btn.visit-leave {\n  min-height: 44px;", ".btn.visit-leave {\n  min-height: 30px;")]),
+    # the ends (visit-ends)
+    m("settings-end-the-visit", ["visit-ends"], "opening Settings ends the visit", [(APP, 'const openSettings = (): void => through("settings", () => setPanel("settings"));', 'const openSettings = (): void => through("settings", () => {\n    game.leaveMeeting();\n    setPanel("settings");\n  });')]),
+    m("end-rule-soft-off", ["visit-ends"], "turning Soft Mode off leaves the visit open", [(GAME, "|| !isSoft(this.save) || meetingRefusal(c) !== null;", "|| meetingRefusal(c) !== null;")]),
+    m("end-rule-refusal", ["visit-ends"], "a creature that fell asleep keeps its visit", [(GAME, "|| !isSoft(this.save) || meetingRefusal(c) !== null;", "|| !isSoft(this.save);")]),
+    m("set-screen-keeps-the-visit", ["visit-ends"], "going to another screen leaves the visit open", [(GAME, "      this.meeting = null; // and a visit's hearts\n", "")]),
+    m("leave-does-not-leave", ["visit-ends"], "the Leave button leaves nothing", [(ARENABAR, "    refocusVisit.current = true;\n    game.leaveMeeting();", "    refocusVisit.current = true;")]),
+    m("focus-not-back-on-visit", ["visit-ends"], "focus is not put back on the Visit button after Leave or the card", [(ARENABAR, "      visitButton.current?.focus();", "")]),
+    # keys and names (visit-keys)
+    m("first-food-not-focused", ["visit-keys"], "starting a visit does not put focus on the first food", [(ARENABAR, "useEffect(() => first.current?.focus(), []);", "useEffect(() => undefined, []);")]),
+    m("card-not-focused", ["visit-keys"], "the friend card does not take focus", [(ARENABAR, "useEffect(() => button.current?.focus(), []); // the third heart moves focus here", "useEffect(() => undefined, []);")]),
+    m("food-name-without-offer", ["visit-keys"], "a food button's name is the food's alone, with no Offer", [(ARENABAR, "aria-label={`Offer ${foods[id].name}`}", "aria-label={foods[id].name}")]),
+    m("leave-name-short", ["visit-keys"], "the Leave button's name is Leave", [(ARENABAR, 'aria-label="Leave the visit"', 'aria-label="Leave"')]),
+    m("hearts-name-missing", ["visit-keys"], "the hearts have no name for a screen reader", [(ARENABAR, "aria-label={label ? `${n} of ${tuning.befriend.hearts} hearts` : undefined}", "aria-label={undefined}")]),
 ]
 
 # Argued equivalent (every check must still pass): the same test of the setting written another way.
 EQUIVALENT = [
     m("checkbox-checked-by-setting", ["settings-flip"], "the checkbox reads the saved setting itself, not through isSoft (the same test)", [(SETTINGS, "checked={isSoft(game.save)}", "checked={game.save.settings.softMode === true}")]),
     m("find-test-by-setting", ["dead-job"], "Find's test for the switch reads the saved setting itself, not through isSoft (the same test)", [(STAGE, FIND_SOFT, '    if (save.phase === "dead" && save.settings.softMode === true) return { ...spots.bed(side), size: side };')]),
+    m("stars-read-met", ["visit-book"], "the Book's stars and the card's perfect mark read the shown forms, not the raised ones (the same while a perfect form is always a raised one: `awardPerfect` pushes the creature's own form, and `discover` puts it in the Book in the same step, sim.ts)", [(BOOK, "bookIds().filter((id) => found.has(id) && starred.has(id)).length", "bookIds().filter((id) => shown.has(id) && starred.has(id)).length"), (BOOK, "found={shown.has(id)} perfect={found.has(id) && starred.has(id)}", "found={shown.has(id)} perfect={shown.has(id) && starred.has(id)}"), (BOOK, "found={shown.has(open)} perfect={found.has(open) && starred.has(open)}", "found={shown.has(open)} perfect={shown.has(open) && starred.has(open)}")]),
+    m("book-names-do-not-wrap", ["visit-book"], "a Book name does not wrap (the same while every real name fits on one line: the measurement above `.book-name` in app.css, all names on one line at 390, 360 and 320; the long-word case is `nickname-wider-than-cell`)", [(CSS, "  line-height: 1.2;\n  overflow-wrap: anywhere;\n}\n\n.book-hint {", "  line-height: 1.2;\n  white-space: nowrap;\n}\n\n.book-hint {")]),
 ]
 
 # Not mutated, and not argued equivalent (no browser check sees them; docs/known-issues.md lists them):

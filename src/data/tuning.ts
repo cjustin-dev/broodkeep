@@ -140,6 +140,14 @@ export const tuning = {
     gold: "#f2c14e", // a Perfect life's colour
   },
 
+  // Befriending visitors (Soft Mode, docs/befriend-plan.md section 3). Every number is `[tune]`.
+  befriend: {
+    hearts: 3, // right offers that make a friend
+    happiness: 10, // what a finished visit adds to the creature's happiness (clamped to its maximum)
+    coins: 5, // what the first friendship with a form pays
+    cardGuardMs: 600, // the friend card ignores a tap this long after it appears (the timed fight's result card uses the same figure)
+  },
+
   // The dev log keeps this many lines.
   logMax: 300,
 };

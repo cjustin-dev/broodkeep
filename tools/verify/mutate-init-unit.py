@@ -226,7 +226,7 @@ MUTANTS = [
     mut("gate-screen-dropped", F_GAME, 'if (this.screen !== "room" || this.arena', "if (this.arena", row("the habitat screen", "makes none for 120 seconds"), T_GAME),
     mut("gate-arena-screen-only-habitat", F_GAME, 'if (this.screen !== "room" || this.arena', 'if (this.screen === "habitat" || this.arena', row("the arena screen", "makes none for 120 seconds"), T_GAME),
     mut("gate-fight-dropped", F_GAME, 'if (this.screen !== "room" || this.arena || this.training', 'if (this.screen !== "room" || this.training', row("a fight", "makes none for 120 seconds"), T_GAME),
-    mut("gate-training-dropped", F_GAME, "this.arena || this.training || this.decor", "this.arena || this.decor", row("a training session", "makes none for 120 seconds"), T_GAME),
+    mut("gate-training-dropped", F_GAME, "this.arena || this.training || this.decor || this.view.moment !== null", "this.arena || this.decor || this.view.moment !== null", row("a training session", "makes none for 120 seconds"), T_GAME),
     mut("gate-decor-dropped", F_GAME, "this.training || this.decor || this.view.moment !== null) return true;", "this.training || this.view.moment !== null) return true;", row("Decorate mode", "makes none for 120 seconds"), T_GAME),
     mut("gate-moment-dropped", F_GAME, "this.decor || this.view.moment !== null) return true;", "this.decor) return true;", row("a hatch or evolve scene", "makes none for 120 seconds"), T_GAME),
     mut("gate-haul-dropped", F_GAME, "return this.save.hauls.length > 0 || this.menuOpen || this.view.snack !== null || this.giftShowing();", "return this.menuOpen || this.view.snack !== null || this.giftShowing();", row("a haul card waiting", "makes none for 120 seconds"), T_GAME),

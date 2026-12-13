@@ -8,6 +8,7 @@ import type { Battle, BattleEvent, Side } from "../game/combat/battle";
 import { currentHp, maxHp } from "../game/combat/stats";
 import type { Save } from "../game/state";
 import { hourOf, realClock } from "../game/time";
+import type { FoodId } from "../game/types";
 import { faceSprite, isWide, softKey } from "./face";
 import type { FaceKind } from "./face";
 import { ROOM } from "./layout";
@@ -200,6 +201,17 @@ function drawFighter(ctx: CanvasRenderingContext2D, show: ArenaShow, side: Side,
   }
 }
 
+// The visitor of a visit: its open-eyed face, turned toward the player's creature as a foe is, and the food it wants in a bubble above its head (the arena's own bubble, `drawBubble`).
+function drawVisitor(ctx: CanvasRenderingContext2D, meeting: MeetingShow, clock: number, soft: boolean): void {
+  const form = getForm(meeting.formId);
+  const size = form.idle.length;
+  const frame: 0 | 1 = Math.floor((clock + 0.5) * 2) % 2 === 0 ? 0 : 1;
+  const sprite = spriteCanvas(faceSprite(form, "open", frame, null, null, soft), `form:${form.id}:open:${frame}${colourKey(null)}${softKey(soft)}`);
+  const bob = Math.floor((clock + 0.3) * 3) % 2 === 1 ? 1 : 0;
+  drawSprite(ctx, sprite, ARENA.foeX - size / 2, ARENA.feetY - size + bob, { flipX: true });
+  if (meeting.wish !== null) drawBubble(ctx, meeting.wish, ARENA.foeX - 6, Math.max(0, ARENA.feetY - size - 16));
+}
+
 // The spark that flies at the other side during a special, and the burst where a blow lands.
 function drawStrikes(ctx: CanvasRenderingContext2D, show: ArenaShow): void {
   const { play, t } = show;
@@ -226,7 +238,13 @@ function drawStrikes(ctx: CanvasRenderingContext2D, show: ArenaShow): void {
   }
 }
 
-export function drawArena(ctx: CanvasRenderingContext2D, save: Save, gameNowMs: number, clock: number, show: ArenaShow | null): void {
+// A visit (Soft Mode, game/befriend.ts): the visitor's form and the food it wants (null once it has made friends: it has what it wanted). It stands where a fight's foe would, with its wish in a bubble over its head.
+export interface MeetingShow {
+  formId: string;
+  wish: FoodId | null;
+}
+
+export function drawArena(ctx: CanvasRenderingContext2D, save: Save, gameNowMs: number, clock: number, show: ArenaShow | null, meeting: MeetingShow | null = null): void {
   ctx.imageSmoothingEnabled = false;
   const hour = hourOf(realClock(save, gameNowMs));
   drawGround(ctx, hour);
@@ -265,7 +283,8 @@ export function drawArena(ctx: CanvasRenderingContext2D, save: Save, gameNowMs: 
     const rc = legacyColour(c);
     const sprite = spriteCanvas(faceSprite(form, kind, blink ? 0 : (frame as 0 | 1), null, rc, soft), `form:${form.id}:${kind}:${blink ? 0 : frame}${colourKey(rc)}${softKey(soft)}`);
     drawSprite(ctx, sprite, ARENA.meX - size / 2, ARENA.feetY - size + (Math.floor(clock * 3) % 2 === 1 ? 1 : 0));
-    drawBubble(ctx, "swords", ARENA.foeX - 6, 78);
+    if (meeting) drawVisitor(ctx, meeting, clock, soft);
+    else drawBubble(ctx, "swords", ARENA.foeX - 6, 78);
   }
   night();
 }

@@ -9,6 +9,7 @@ import { getForm } from "../data/forms";
 import { specialId } from "../data/special";
 import { tuning } from "../data/tuning";
 import { bondInfo, bondOf, nextUnlock } from "./bond";
+import { shownForms } from "./book";
 import { statChangePerMinute } from "./care";
 import type { DrainStat } from "./care";
 import { sulkChance } from "./combat/battle";
@@ -246,7 +247,8 @@ export function bondLines(c: Creature): string[] {
   return lines;
 }
 
-export const bookPercent = (save: Save): number => Math.min(100, Math.floor((100 * save.book.length) / bookTotal()));
+// The share of the Book found: with Soft Mode on a form that was only befriended counts too (the count line says "met"), with it off it is the raised forms, as it always was.
+export const bookPercent = (save: Save): number => Math.min(100, Math.floor((100 * (isSoft(save) ? shownForms(save).size : save.book.length)) / bookTotal()));
 
 // ---- the context line ----
 

@@ -9,7 +9,9 @@ import { foods } from "../src/data/foods";
 import { forms, getForm } from "../src/data/forms";
 import { specialId } from "../src/data/special";
 import { startNewEgg } from "../src/game/actions";
-import { discover } from "../src/game/book";
+import { discover, shownForms } from "../src/game/book";
+import { bookPercent } from "../src/game/hud";
+import { cardText, cellLabel } from "../src/game/recipes";
 import { forceEvolve, forceHatch, killCreature } from "../src/game/dev";
 import { makeRng } from "../src/game/rng";
 import { evolveTo, hatchIfReady } from "../src/game/sim";
@@ -202,3 +204,53 @@ describe("the dark shape of a creature that has not been raised", () => {
     expect(picture.palette).toEqual(palette);
   });
 });
+
+// Soft Mode (docs/befriend-plan.md decision 8): the Book has two sets. `raised` is `save.book`; `shown` is `book` plus `met` with Soft Mode on and `book` alone with it off.
+// What each screen does with the two sets (hints, "Next to find", stars, Done marks and the secret gate read `raised`; cells, the count line and the card read `shown`) is the browser's `visit-book`.
+describe("the Book with Soft Mode on", () => {
+  const [a, b, c] = [bookIds()[1]!, bookIds()[8]!, bookIds()[15]!]; // three forms of the Book (the two met-only ones below are far from them)
+
+  it("shows the raised forms alone with Soft Mode off, whatever `met` holds, and the union (each form once) with it on", () => {
+    const save = newSave(t0, 1);
+    save.book = [a!];
+    save.met = [b!, a!, c!];
+    expect([...shownForms(save)].sort()).toEqual([a!]);
+    save.settings.softMode = true;
+    expect([...shownForms(save)].sort()).toEqual([a!, b!, c!].sort());
+    save.met = [];
+    expect([...shownForms(save)]).toEqual([a!]);
+  });
+
+  it("makes the share found follow `shown` with Soft Mode on and `book` with it off (68 forms: 3 raised is 4 percent, 3 raised and 2 met is 7, one met and none raised is 1, a form raised and met counts once)", () => {
+    const save = newSave(t0, 1);
+    save.book = [a!, b!, c!];
+    save.met = [bookIds()[40]!, bookIds()[41]!];
+    expect(bookTotal()).toBe(68);
+    expect(bookPercent(save)).toBe(4);
+    save.settings.softMode = true;
+    expect(bookPercent(save)).toBe(7);
+    save.book = [];
+    save.met = [a!];
+    expect(bookPercent(save)).toBe(1);
+    save.settings.softMode = false;
+    expect(bookPercent(save)).toBe(0);
+    save.settings.softMode = true;
+    save.book = [a!];
+    save.met = [a!, b!];
+    expect(bookPercent(save)).toBe(2);
+  });
+
+  it("says \"met\" in a cell's label with Soft Mode on and keeps every old word with it off", () => {
+    expect(cellLabel(true, "Blip", false)).toBe("Blip, raised");
+    expect(cellLabel(false, "Blip", false)).toBe("???, not raised yet");
+    expect(cellLabel(true, "Blip", true, false)).toBe("Blip, raised, Perfect star");
+    expect(cellLabel(true, "Blip", false, true)).toBe("Blip, met");
+    expect(cellLabel(true, "Blip", true, true)).toBe("Blip, met, Perfect star");
+    expect(cellLabel(false, "Blip", false, true)).toBe("???, not met yet");
+    expect(cardText.raised).toBe("Raised");
+    expect(cardText.notRaised).toBe("Not raised yet");
+    expect(cardText.notMet).toBe("Not met yet");
+    expect(cardText.met).toBe("You met this one");
+  });
+});
+

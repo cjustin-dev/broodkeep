@@ -141,7 +141,7 @@ MUTANTS = [
     mut("card-hidden-for-all", F_REC, "return isSecret(formId) && !found.has(formId)", "return !found.has(formId)", B_CARD),  # the parent clause stays: only the isSecret test goes, so an ordinary form is "hidden" too
     mut("next-skips-secrets", F_REC, "  for (const id of bookIds()) {\n    if (found.has(id)) continue;\n    const recipe = recipeOf(id);", "  for (const id of bookIds()) {\n    if (found.has(id) || isSecret(id)) continue;\n    const recipe = recipeOf(id);", B_NEXT),
     # ---- the fight list (game/combat/fight.ts) ----
-    mut("fight-list-has-secrets", F_FIGHT, " && f.id !== specialId && !isSecret(f.id));", " && f.id !== specialId);", F_WILD),
+    mut("fight-list-has-secrets", "src/data/kin.ts", " && f.id !== specialId && !isSecret(f.id));", " && f.id !== specialId);", F_WILD),
     # ---- the Forecast (game/forecast.ts) ----
     mut("rows-for-every-young", F_FC, "      if (isOddYoung(c)) {\n        const secret = planOf(fieldOfForm(c.formId)!).secret;", "      if (true) {\n        const secret = planOf(fieldOfForm(c.formId)!).secret;", FC_ROWS),
     mut("row-value-unclamped", F_FC, "value: Math.min(g.shellCells, fieldCells(c, id)),", "value: fieldCells(c, id),", FC_CLAMP),

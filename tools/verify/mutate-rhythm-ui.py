@@ -134,7 +134,7 @@ MUTANTS = [
     m("face-below-the-track", ["rg-fit"], "the creature's face hangs 30 px below the track", [(CSS, "  left: 8px;\n  bottom: 8px;\n  pointer-events: none;", "  left: 8px;\n  bottom: -30px;\n  pointer-events: none;")]),
     m("picker-wider-than-the-window", ["rg-fit"], "each picker button is 400 px wide, wider than the 320 px window (200 px each wrapped and fitted: the picker wraps)", [(CSS, ".train-picker .btn {\n  display: inline-flex;", ".train-picker .btn {\n  width: 400px;\n  flex: none;\n  display: inline-flex;")], size="320x568@1"),
     # Kid Mode
-    m("kid-mode-gets-the-train-button", ["rg-kid"], "Kid Mode shows Adult Mode's Fight and Train row", [(ARENA, '  if (adult) {\n    return (\n      <div class="actions">\n        {noteRow}\n        <div class="trainbtns"', '  if (true) {\n    return (\n      <div class="actions">\n        {noteRow}\n        <div class="trainbtns"')], kid_only=True),
+    m("kid-mode-gets-the-train-button", ["rg-kid"], "Kid Mode shows Adult Mode's Fight and Train row", [(ARENA, '  if (adult) {\n    return (\n      <div class="actions">\n        {noteRow}\n        <div class={soft', '  if (true) {\n    return (\n      <div class="actions">\n        {noteRow}\n        <div class={soft')], kid_only=True),
 ]
 
 # Not mutated (each argued from the code; `--equivalents` applies each one and exits 0 only when every check still passes, which is the proof that the argument holds):

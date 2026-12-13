@@ -8,6 +8,7 @@ import { forms } from "../data/forms";
 import { STATS } from "../data/forms/stats";
 import { coerceHome, ownedWalls } from "../data/home";
 import type { HomeSave } from "../data/home";
+import { isMeetable } from "../data/kin";
 import { isHatId, isItemId, isWallId } from "../data/shop";
 import { tuning } from "../data/tuning";
 import { freshBoard, migrateBoard } from "./board";
@@ -151,6 +152,7 @@ export interface Save {
   book: string[]; // the Creature Book: ids of the forms the player has raised, in the order they were first met (game/book.ts)
   retired: RetiredLife[]; // completed lives, oldest first (game/retire.ts); no cap, a record is 73 characters, up to 148 with every field filled in (an 11-letter form id, `best.points` at most the adult cap of 40 in play)
   perfect: string[]; // the forms raised as a perfect run, no duplicates, in the order earned: the Book's Perfect star (game/perfect.ts)
+  met: string[]; // the forms befriended in a visit (Soft Mode, game/befriend.ts): form ids a fight can meet, no duplicates, in the order first befriended
   owned: string[]; // what the player bought in the shop (data/shop.ts ids), in the order bought, no duplicates (game/shop.ts)
   wall: string | null; // the wallpaper shown in the room: an owned wallpaper, or null for the plain wall
   hat: string | null; // the hat the creature wears: an owned hat (data/shop.ts), or null for none
@@ -197,6 +199,7 @@ export function newSave(nowMs: number, seed: number): Save {
     book: [],
     retired: [],
     perfect: [],
+    met: [],
     owned: [],
     wall: null,
     hat: null,
@@ -287,6 +290,8 @@ export function migrateSave(value: unknown): Save | null {
   value.retired = Array.isArray(value.retired) ? value.retired.filter(isRetiredLife).map(coerceLife) : [];
   // A save from before the Perfect star has no `perfect`. Only ids of forms the game has are kept (a bad one from storage or the cloud is dropped), none twice, and this must never throw.
   value.perfect = Array.isArray(value.perfect) ? [...new Set(value.perfect.filter((id): id is string => typeof id === "string" && Object.prototype.hasOwnProperty.call(forms, id)))] : [];
+  // A save from before befriending has no `met`. Only ids a fight can meet are kept (a bad one from storage or the cloud, an id this build does not know, the baby, the special and a secret are dropped), none twice, in order; this must never throw.
+  value.met = Array.isArray(value.met) ? [...new Set(value.met.filter((id): id is string => typeof id === "string" && isMeetable(id)))] : [];
   // A save from before the shop has none of the three. Only ids the shop sells are kept (a bad one from storage or the cloud, or an item a newer
   // version added, is dropped), none twice; the wall must be an owned wallpaper; the undo must name something owned.
   value.owned = Array.isArray(value.owned) ? [...new Set(value.owned.filter(isItemId))] : [];

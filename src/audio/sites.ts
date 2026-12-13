@@ -2,6 +2,7 @@
 // Each table is keyed by the judge the screen shows for the same tap (`data-judge`), so a sound and its line over the track cannot disagree.
 import type { CueId } from "../data/sounds";
 import type { Band } from "../data/training";
+import type { OfferResult } from "../game/befriend";
 import type { RhythmSaid } from "../game/rhythm";
 import type { StackJudge } from "../game/stack";
 
@@ -10,6 +11,9 @@ export const rhythmCue: Record<RhythmSaid["judge"], CueId> = { perfect: "perfect
 
 // Stack & Balance: a block lost and forgiven (a wobble) is a whiff; the stack falling is its own sound.
 export const stackCue: Record<StackJudge, CueId> = { perfect: "perfect", good: "good", wobble: "miss", topple: "topple" };
+
+// A visit (game/befriend.ts): the wanted food is eaten, any other food is a polite no, the third heart is a gift. No new sounds.
+export const meetingCue: Record<OfferResult, CueId> = { right: "eat", wrong: "refuse", friend: "gift" };
 
 // The phrase for a counted run, by its band.
 export const bandCue: Record<Band, CueId> = { bronze: "band-bronze", silver: "band-silver", gold: "band-gold" };

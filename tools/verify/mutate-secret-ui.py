@@ -97,7 +97,7 @@ MUTANTS = [
     m("kid-hint-never", ["book-kid"], "the Kid Mode hint never shows for a secret", [(BOOKD, "if (isSecret(formId)) return secretHint;", "if (isSecret(formId)) return null;")], kid_only=True),
     m("kid-cells-are-buttons", ["book-kid"], "Kid Mode gets Adult Mode's cells (buttons)", [(BOOK, "                    adult ? (\n                      <AdultCell", "                    true ? (\n                      <AdultCell")], kid_only=True),
     # the count, the percent, the next line
-    m("percent-rounds-up", ["book-all65"], "the Book button reads 96 percent for 65 of 68", [(HUD, "Math.min(100, Math.floor((100 * save.book.length) / bookTotal()))", "Math.min(100, Math.round((100 * save.book.length) / bookTotal()))")]),
+    m("percent-rounds-up", ["book-all65"], "the Book button reads 96 percent for 65 of 68", [(HUD, "Math.min(100, Math.floor((100 * (isSoft(save) ? shownForms(save).size : save.book.length)) / bookTotal()))", "Math.min(100, Math.round((100 * (isSoft(save) ? shownForms(save).size : save.book.length)) / bookTotal()))")]),
     m("next-skips-secrets", ["book-all65"], "the next line says every creature is raised when only the secrets are left", [(REC, "    if (found.has(id)) continue;\n    const recipe = recipeOf(id);", "    if (found.has(id) || isSecret(id)) continue;\n    const recipe = recipeOf(id);")]),
     # the Forecast
     m("lead-says-tier-for-secret", ["forecast-rows"], "the lead line reads Adult tier 1 of 4 for a secret", [(FCP, "const sub = isSecret(shown) ? `${stageWord(shown)} · secret` : f.tier ?", "const sub = f.tier ?")]),

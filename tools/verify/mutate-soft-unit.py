@@ -171,7 +171,7 @@ MUTANTS = [
     mut("nickname-key-not-form-id", F_SOFT, SOOTSNARL_NICK, '  sootsnarlx: "Sooty",', NICK_KEYS, T_WORDS),
     mut("nickname-longer-than-name", F_SOFT, SOOTSNARL_NICK, '  sootsnarl: "Sootysnarlsooty",', NICK_LETTERS, T_WORDS),
     mut("nickname-banned-word", F_SOFT, SOOTSNARL_NICK, '  sootsnarl: "Dead",', NICK_NO_LOSS, T_WORDS),
-    mut("name-read-off-a-form", F_BOOK, "const name = found ? formName(id, soft) : cardText.notRaised;", "const name = found ? form.name : cardText.notRaised;", SCAN_NAMES, T_WORDS),
+    mut("name-read-off-a-form", F_BOOK, "const name = found ? formName(id, soft) : soft ? cardText.notMet : cardText.notRaised;", "const name = found ? form.name : soft ? cardText.notMet : cardText.notRaised;", SCAN_NAMES, T_WORDS),
     mut("formname-called-without-flag", F_ADULTHUD, "formName(c.formId, isSoft(save))", "formName(c.formId)", SCAN_FLAG, T_WORDS),
     mut("forecast-name-ignores-soft", F_FORECAST, '(id ? formName(id, soft) : "nothing")', '(id ? formName(id) : "nothing")', FORECAST_WORDS, T_WORDS),
     mut("retire-card-ignores-soft", F_RETIRE, "const name = formName(c.formId, isSoft(save));", "const name = formName(c.formId);", RETIRE_WORDS, T_WORDS),

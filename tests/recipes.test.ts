@@ -338,7 +338,16 @@ describe("the cell's words", () => {
     expect(cellLabel(false, "Blip", false)).toBe("???, not raised yet");
     expect(cellLabel(false, "Blip", true)).toBe("???, not raised yet");
     expect(cellLabel(true, "Blip", true).endsWith(perfectText.star)).toBe(true);
-    expect(cardText).toEqual({ notRaised: "Not raised yet", raised: "Raised", done: "Done", close: "Close", hidden: "???", secretHidden: "A secret form. It grows from a creature you have not raised yet." });
+    expect(cardText).toEqual({
+      notRaised: "Not raised yet",
+      raised: "Raised",
+      notMet: "Not met yet", // Soft Mode (docs/befriend-plan.md decision 8)
+      met: "You met this one",
+      done: "Done",
+      close: "Close",
+      hidden: "???",
+      secretHidden: "A secret form. It grows from a creature you have not raised yet.",
+    });
   });
 });
 

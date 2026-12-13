@@ -268,7 +268,7 @@ export function Stage({ game }: { game: Game }) {
         else if (game.atArena) {
           const arena = game.arena;
           const arenaT = game.arenaTime();
-          drawArena(ctx, game.save, game.now(), game.view.clock, arena ? { battle: arena.battle, play: arena.play, t: arenaT } : null);
+          drawArena(ctx, game.save, game.now(), game.view.clock, arena ? { battle: arena.battle, play: arena.play, t: arenaT } : null, game.meeting ? { formId: game.meeting.visitor, wish: game.meeting.card ? null : game.meeting.wish } : null);
           // The round's sounds, from the same clock as the picture: what lies between the last frame and this one. A round that is another object than the last one starts again from before its first moment.
           const heard = arenaHeard.current;
           if (arena?.play) {
