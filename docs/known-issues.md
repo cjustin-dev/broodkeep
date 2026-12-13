@@ -492,7 +492,7 @@ Found while planning and reviewing A1.2, in the game as it is (none are new, non
 - **A recipe card names the two kinds ("the light food"), not the six foods;** the tray button's label names both foods of the creature's own field.
 - **An older device can take a dish back, and an older app version drops the five ids it does not know,** the same two limits as the A2.2a items (newest save wins; `migrateSave` keeps only the ids it has).
 - **No dish for the pellet or the treat, no craving, no stock or count of dishes:** a dish is bought once and is there at every meal (the spec's craving food is A3).
-- **Seven older run scripts that start a server have no `trap` for it** (`run-browser.sh`, `run-habitat.sh`, `run-kid.sh`, `run-shop.sh`, `run-sheet.sh`, `run-sheet-habitat.sh`, `run-sheet-shop.sh`: checked with `grep -L trap`); an interrupted run leaves its server on its port and the next run refuses to start until it is stopped. The two A2.2b scripts have the trap.
+- **Nine older run scripts that start a server have no `trap` for it** (`run-browser.sh`, `run-habitat.sh`, `run-bond.sh`, `run-kid.sh`, `run-shop.sh`, `run-sheet.sh`, `run-sheet-bond.sh`, `run-sheet-habitat.sh`, `run-sheet-shop.sh`: `grep -L 'trap ' tools/verify/run-*.sh` lists these and `run-income.sh` and `run-sheet-hats.sh`, which have no `serve` call; counted again 2026-12-12, the bullet said seven); an interrupted run leaves its server on its port and the next run refuses to start until it is stopped. The two A2.2b scripts have the trap.
 - **Not checked:** a dead or retired creature closing the tray (unchanged behaviour, not touched by this slice), a real phone, a screen reader reading the dish buttons, browsers other than Chromium.
 
 ## The request board (A2.3, 2026-11-24)
