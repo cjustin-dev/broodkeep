@@ -399,7 +399,9 @@ const checks = {
     const { page } = await open("home");
     await tapSpot(page, "Pond");
     await tapSpot(page, "Trees");
-    await card(page).waitFor({ state: "visible", timeout: 5000 });
+    // Trees' own card: the Pond card is still on screen until it renders, so "a card is visible" returns at once.
+    // A card that never shows this title falls through to the checks below, which print what is there.
+    await card(page).locator("h4").filter({ hasText: "Trees: Wood" }).waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
     expectEq(await card(page).count(), 1, "cards on screen");
     expectEq(trimAll(await card(page).locator("h4").allTextContents()), ["Trees: Wood"], "title after switching");
     expectEq(await spotButton(page, "Pond").getAttribute("aria-pressed"), "false", "Pond pressed");
