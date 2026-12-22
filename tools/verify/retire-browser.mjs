@@ -25,7 +25,7 @@ const BORN = 1794477600000;
 const MIN = 60_000;
 const DAY = 86_400_000;
 
-// Every words line, copied from src/game/retire.ts (retireText) for "Gravelhorn", plus the dates line.
+// Every words line, copied from src/game/retire.ts (retireText) for "Gravelhorn", plus the dates line, plus `gift`, the extra line the card has in Adult Mode only (src/game/legacy.ts, legacyText.retireGift).
 const TXT = {
   heading: "This creature",
   ready: "Gravelhorn is grown up.",
@@ -38,6 +38,7 @@ const TXT = {
     "Gravelhorn has lived a full life. Retiring keeps it in the Book as a completed life. It will not be in your home or need care again, and a new egg starts. Your coins, bag and Book stay as they are. You cannot bring it back, and you can look at Gravelhorn under Completed lives.",
   confirm: "Retire, complete, pass on",
   keep: "Keep playing",
+  gift: "When the new egg hatches, you can pass one gift from Gravelhorn's life on to it.",
   done: "Gravelhorn is in your Book as a completed life. A new egg has started.",
   lives: "Completed lives",
   dates: "12 Nov to 22 Nov",
@@ -389,13 +390,14 @@ const checks = {
     return "egg: no This creature section (Book open)";
   },
 
-  "card-open": async (open) => {
+  "card-open": async (open, env) => {
     const { page } = await open("adult-home");
     await openBook(page);
     await retireButton(page).click();
     await cardOf(page).waitFor({ state: "visible", timeout: 5000 });
     expectEq(trimAll(await cardOf(page).locator("h4").allTextContents()), [TXT.cardTitle], "card title");
-    expectEq(trimAll(await cardOf(page).locator("p.hint").allTextContents()), [TXT.cardBody], "card body");
+    // The adult-home save has no older completed life, so the only extra paragraph is the gift line, and only in Adult Mode.
+    expectEq(trimAll(await cardOf(page).locator("p.hint").allTextContents()), env.mode === "adult" ? [TXT.cardBody, TXT.gift] : [TXT.cardBody], "card body");
     expectEq(trimAll(await cardOf(page).locator(".retire-actions button").allTextContents()), [TXT.confirm, TXT.keep], "card buttons");
     await page.waitForFunction(() => document.activeElement && document.activeElement.textContent.trim() === "Keep playing", null, { timeout: 3000 }).catch(() => {});
     const focused = await page.evaluate(() => (document.activeElement ? document.activeElement.textContent.trim() : null));
@@ -404,7 +406,7 @@ const checks = {
     const saved = await page.evaluate(readSave);
     expectEq(saved.phase, "alive", "saved phase");
     expectEq(saved.retired, [], "saved retired list");
-    return "card title, body and two buttons as written; focus on Keep playing; game unchanged";
+    return "card title, body (and in Adult Mode the gift line) and two buttons as written; focus on Keep playing; game unchanged";
   },
 
   "card-keep": async (open) => {

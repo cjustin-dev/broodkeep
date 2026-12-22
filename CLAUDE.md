@@ -224,11 +224,11 @@ The habitat is a top-down outdoor map on the same tile grid and renderer as the 
 - **Surprise gifts:** after a job or a good night's sleep the creature sometimes brings a coin, a rare food or a decoration. Gifts cannot be bought and never expire.
 - **Daily rhythm:** wake-up, mealtimes and a lights-out ritual (tuck in, lamp dims, lullaby).
 - **Gentle call bubbles:** icon thought bubbles with a soft sound, never nagging.
-- **Creature Book:** a family-wide collection page. Silhouettes show every form, each fills in the first time anyone raises it, and hints point toward missing ones. In soften mode it reads as "forms you have met".
+- **Creature Book:** a family-wide collection page. Silhouettes show every form, each fills in the first time anyone raises it, and hints point toward missing ones. With Soft Mode on it reads as "forms you have met": a form you raised or made friends with is filled in and counted, while hints, "Next to find", stars, Done marks and the secret gate still count only the forms you raised (docs/befriend-plan.md).
 - **Evolution moments:** glow, flash, fanfare, then the reveal.
 - **Legacy:** a creature that dies or goes to sleep leaves a keepsake on a memorial shelf, and the next egg can inherit a small hint such as a palette tint. (2026-11-22: retiring a living adult starts the next egg early, adult track A1. The inheritance is a tint, +3 to one stat, or a favourite toy, chosen at hatching, A4.)
 - **Customization:** hats, wallpapers, toys and decor, bought with coins. None of it affects battles.
-- **Befriend visitors (soften mode option):** a wild creature can become a visitor you feed and befriend instead of fighting, using the same art and data with different rules.
+- **Befriend visitors (Soft Mode, built):** with Soft Mode on, the Arena has a Visit button beside Fight (Fight stays). A wild creature of the creature's own stage shows one food it wants; three right offers from the player's tray make a friend and a wrong offer costs nothing. A friend pays +10 happiness, and the first friendship with a form also pays +5 coins, is kept in `Save.met` and is logged. Same art and data as a fight, with its own rules and its own random stream (docs/befriend-plan.md, docs/decisions.md).
 
 ### 7.9 Active play and screen time
 
@@ -257,7 +257,7 @@ Unlocked from an adult profile: Settings, tap the version number 7 times, then e
 4. **Room editor and crafting:** top-down furniture editor with decorate mode, workshops (kitchen and workbench first), picture recipes, Homestead level and the request board.
 5. **Accounts, profiles, PINs, soften mode, D1 and cloud sync:** also the adult play limits and quiet hours. This is when you will create the D1 database.
 6. **Combat styles, magic and gear:** auto-battle and tap-timing combat, the arcade mini-games, elixirs, spell scrolls, gear and the cauldron and forge. Affinities only if wanted.
-7. **PWA install, sound and polish:** installable app, synthesized sound with mute toggle (sound is built: slices S1 and S2, docs/adult-sound-plan.md), desktop layout tuning (side panels for stats and log instead of a stretched phone screen), visitor befriending for soften mode.
+7. **PWA install, sound and polish:** installable app, synthesized sound with mute toggle (sound is built: slices S1 and S2, docs/adult-sound-plan.md), desktop layout tuning (side panels for stats and log instead of a stretched phone screen), visitor befriending for soften mode (built: docs/befriend-plan.md).
 
 **Adult track (adopted 2026-11-22):** [docs/adult-expansion-spec.md](docs/adult-expansion-spec.md) has five phases of its own, called A1 to A5 here so they are not confused with the list above. They replace Phases 4 and 6 and the garden plots and standing chores of Phase 3 (decisions.md, section "Adult expansion", says how). **A1 See it:** Adult Mode, the adult HUD, the Growth Forecast, the small fixes and a minimal Retire (it may slip to A2). **A2 Spend it:** shop, request board, job and haul cards. **A3 Stay for it:** creature initiatives, Bug Catch, bond, field tappables. **A4 Master it:** the other two minigames, timed combat, Book recipes, the perfect run, legacy. **A5 Share it:** secret evolutions (PvP is not planned; the spec only allows it later as minigame scores, never combat). Phase 5 goes on beside the track: accounts and cloud saves are live, and profiles and PINs are built (docs/profiles-plan.md; docs/progress.md says where they stand; the soften mode is next). Phase 7 stays as listed.
 
