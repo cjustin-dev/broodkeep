@@ -378,7 +378,9 @@ const checks = {
     const { page } = await open("home");
     for (const [name, lines] of Object.entries(SPOTS)) {
       await tapSpot(page, name);
-      await card(page).waitFor({ state: "visible", timeout: 5000 });
+      // This spot's own card: the previous spot's card is still on screen until the new one renders, so "a card is visible" returns at once.
+      // A card that never shows this title falls through to the checks below, which print what is there.
+      await card(page).locator("h4").filter({ hasText: lines.title }).waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
       expectEq(await card(page).count(), 1, `${name}: cards on screen`);
       expectEq(trimAll(await card(page).locator("h4").allTextContents()), [lines.title], `${name}: title`);
       expectEq(trimAll(await card(page).locator(".card-line").allTextContents()), [lines.cost, lines.haul], `${name}: cost and haul`);

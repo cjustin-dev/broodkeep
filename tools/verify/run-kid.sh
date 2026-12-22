@@ -22,6 +22,11 @@ mkdir -p "$SRC" && git -C "$ROOT" archive "$REF" | tar -x -C "$SRC" || exit 2
 ln -s "$ROOT/node_modules" "$SRC/node_modules"
 (cd "$SRC" && npx vite build > "$VERIFY_OUT/build-old.log" 2>&1) || { echo "build of $REF failed (see $VERIFY_OUT/build-old.log)" >&2; exit 2; }
 cp -r "$SRC/dist" "$VERIFY_OUT/dist-old" && cp -r "$ROOT/dist" "$VERIFY_OUT/dist-new" || exit 2
+# A Ctrl-C or a kill, even during the wait for either server to answer, must not leave one on its port: the next run would refuse to start.
+# OLD is set once the first server answers; SERVER_PID is the second one's from the moment it starts.
+trap 'stop_server "$OLD"; stop_server "$SERVER_PID"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 serve 4190 "$VERIFY_OUT/srv-old.log" python3 -m http.server 4190 --bind 127.0.0.1 --directory "$VERIFY_OUT/dist-old"
 OLD=$SERVER_PID
 serve 4191 "$VERIFY_OUT/srv-new.log" python3 -m http.server 4191 --bind 127.0.0.1 --directory "$VERIFY_OUT/dist-new"
