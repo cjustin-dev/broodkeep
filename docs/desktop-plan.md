@@ -68,8 +68,10 @@ The Kid compare gets one more size, 1280 x 800 (`SIZES`), so edge case 9 is a ga
 | `profile-switch` | edge case 8 | the panel stays after a switch to Kid |
 | `tab-order` | edge case 10: the same ordered control list wide and narrow | the left panel moved ahead in the DOM |
 | `panel-over` | edge case 11 | `body:has(.panel)` lock rule scoped to the narrow layout |
+| `states` | edge case 5: for each saved state the left panel's text equals the header's text on the phone-size build of the same save, and the right panel is there only while alive | the right panel rendered with no creature |
+| `log-heading-once` | edge case 12: the wide page's accessibility tree holds one "Care log" heading (the Forecast panel is closed) and the Forecast panel opened over it adds none to the side panel | the side panel rendered below the breakpoint too |
 
-Reading order (edge case 12) is checked by the accessibility tree of the wide page: the "Care log" heading occurs once. A real screen reader, a real desktop browser other than Chromium and a real mouse wheel on the side panels stay in "Not checked", as for earlier slices.
+A real screen reader, a real desktop browser other than Chromium and a real mouse wheel on the side panels stay in "Not checked", as for earlier slices.
 
 ## 6. Order of work (one pull request)
 
