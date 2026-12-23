@@ -451,7 +451,7 @@ const checks = {
   },
 
   "tab-order": async (open) => {
-    // The first ten stops are the phone page's (read from it); after them the page's order is the same wide and narrow, except that a Care log
+    // The first ten stops are literals, checked against the phone page and against 900 x 600; after them the page's order is the same wide and narrow, except that a Care log
     // panel that scrolls is a stop of its own after the last button (Chromium makes a scrolling box focusable: observed in Chromium 153).
     const first = ["button|Growth Forecast, Gravelhorn", "button|Creature Book", "button|Settings", "button|Bond level", "button|FOOD:", "button|MOOD:", "button|ENRG:", "button|CLEAN:", "button|WELL:", "canvas|Gravelhorn is doing fine"];
     const narrow = await tabStops((await open("log8", PHONE)).page);
