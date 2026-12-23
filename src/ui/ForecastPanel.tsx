@@ -15,6 +15,7 @@ import { formName } from "../game/retire";
 import { isSoft } from "../game/soft";
 import type { Creature } from "../game/state";
 import { useSecond } from "./AdultHud";
+import { CareLog } from "./CareLog";
 import type { Game } from "./game";
 import { Icon, Pic } from "./Icon";
 
@@ -188,19 +189,7 @@ export function ForecastPanel({ game, onClose }: { game: Game; onClose: () => vo
               )}
             </section>
 
-            <section class="fc-block">
-              <h3>Care log</h3>
-              {f.log.lines.length === 0 && f.log.unlisted === 0 ? (
-                <p class="fc-note">No care mistakes in this stage.</p>
-              ) : (
-                <ul class="fc-list">
-                  {f.log.lines.map((line) => (
-                    <li key={line.at}>{line.text}</li>
-                  ))}
-                  {f.log.unlisted > 0 && <li>{f.log.unlisted === 1 ? "1 earlier one is not listed." : `${f.log.unlisted} earlier ones are not listed.`}</li>}
-                </ul>
-              )}
-            </section>
+            <CareLog log={f.log} />
           </>
         )}
       </div>

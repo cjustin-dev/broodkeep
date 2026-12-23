@@ -22,6 +22,7 @@ import { HabitatBar } from "./HabitatBar";
 import { ForecastPanel } from "./ForecastPanel";
 import { HaulCard } from "./HaulCard";
 import { BookPanel } from "./BookPanel";
+import { CareLogSide } from "./CareLog";
 import { Icon, Pic } from "./Icon";
 import { Nav } from "./Nav";
 import { PinPad } from "./PinPad";
@@ -161,6 +162,7 @@ export function App({ game, cloud, roster, onSwitch }: { game: Game; cloud: Clou
           </>
         )}
       </div>
+      {isAdultMode(save) && <CareLogSide game={game} />}
       <HaulCard game={game} />
       {panel === null && <GiftCard game={game} />}
       {panel === "settings" && <SettingsPanel game={game} cloud={cloud} update={update} roster={roster} onClose={() => setPanel(null)} onDev={() => through("dev", () => setPanel("dev"))} />}
