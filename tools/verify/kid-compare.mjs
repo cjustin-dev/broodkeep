@@ -51,6 +51,8 @@ const SIZES = [
   [320, 568],
   [360, 640],
   [390, 844],
+  [1280, 800],
+  [1920, 1080],
 ];
 let DPR = 1; // --dpr 2 runs the same comparison at pixel ratio 2
 

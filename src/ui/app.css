@@ -1631,6 +1631,101 @@ button.astat[aria-expanded="true"] {
   border-radius: var(--radius-md);
 }
 
+/* ---------- Adult Mode on a wide window (docs/desktop-plan.md; ui/CareLog.tsx) ---------- */
+
+/* Under the wide breakpoint the Care log lives in the Growth Forecast panel only, so a phone neither draws nor reads it twice. */
+.care-side {
+  display: none;
+}
+
+/* A window at least 900 px wide and 600 px tall: the header becomes the left panel, the room column stays as it was, the Care log is the
+   right panel. A phone on its side (under 600 px tall) and a tablet upright (under 900 px wide) keep the one column. Kid Mode has no
+   .adult-top, so :has(> .adult-top) never matches it. The DOM order is the phone's (header, room, buttons, Care log): only the grid moves them. */
+@media (min-width: 900px) and (min-height: 600px) {
+  .app:has(> .adult-top) {
+    max-width: none;
+    display: grid;
+    grid-template-columns: minmax(0, 340px) 448px minmax(0, 340px);
+    grid-template-rows: 1fr auto;
+    justify-content: center;
+    column-gap: 20px;
+  }
+
+  .app:has(> .adult-top) > .adult-top {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: start;
+  }
+
+  .app:has(> .adult-top) > .stage {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .app:has(> .adult-top) > .dock {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  /* The panel is as tall as the room and the buttons and scrolls inside itself: size containment keeps a long log from stretching the rows. */
+  .app:has(> .adult-top) > .care-side {
+    display: block;
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    contain: size;
+    overflow-y: auto;
+  }
+
+  /* In the narrowest side column (190 px) the name and stage take a line of their own and the buttons drop under them. */
+  .app:has(> .adult-top) .strip {
+    flex-wrap: wrap;
+  }
+
+  .app:has(> .adult-top) .strip-id {
+    flex: 1 1 8em;
+  }
+
+  /* The five stats stack as rows: a side column is too narrow for five cells in a line. */
+  .app:has(> .adult-top) .astats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app:has(> .adult-top) .astat {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      "label main span"
+      "bar bar bar";
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 4px;
+    padding: 7px 10px 8px;
+  }
+
+  .app:has(> .adult-top) .astat-label {
+    grid-area: label;
+  }
+
+  .app:has(> .adult-top) .astat-main {
+    grid-area: main;
+    justify-content: flex-start;
+  }
+
+  .app:has(> .adult-top) .astat-span {
+    grid-area: span;
+    text-align: right;
+  }
+
+  .app:has(> .adult-top) .astat .bar {
+    grid-area: bar;
+  }
+}
+
+/* A panel opened over the wide layout leaves the page behind it in the DOM; the Care log is hidden then, so a screen reader finds it once. */
+body:has(.panel) .care-side {
+  visibility: hidden;
+}
+
 /* ---------- Adult Mode: the Growth Forecast (ui/ForecastPanel.tsx) ---------- */
 
 /* The strip's name and stage text is the way in: a button that looks like the text it replaces (the row is 44px, so it adds no height). */

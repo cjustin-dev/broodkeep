@@ -96,3 +96,17 @@ A real screen reader, a real desktop browser other than Chromium and a real mous
 Review 1 (version 1, commit f413767, one cheap `reviewer` run, report saved as `desktop-plan-review-1.txt`, scratch-only): FINDINGS 10, all true, all answered in version 2 (the dispositions are in `docs/progress.md`, "Desktop layout plan").
 Review 2 (version 2, delta f413767..a6a9439, one cheap `reviewer` run, report saved as `desktop-plan-review-2.txt`, scratch-only): FINDINGS 3, all true, all answered in version 3 (dispositions in `docs/progress.md`, "Desktop layout plan"). All three sit in version 2's own edits or rows, so the review loop stops here (each round's fixes add claims).
 Version 3: not reviewed; each changed claim was re-checked by `grep`.
+
+## 9. As built (2026-12-23, branch `desktop-build`; every sentence here is what was built, the results are in `docs/progress.md`, "Desktop layout build")
+
+Where the build differs from sections 3 to 5:
+
+- **The class is `.care-side`** (the plan said `.side`), and it is the Care log panel only. The left panel is the existing `header.adult-top`, which got no new class.
+- **The hide rule covers the Care log panel only.** `body:has(.panel) .care-side { visibility: hidden }` (section 3.3 wrote it for both side panels): the header is in the page once, so it needs none.
+- **`resize-keeps` reads three cards,** the bond card, the habitat job card and the Welcome back card (`.haul`), through 1280 x 800, a phone window and 1280 x 800 again. Edge case 7 also named a PIN pad: it is not read, because a real pad needs the cloud server and an account (`pins-browser.mjs`).
+- **`layers-over` uses real elements for `.panel` (Settings) and `.haul` (the Welcome back card) and empty elements that carry the class for `.gift` and `.pad`.** It checks the layers' CSS (what covers the right panel, where the page locks), not the Gift card or the PIN pad as components. "Closes with its own button" is read for Settings only. The training game is a `.panel` too (`TrainGame.tsx`) but is not opened by this check.
+- **`profile-switch` turns the Adult Mode checkbox in Settings off and on** at 1280 x 800; it does not switch between roster players.
+- **A fight is not checked at a wide size.**
+- **Edge case 10 differs from what the plan wrote** ("the same list"): the first stops are the phone page's in the same order, and a Care log panel that scrolls is one extra Tab stop after the last button (Chromium 153 makes a scrolling box focusable; observed live, other browsers not tried). It is in `docs/known-issues.md`.
+- **Edge cases 12 and 13** (marked "Not tried" above) are read by `log-heading-once` and `dock-bottom`.
+- **The Kid compare gate** (`tools/verify/kid-compare.mjs`, `SIZES`) now visits 1280 x 800 and 1920 x 1080 besides the three phone sizes. It loads Kid saves only, so it proves Kid Mode unchanged at those sizes; it never visits Adult Mode, which `desktop-browser.mjs` does.

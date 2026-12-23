@@ -389,7 +389,7 @@ export interface Forecast {
   perfect: PerfectLine | null; // the Perfect run, chased live (game/perfect.ts): only while it is still possible, and for an adult that has the star
 }
 
-function logOf(c: Creature, nowMs: number): Forecast["log"] {
+export function logOf(c: Creature, nowMs: number): Forecast["log"] {
   const entries = c.counters.mistakeLog ?? [];
   const lines = entries
     .slice()

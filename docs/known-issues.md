@@ -31,7 +31,8 @@
   stamp `bornAt` between simulated minutes. Under a minute, harmless, but it is the one place "identical save however
   time is split" is not strictly true.
 - **The egg has no visible "tap me" hint.** Only the screen reader label says it. Easy to add if testers do not find it.
-- **Desktop shows the phone column** (480 px max). Real desktop layout is Phase 7 in the plan.
+- **Desktop shows the phone column in Kid Mode** (480 px max, on purpose: docs/desktop-plan.md 3.4). Adult Mode got side panels at 900 x 600 and over on 2026-12-23 (branch `desktop-build`; `docs/decisions.md`, "Desktop layout").
+- **The Care log side panel is an extra Tab stop while it scrolls.** In Chromium 153 a scrolling box is focusable, so at 900 x 600 with eight log lines Tab reaches the panel after the last button; the other 20 stops are the phone page's, in the same order. Other browsers: not tried. Not checked either: a screen reader (the hide rule while a panel is open is reasoning), a fight at a wide size, the PIN pad when the window is resized.
 - **The call bubble blinks** (hidden half a second in every two). Intended. Ask testers whether it feels nagging.
 - **Not usable without touch or a mouse (accessibility, reported by the review, not built).** In the egg phase the only
   way to help it hatch is a pointer on the canvas. Petting and tickling also need a pointer. The food tray comes before
