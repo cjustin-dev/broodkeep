@@ -1,11 +1,11 @@
-# Desktop layout: side panels on a wide window (plan, version 2, 2026-12-23)
+# Desktop layout: side panels on a wide window (plan, version 3, 2026-12-23)
 
 Branch `desktop-plan`, off `origin/main` e55d86d (PR #74, merged). Started on the owner's "its merged. continue" (2026-12-22), which I read as: start the last unbuilt item of Phase 7. Plan only: no game code is touched.
 Nothing here is built. A planned value is written "will"; behaviour nobody ran is written "not tried". Every code fact below was read in the code at e55d86d on 2026-12-22 (file and line given).
 The picks in section 3 are mine, under the owner's standing orders of 2026-11-25 ("build out the rest") and 2026-11-28 ("a beautiful, engaging game"); the owner can change any of them (section 7).
 
 What the spec says is one line, `CLAUDE.md:260`: Phase 7 ends with "desktop layout tuning (side panels for stats and log instead of a stretched phone screen)". `docs/known-issues.md:34` says "Desktop shows the phone column (480 px max). Real desktop layout is Phase 7 in the plan."
-`docs/decisions.md:635` says "the desktop layout is a later slice" and `:646` lists "the desktop layout" under "Not built, on purpose". There is no design for it: which panels, which "log", which window sizes, which mode.
+`docs/decisions.md:635` says "the desktop layout is a later slice" and `:645-646` list "the desktop layout" under "Not built, on purpose". There is no design for it: which panels, which "log", which window sizes, which mode.
 
 ## 1. Scope
 
@@ -63,7 +63,7 @@ The Kid compare gets two more sizes, 1280 x 800 and 1920 x 1080 (`SIZES`), so ed
 | `break-width` | 899 column, 900 panels | `min-width: 899px`; `min-width: 901px` |
 | `break-height` | 599 column, 600 panels; 932 x 430 is the column | `min-height: 599px`; `min-height: 601px`; the height clause dropped |
 | `kid-wide` | Kid at 1280 x 800 and 1920 x 1080: no panel, same rects as `main` | the right panel rendered in Kid Mode |
-| `fit-wide` | no overflow, strings fit, with the bond card open and the longest form name (900 x 600 and 1280 x 800, ratios 1 and 2) | a longer string; a `width` too small |
+| `fit-wide` | no overflow, strings fit, with the bond card open and the longest form name (900 x 600, 1024 x 768, 1280 x 800 and 1920 x 1080, ratios 1 and 2) | a longer string; a `width` too small |
 | `no-page-scroll` | no vertical page scroll at 1024 x 768 in Adult Mode | the header left in the centre column |
 | `resize-keeps` | edge case 7: each of the four is still open after the window crosses the breakpoint and back, and the PIN digits are kept | the layout read from `matchMedia` with the app keyed on it (`<main key={wide}>`), which remounts |
 | `profile-switch` | edge case 8 | the panel stays after a switch to Kid |
@@ -94,4 +94,5 @@ A real screen reader, a real desktop browser other than Chromium and a real mous
 ## 8. Review log
 
 Review 1 (version 1, commit f413767, one cheap `reviewer` run, report saved as `desktop-plan-review-1.txt`, scratch-only): FINDINGS 10, all true, all answered in version 2 (the dispositions are in `docs/progress.md`, "Desktop layout plan").
-Version 2: not reviewed yet.
+Review 2 (version 2, delta f413767..a6a9439, one cheap `reviewer` run, report saved as `desktop-plan-review-2.txt`, scratch-only): FINDINGS 3, all true, all answered in version 3 (dispositions in `docs/progress.md`, "Desktop layout plan"). All three sit in version 2's own edits or rows, so the review loop stops here (each round's fixes add claims).
+Version 3: not reviewed; each changed claim was re-checked by `grep`.
